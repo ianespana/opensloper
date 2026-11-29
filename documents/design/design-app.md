@@ -192,7 +192,7 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 - **Isolate Piece** draws everything else faint and unclickable.
 - **Bring to Front** and **Send to Back** change only the drawing order; a click still picks the smallest piece.
 
-The core works these out (`TPattern.IsHidden`, `IsDimmed`, `IsActive`, `PiecesInDrawOrder`); the canvas, snapping, painter and Garment tab only ask.
+The core works these out (`TPattern.IsHidden`, `IsDimmed`, `IsActive`, `PiecesInDrawOrder`); the canvas, snapping, painter and Garment tab only ask. The commands are `RunPieceView` in `Sloper.Editor.PieceView`, shared with the web.
 
 **Align and distribute** (`Sloper.Core.Arrange`) is in the Automation API only (`arrange`): each action rewrites the points' definitions (`{A}.x`, Between points, Along edge points) so the arrangement holds when measurements change. In the app the same is written as formulas or with Repeat Points, which say what they mean.
 

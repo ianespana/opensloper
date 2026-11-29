@@ -116,6 +116,7 @@ type
     function DoConvertPoint(Params: TJSONObject): TJSONData;
     function DoSelectionCommand(Params: TJSONObject): TJSONData;
     function DoShowAnnotations(Params: TJSONObject): TJSONData;
+    function DoPieceView(Params: TJSONObject): TJSONData;
     function DoCopy(Params: TJSONObject; Cut: boolean): TJSONData;
     function DoPaste(Params: TJSONObject): TJSONData;
     function DoVariableImport(Params: TJSONObject): TJSONData;
@@ -161,7 +162,8 @@ resourcestring
     'objects never computed are left out; failing ones are at their last good result.';
   rsEditorTolerance = 'How far a curve''s polyline may stray from it, in mm; default 0.1';
   rsEditorSceneReturns = '`unit`, the pattern''s unit (mm, cm or in), which the rulers and grid count in; ' +
-    '`isolated`, the piece shown alone or null; `annotations`, whether notes show; `pieces`, each with `id`, `name`, `state`, ' +
+    '`isolated`, the piece shown alone or null; `annotations`, whether notes show; `hiddenPieces`, how many are hidden; ' +
+    '`pieces`, each with `id`, `name`, `state`, ' +
     '`locked`, `dimmed`, `fill` (none, tint or hatch), `fillColor` (#RRGGBB) and `hatchAngle` (degrees), ' +
     'its own or its material''s, its `cutLine`, `marks` (grainline, fold and marking strokes) and ' +
     '`notches`, each a flat list of segments x1, y1, x2, y2, its label''s `caption`, its `middle` (x, y) and its ' +
@@ -324,6 +326,11 @@ resourcestring
   rsEditorShowAnnotations = 'Shows or hides the notes, as View > Annotations. Kept in the pattern''s view, not an undo step.';
   rsEditorShowAnnotationsShow = 'False to hide them';
   rsEditorShowAnnotationsReturns = '`annotations`, whether they show now';
+  rsEditorPieceView = 'Hides, isolates or stacks the selected pieces, as the View menu''s commands; isolate shows everything ' +
+    'again while a piece is isolated. Kept in the pattern''s view, not an undo step.';
+  rsEditorPieceViewName = 'The command, as editor_tables pieceViews names it';
+  rsEditorPieceViewReturns = '`done`, true when the view changed; `message`, what it did or why not; `select`, the ' +
+    'selection afterwards, or null to leave it';
   rsEditorCopy = 'Copies the selected points and edges, as Edit > Copy: the fragment to put on the clipboard, which ' +
     'editor_paste takes. Changes nothing.';
   rsEditorCopyReturns = '`done`, true when something was copied; `text`, the fragment, empty when nothing could be ' +
@@ -550,7 +557,8 @@ resourcestring
     'role with its `name`, `caption`, `color` (empty for outline and construction, drawn in ink) and `dashes`, dash and gap ' +
     'lengths in mm, empty for a solid line. `pointTypes`, what a point can be changed to with editor_convert_point, ' +
     'each with its `name`, `caption` and `hint`, what to select. `selectionCommands`, what editor_selection_command runs, ' +
-    'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, and `hint`, what it does.';
+    'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, and `hint`, what it does. `pieceViews`, what editor_piece_view runs, ' +
+    'each with its `name`, `caption` and `hint`.';
 
 implementation
 
@@ -558,7 +566,7 @@ uses
   TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.EvalTypes, Sloper.Core.Draft,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Transform, Sloper.Core.PatternCheck, Sloper.Core.Materials,
   Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Editor.Scene, Sloper.Editor.Completion, Sloper.Editor.ObjectList,
-  Sloper.Editor.Suggestion, Sloper.Editor.Tools, Sloper.Editor.SelectionEdits, Sloper.Editor.ToolEdits, Sloper.Editor.PropertyText,
+  Sloper.Editor.Suggestion, Sloper.Editor.Tools, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.Editor.ToolEdits, Sloper.Editor.PropertyText,
   Sloper.Core.Note, Sloper.Core.Stamp, Sloper.Core.Seam, Sloper.Core.Settings, Sloper.Core.Measurements, Sloper.Editor.PropertyRows,
   Sloper.Editor.FeatureForms, Sloper.Editor.MaterialList, Sloper.Core.Units, base64, Sloper.Core.PatternSources, Sloper.Core.Fragment,
   Sloper.Core.VariableImport, Sloper.API.Shapes,
@@ -698,6 +706,9 @@ begin
     AddApiParam(Built, 'command', apChoice, True, rsEditorSelectionCommandName, string.Join(', ', SELECTION_COMMAND_NAMES));
     AddApiMethod(Built, 'editor_show_annotations', rsEditorShowAnnotations, rsEditorShowAnnotationsReturns);
     AddApiParam(Built, 'show', apFlag, True, rsEditorShowAnnotationsShow);
+    AddApiMethod(Built, 'editor_piece_view', rsEditorPieceView, rsEditorPieceViewReturns);
+    AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
+    AddApiParam(Built, 'command', apChoice, True, rsEditorPieceViewName, string.Join(', ', PIECE_VIEW_NAMES));
     AddApiMethod(Built, 'editor_copy', rsEditorCopy, rsEditorCopyReturns, True);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
     AddApiMethod(Built, 'editor_cut', rsEditorCut, rsEditorCutReturns);
@@ -1059,6 +1070,7 @@ begin
     else
       Scene.Add('isolated', TJSONNull.Create);
     Scene.Add('annotations', not Pattern.View.HideAnnotations);
+    Scene.Add('hiddenPieces', Pattern.HiddenPieceCount);
 
     List := TJSONArray.Create;
     Scene.Add('pieces', List);
@@ -2699,6 +2711,17 @@ begin
       'group', SelectionCommandGroup(Command), 'hint', SelectionCommandHint(Command)]));
 end;
 
+// The View menu's commands on pieces, for the web editor's box
+function PieceViewsToJSON: TJSONArray;
+var
+  Command: TPieceViewCommand;
+begin
+  Result := TJSONArray.Create;
+  for Command := Low(TPieceViewCommand) to High(TPieceViewCommand) do
+    Result.Add(TJSONObject.Create(['name', PIECE_VIEW_NAMES[Command], 'caption', PieceViewCaption(Command), 'hint',
+      PieceViewHint(Command)]));
+end;
+
 function RolesToJSON: TJSONArray;
 var
   Role: TEdgeRole;
@@ -2924,6 +2947,18 @@ begin
   Result := TJSONObject.Create(['annotations', Show]);
 end;
 
+function TEditorApiServer.DoPieceView(Params: TJSONObject): TJSONData;
+var
+  Selection: TStringArray;
+  Command: TPieceViewCommand;
+begin
+  Selection := KeysParam(Params, 'selection');
+  Command := TPieceViewCommand(ChoiceParam(Params, 'command', PIECE_VIEW_NAMES));
+  if Document.ChangeOpen then
+    raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
+  Result := EditToJSON(RunPieceView(Document, Selection, Command));
+end;
+
 function TEditorApiServer.DoCopy(Params: TJSONObject; Cut: boolean): TJSONData;
 var
   Selection: TStringArray;
@@ -2995,6 +3030,7 @@ begin
     'editor_convert_point': Result := DoConvertPoint(Params);
     'editor_selection_command': Result := DoSelectionCommand(Params);
     'editor_show_annotations': Result := DoShowAnnotations(Params);
+    'editor_piece_view': Result := DoPieceView(Params);
     'editor_copy': Result := DoCopy(Params, False);
     'editor_cut': Result := DoCopy(Params, True);
     'editor_paste': Result := DoPaste(Params);
@@ -3034,7 +3070,8 @@ begin
     'editor_drag_end': Result := DoDragEnd(False);
     'editor_drag_cancel': Result := DoDragEnd(True);
     'editor_tables': Result := TJSONObject.Create(['tools', ToolsToJSON, 'commands', CommandsToJSON, 'shortcuts', ShortcutsToJSON(saDesign),
-        'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON]);
+        'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON,
+        'pieceViews', PieceViewsToJSON]);
     else
       if StartsStr(PUBLISH_PREFIX, Method) then
       begin

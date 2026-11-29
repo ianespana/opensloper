@@ -151,6 +151,7 @@ export interface Scene {
   isolated: string;
   // Whether notes show; the engine leaves them out of notes while they do not
   annotations: boolean;
+  hiddenPieces: number;
   pieces: ScenePiece[];
   edges: SceneEdge[];
   markers: SceneMarker[];
@@ -194,11 +195,19 @@ export interface SelectionCommandInfo {
   hint: string;
 }
 
+// A View command on the selected pieces (editor_piece_view)
+export interface PieceViewInfo {
+  name: string;
+  caption: string;
+  hint: string;
+}
+
 export interface Tables {
   tools: ToolInfo[];
   roles: Map<string, RoleInfo>;
   pointTypes: PointTypeInfo[];
   selectionCommands: SelectionCommandInfo[];
+  pieceViews: PieceViewInfo[];
   // Each command's keys, as undo gives Mod+Z
   shortcuts: Map<string, string>;
 }
@@ -224,6 +233,7 @@ export const EMPTY_SCENE: Scene = {
   unit: 'mm',
   isolated: '',
   annotations: true,
+  hiddenPieces: 0,
   pieces: [],
   edges: [],
   markers: [],
@@ -308,6 +318,7 @@ export function parseScene(result: JsonRecord): Scene {
     unit,
     isolated: idField(result, 'isolated') ?? '',
     annotations: booleanField(result, 'annotations') ?? true,
+    hiddenPieces: numberField(result, 'hiddenPieces') ?? 0,
     pieces,
     edges,
     markers,
@@ -355,6 +366,11 @@ export function parseTables(result: JsonRecord): Tables {
       keys: stringField(record, 'keys') ?? '',
     })),
     pointTypes: recordsField(result, 'pointTypes').map((record) => ({
+      name: stringField(record, 'name') ?? '',
+      caption: stringField(record, 'caption') ?? '',
+      hint: stringField(record, 'hint') ?? '',
+    })),
+    pieceViews: recordsField(result, 'pieceViews').map((record) => ({
       name: stringField(record, 'name') ?? '',
       caption: stringField(record, 'caption') ?? '',
       hint: stringField(record, 'hint') ?? '',

@@ -88,6 +88,7 @@ type
     procedure TestPieceFills;
     procedure TestStep;
     procedure TestShowAnnotations;
+    procedure TestPieceViews;
     procedure TestGarment;
     procedure TestProblems;
     // Copy gives the fragment's text, paste makes copies of it; cut is copy and delete
@@ -1496,6 +1497,71 @@ begin
   Call('editor_show_annotations', '{"show": true}');
   Call('editor_scene');
   AssertEquals('back', 1, Answer.Arrays['notes'].Count);
+end;
+
+// The View menu's piece commands: in the pattern's view, outside undo
+procedure TTestEditorServer.TestPieceViews;
+var
+  Undo: string;
+
+  procedure Run(const Command, Ids: string; Done: boolean);
+  begin
+    Call('editor_piece_view', '{"selection": [' + Ids + '], "command": "' + Command + '"}');
+    AssertEquals(Command + ': ' + Answer.Strings['message'], Done, Answer.Booleans['done']);
+    AssertTrue(Command + ' says what', Answer.Strings['message'] <> '');
+  end;
+
+  function FirstPiece: string;
+  begin
+    Call('editor_scene');
+    Result := Answer.Arrays['pieces'].Objects[0].Strings['name'];
+  end;
+
+var
+  Flap, Back, Corner: string;
+begin
+  AddSquare;
+  Call('add_point', '{"type": "freePoint", "name": "E", "x": 200, "y": 0}');
+  Call('add_edge', '{"type": "line", "start": "B", "end": "E", "role": "outline"}');
+  Call('add_edge', '{"type": "line", "start": "E", "end": "C", "role": "outline"}');
+  Call('create_piece', '{"x": 120, "y": 20, "name": "Back"}');
+  Flap := IntToStr(IdOf('Flap'));
+  Back := IntToStr(IdOf('Back'));
+  Corner := IntToStr(IdOf('E'));
+  Call('editor_changes');
+  Undo := Answer.Strings['undo'];
+  AssertEquals('drawn first', 'Flap', FirstPiece);
+  Run('bringToFront', Flap, True);
+  AssertEquals('Back', FirstPiece);
+  Run('sendToBack', Flap, True);
+  AssertEquals('Flap', FirstPiece);
+  Run('hide', Back + ', ' + Corner + ', ' + Flap, True);
+  AssertEquals('both hidden, with what only they use', 0, Answer.Arrays['select'].Count);
+  Call('editor_scene');
+  AssertEquals(2, Answer.Integers['hiddenPieces']);
+  AssertEquals(0, Answer.Arrays['pieces'].Count);
+  Run('showAll', '', True);
+  Call('editor_scene');
+  AssertEquals(0, Answer.Integers['hiddenPieces']);
+  AssertEquals(2, Answer.Arrays['pieces'].Count);
+  Run('isolate', Flap + ', ' + Corner, True);
+  AssertEquals('what it does not use leaves the selection', '[' + Flap + ']', Answer.Arrays['select'].AsJSON);
+  Call('editor_scene');
+  AssertEquals(Flap, IntToStr(Answer.Integers['isolated']));
+  Run('isolate', '', True);
+  AssertTrue('the selection stays', Answer.Nulls['select']);
+  Call('editor_scene');
+  AssertTrue('everything again', Answer.Nulls['isolated']);
+  Run('hide', Corner, False);
+  Run('isolate', Flap + ', ' + Back, False);
+  Run('bringToFront', '', False);
+  Run('sendToBack', Corner, False);
+  Call('editor_piece_view', '{"selection": [], "command": "fold"}');
+  AssertEquals('no such command', RPC_INVALID_PARAMS, ErrorCode);
+  Call('editor_changes');
+  AssertEquals('no undo step', Undo, Answer.Strings['undo']);
+  Call('editor_tables');
+  AssertEquals('every command in the box', 5, Answer.Arrays['pieceViews'].Count);
 end;
 
 // The Garment tab: the pieces as sewn, as SVG with their outlines, and the

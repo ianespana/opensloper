@@ -28,6 +28,7 @@ uses
   Classes, SysUtils, StrUtils, Forms, Controls, Menus, Dialogs, ComCtrls, ExtCtrls, StdCtrls, LCLType, ActnList, Sloper.Core.Geometry, Sloper.Core.Draft,
   Sloper.Core.Piece,
   Sloper.Core.Settings, Sloper.Document.PatternDocument, Sloper.UI.Canvas, Sloper.UI.CanvasTools, Sloper.Editor.Tools, Sloper.Editor.PropertyText,
+  Sloper.Editor.PieceView,
   Sloper.UI.Properties, Sloper.Editor.SuggestionGrade,
   Sloper.UI.ListPanel, Sloper.UI.ObjectsPanel, Sloper.UI.VariablesPanel,
   Sloper.UI.MeasurementsPanel, Sloper.UI.SuggestSeams, Sloper.UI.ConvertUnits, Sloper.UI.RecentMenu, Sloper.UI.SavePrompt, Sloper.UI.Ruler,
@@ -176,13 +177,7 @@ type
     procedure PropertiesNotePreview(Sender: TObject; const NoteKey, Typed: string);
     procedure DependentsClick(Sender: TObject);
     procedure AnnotationsClick(Sender: TObject);
-    function SelectedPieces: TPieceObjectArray;
-    procedure PieceViewChanged(const AText: string);
-    procedure HidePieceClick(Sender: TObject);
-    procedure ShowPiecesClick(Sender: TObject);
-    procedure IsolateClick(Sender: TObject);
-    procedure BringToFrontClick(Sender: TObject);
-    procedure SendToBackClick(Sender: TObject);
+    procedure PieceViewClick(Sender: TObject);
     procedure CanvasNoteAdded(Sender: TObject);
     procedure CreateSidePanel;
     procedure SetSideShown(Shown: boolean);
@@ -375,14 +370,6 @@ resourcestring
   rsMenuViewIsolate = '&Isolate Piece';
   rsMenuViewBringToFront = 'Bring to &Front';
   rsMenuViewSendToBack = 'Send to &Back';
-  rsPieceNoneSelected = 'Select a piece first';
-  rsPieceIsolateOne = 'Select one piece to isolate';
-  rsPiecesHiddenNow = 'Hid %s; View → Show All Pieces brings it back';
-  rsPiecesShownNow = 'Every piece is shown';
-  rsPieceIsolatedNow = 'Working on %s alone; press Escape or choose View → Isolate Piece again to see everything';
-  rsPieceIsolationEnded = 'Showing everything';
-  rsPiecesBroughtToFront = 'Brought %s to the front';
-  rsPiecesSentToBack = 'Sent %s to the back';
   rsPieceHiddenStatus = '%s; 1 piece hidden';
   rsPiecesHiddenStatus = '%s; %d pieces hidden';
   rsPieceIsolatedStatus = '%s; %s isolated';
@@ -1074,152 +1061,22 @@ begin
   FCommands.AddMenuItem(MenuView, FDependentsAction);
   // For overlapping pieces: view state, outside undo
   MenuView.Add(NewLine);
-  FHidePieceAction := FCommands.NewAction(rsMenuViewHidePiece, aiHidePiece, @HidePieceClick);
+  FHidePieceAction := FCommands.NewAction(rsMenuViewHidePiece, aiHidePiece, @PieceViewClick, 0, Ord(pvHide));
   FCommands.AddMenuItem(MenuView, FHidePieceAction);
-  FShowPiecesAction := FCommands.NewAction(rsMenuViewShowPieces, aiShowPieces, @ShowPiecesClick);
+  FShowPiecesAction := FCommands.NewAction(rsMenuViewShowPieces, aiShowPieces, @PieceViewClick, 0, Ord(pvShowAll));
   FCommands.AddMenuItem(MenuView, FShowPiecesAction);
-  FIsolateAction := FCommands.NewAction(rsMenuViewIsolate, aiIsolate, @IsolateClick);
+  FIsolateAction := FCommands.NewAction(rsMenuViewIsolate, aiIsolate, @PieceViewClick, 0, Ord(pvIsolate));
   FCommands.AddMenuItem(MenuView, FIsolateAction);
-  FBringToFrontAction := FCommands.NewAction(rsMenuViewBringToFront, aiBringToFront, @BringToFrontClick);
+  FBringToFrontAction := FCommands.NewAction(rsMenuViewBringToFront, aiBringToFront, @PieceViewClick, 0, Ord(pvBringToFront));
   FCommands.AddMenuItem(MenuView, FBringToFrontAction);
-  FSendToBackAction := FCommands.NewAction(rsMenuViewSendToBack, aiSendToBack, @SendToBackClick);
+  FSendToBackAction := FCommands.NewAction(rsMenuViewSendToBack, aiSendToBack, @PieceViewClick, 0, Ord(pvSendToBack));
   FCommands.AddMenuItem(MenuView, FSendToBackAction);
 end;
 
-function TMainForm.SelectedPieces: TPieceObjectArray;
-var
-  Key: string;
-  Node: TEvalNode;
+// Each action's Tag is its TPieceViewCommand
+procedure TMainForm.PieceViewClick(Sender: TObject);
 begin
-  Result := nil;
-  for Key in FCanvas.Selection do
-  begin
-    Node := FDocument.Pattern.FindNode(Key);
-    if Node is TPieceObject then
-      Insert(TPieceObject(Node), Result, Length(Result));
-  end;
-end;
-
-// The names of the pieces, for the status bar
-function PieceNames(const Pieces: TPieceObjectArray): string;
-var
-  Piece: TPieceObject;
-begin
-  Result := '';
-  for Piece in Pieces do
-  begin
-    if Result <> '' then
-      Result := Result + ', ';
-    Result := Result + Piece.DisplayName;
-  end;
-end;
-
-procedure TMainForm.PieceViewChanged(const AText: string);
-begin
-  FDocument.ViewChanged;
-  FCanvas.Invalidate;
-  StatusBar.Panels[PANEL_MESSAGE].Text := AText;
-end;
-
-// What only the pieces use goes with them; they still print
-procedure TMainForm.HidePieceClick(Sender: TObject);
-var
-  Pieces: TPieceObjectArray;
-  Piece: TPieceObject;
-  Kept: TStringArray;
-  Key: string;
-begin
-  Pieces := SelectedPieces;
-  if Length(Pieces) = 0 then
-  begin
-    StatusBar.Panels[PANEL_MESSAGE].Text := rsPieceNoneSelected;
-    Exit;
-  end;
-  for Piece in Pieces do
-    FDocument.Pattern.SetPieceHidden(Piece, True);
-  // What went out of sight leaves the selection
-  Kept := nil;
-  for Key in FCanvas.Selection do
-    if (FDocument.Pattern.FindNode(Key) is TDraftObject) and not FDocument.Pattern.IsHidden(TDraftObject(FDocument.Pattern.FindNode(Key))) then
-      Insert(Key, Kept, Length(Kept));
-  FCanvas.SelectObjects(Kept);
-  PieceViewChanged(Format(rsPiecesHiddenNow, [PieceNames(Pieces)]));
-end;
-
-procedure TMainForm.ShowPiecesClick(Sender: TObject);
-begin
-  FDocument.Pattern.ShowAllPieces;
-  PieceViewChanged(rsPiecesShownNow);
-end;
-
-// A toggle: with a piece isolated it shows everything again
-procedure TMainForm.IsolateClick(Sender: TObject);
-var
-  Pieces: TPieceObjectArray;
-  Kept: TStringArray;
-  Key: string;
-  Node: TEvalNode;
-begin
-  if Assigned(FDocument.Pattern.IsolatedPiece) then
-  begin
-    FDocument.Pattern.View.Isolated := '';
-    PieceViewChanged(rsPieceIsolationEnded);
-    Exit;
-  end;
-  Pieces := SelectedPieces;
-  if Length(Pieces) <> 1 then
-  begin
-    StatusBar.Panels[PANEL_MESSAGE].Text := rsPieceIsolateOne;
-    Exit;
-  end;
-  FDocument.Pattern.SetPieceHidden(Pieces[0], False);
-  FDocument.Pattern.View.Isolated := Pieces[0].Key;
-  // Only what can still be reached stays selected
-  Kept := nil;
-  for Key in FCanvas.Selection do
-  begin
-    Node := FDocument.Pattern.FindNode(Key);
-    if (Node is TDraftObject) and FDocument.Pattern.IsActive(TDraftObject(Node)) then
-      Insert(Key, Kept, Length(Kept));
-  end;
-  FCanvas.SelectObjects(Kept);
-  PieceViewChanged(Format(rsPieceIsolatedNow, [Pieces[0].DisplayName]));
-end;
-
-procedure TMainForm.BringToFrontClick(Sender: TObject);
-var
-  Pieces: TPieceObjectArray;
-  Piece: TPieceObject;
-begin
-  Pieces := SelectedPieces;
-  if Length(Pieces) = 0 then
-  begin
-    StatusBar.Panels[PANEL_MESSAGE].Text := rsPieceNoneSelected;
-    Exit;
-  end;
-  // In the order they were drawn, so they keep it among themselves
-  for Piece in FDocument.Pattern.PiecesInDrawOrder do
-    if IndexStr(Piece.Key, FCanvas.Selection) >= 0 then
-      FDocument.Pattern.BringToFront(Piece);
-  PieceViewChanged(Format(rsPiecesBroughtToFront, [PieceNames(Pieces)]));
-end;
-
-procedure TMainForm.SendToBackClick(Sender: TObject);
-var
-  Pieces, Order: TPieceObjectArray;
-  Index: integer;
-begin
-  Pieces := SelectedPieces;
-  if Length(Pieces) = 0 then
-  begin
-    StatusBar.Panels[PANEL_MESSAGE].Text := rsPieceNoneSelected;
-    Exit;
-  end;
-  Order := FDocument.Pattern.PiecesInDrawOrder;
-  for Index := High(Order) downto 0 do
-    if IndexStr(Order[Index].Key, FCanvas.Selection) >= 0 then
-      FDocument.Pattern.SendToBack(Order[Index]);
-  PieceViewChanged(Format(rsPiecesSentToBack, [PieceNames(Pieces)]));
+  FCanvas.RunPieceView(TPieceViewCommand(TComponent(Sender).Tag));
 end;
 
 // Kept in the pattern's view, outside undo, like the hidden roles
@@ -1884,7 +1741,7 @@ var
 begin
   HasObjects := FDocument.Pattern.ObjectCount > 0;
   HasSelection := Length(FCanvas.Selection) > 0;
-  PieceCount := Length(SelectedPieces);
+  PieceCount := Length(SelectedPieces(FDocument.Pattern, FCanvas.Selection));
   FSaveAction.Enabled := FDocument.Modified;
   FSaveAsAction.Enabled := FDocument.Modified or (FDocument.FileName <> '');
   FExportDraftAction.Enabled := HasObjects;
