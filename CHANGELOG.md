@@ -22,6 +22,8 @@ Changed, Fixed and Removed under each version.
   does, and has Piece Fills, Annotations and Problem Marks buttons (#222).
 - The web Design app has Lock and Unlock in its Tools box, and Select Next and
   Select Previous buttons (#222).
+- The web Design app has a Pieces box to hide, isolate and stack pieces, as
+  the desktop's View menu (#222).
 
 ## 0.10.0
 

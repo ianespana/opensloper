@@ -32,7 +32,7 @@ uses
   Sloper.Core.Draft, Sloper.Core.Drag, Sloper.Core.Piece, Sloper.Core.Pattern, Sloper.Core.Transform, Sloper.Core.Settings,
   Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Note, Sloper.Core.TextFields, Sloper.Core.Fragment,
   Sloper.Core.PatternCheck, Sloper.Document.PatternDocument, Sloper.Editor.View, Sloper.Editor.Snap,
-  Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.UI.PatternPainter, Sloper.UI.CanvasTools,
+  Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.UI.PatternPainter, Sloper.UI.CanvasTools,
   Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Core.Stamp;
 
 type
@@ -221,6 +221,8 @@ type
     // Breaks the selected point into one for each edge meeting there, as one
     // undo step, and selects them
     procedure BreakSelection;
+    // Hides, isolates or stacks the selected pieces
+    procedure RunPieceView(Command: TPieceViewCommand);
     // Rounds the corner between the two selected edges
     procedure RoundSelectedCorner;
     // Selects the sources of the selected transform copies, or of a selected
@@ -1016,6 +1018,12 @@ begin
   ApplyEdit(Edit);
   if Edit.Done then
     RevealSelection;
+end;
+
+procedure TPatternCanvas.RunPieceView(Command: TPieceViewCommand);
+begin
+  if Assigned(FDocument) then
+    ApplyEdit(Sloper.Editor.PieceView.RunPieceView(FDocument, FSelection, Command));
 end;
 
 procedure TPatternCanvas.RoundSelectedCorner;

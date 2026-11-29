@@ -745,6 +745,36 @@ try {
   await chooseTool(page, 'Piece');
   await clickAt(page, box, 130, 375);
   await waitForData(page, 'undo', 'Add piece');
+  // The Pieces box: the piece isolated and, with nothing selected, Escape shows
+  // everything again; hidden and brought back; none an undo step
+  const viewNote = async (text: string): Promise<void> => {
+    await page.waitForFunction(
+      (wanted) => (document.querySelector('#piece-view')?.getAttribute('title') ?? '').includes(wanted),
+      { timeout: TIMEOUT_MS },
+      text,
+    );
+  };
+  const pieceId = await bodyData(page, 'selection');
+  await page.select('#piece-view', 'isolate');
+  await viewNote('isolated');
+  assert.equal(await bodyData(page, 'selection'), pieceId, 'the piece stays selected');
+  await page.keyboard.press('Escape');
+  await waitForData(page, 'selection', '');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#piece-view:not(.chosen)', { timeout: TIMEOUT_MS });
+  await page.select('#piece-view', 'hide');
+  await waitForStatus(page, 'Select a piece first');
+  await chooseTool(page, 'Select');
+  await clickAt(page, box, 150, 375);
+  await waitForData(page, 'selection', pieceId);
+  await page.select('#piece-view', 'hide');
+  await viewNote('1 piece hidden');
+  await waitForData(page, 'selection', '');
+  await page.select('#piece-view', 'showAll');
+  await page.waitForSelector('#piece-view:not(.chosen)', { timeout: TIMEOUT_MS });
+  await clickAt(page, box, 150, 375);
+  await waitForData(page, 'selection', pieceId);
+  assert.equal(await bodyData(page, 'undo'), 'Add piece', 'no undo step');
   // The new piece's rows: cut twice, folded on an edge and given its own colour
   await page.waitForSelector(field('cut'), { timeout: TIMEOUT_MS });
   await page.$eval(field('cut'), (shown) => {

@@ -16,7 +16,7 @@ import {
   stringsField,
   type JsonRecord,
 } from '../engine/replies.ts';
-import { parseTables, type Tables } from '../editor/scene.ts';
+import { parseTables, type Tables, type Scene } from '../editor/scene.ts';
 import { LABEL_MODES, PatternCanvas, SELECT_TOOL, type LabelMode } from '../ui/canvas.ts';
 import type { ListPanelEvents } from '../ui/listPanel.ts';
 import { baseName, downloadText } from '../ui/download.ts';
@@ -214,6 +214,7 @@ class DesignApp {
   // Changes the first selected point's type; needs a selection too
   private readonly pointTypeSelect: HTMLSelectElement;
   private readonly toolsSelect: HTMLSelectElement;
+  private readonly piecesSelect: HTMLSelectElement;
   // The fragment last copied, and whether the browser let it onto the
   // clipboard; when it did not, Paste takes it from here
   private copied = '';
@@ -257,6 +258,7 @@ class DesignApp {
     this.pointTypeSelect = pointTypeSelect;
     const toolsSelect = this.toolsBox();
     this.toolsSelect = toolsSelect;
+    this.piecesSelect = this.piecesBox();
     const canvasElement = element('canvas', HTMLCanvasElement);
     // As View → Annotations, which the pattern keeps
     const annotations = toggleButton(ICONS.annotations, STRINGS.annotations, STRINGS.annotationsHint, true, (show) => {
@@ -276,8 +278,9 @@ class DesignApp {
         this.features.showSelection(ids);
         this.garment.showSelection(ids);
       },
-      annotationsShown: (shown) => {
-        showPressed(annotations, shown);
+      viewShown: (scene) => {
+        showPressed(annotations, scene.annotations);
+        this.showPieceView(scene);
       },
       failed: showFailure,
       painted: (view, unit) => {
@@ -515,6 +518,7 @@ class DesignApp {
       this.roleBox(),
       this.labelBox(),
       this.toolsSelect,
+      this.piecesSelect,
       this.pointTypeSelect,
     );
     for (const tool of tables.tools.filter((each) => this.canvas.hasTool(each.name))) {
@@ -1036,6 +1040,39 @@ class DesignApp {
       }
     });
     return box;
+  }
+
+  // The View menu's commands for overlapping pieces, as a box that goes back
+  // to its caption once one is chosen
+  private piecesBox(): HTMLSelectElement {
+    const box = document.createElement('select');
+    box.id = 'piece-view';
+    box.title = STRINGS.piecesBoxHint;
+    box.add(new Option(STRINGS.piecesBox, '', true, true));
+    for (const command of this.tables.pieceViews) {
+      const option = new Option(command.caption, command.name);
+      option.title = command.hint;
+      box.add(option);
+    }
+    box.addEventListener('change', () => {
+      const command = box.value;
+      box.value = '';
+      if (command !== '') {
+        this.run(this.canvas.pieceView(command));
+      }
+    });
+    return box;
+  }
+
+  // The box is marked while pieces are out of sight, its hint saying which
+  private showPieceView(scene: Scene): void {
+    const isolated = scene.pieces.find((piece) => piece.id === scene.isolated);
+    const notes = [
+      ...(scene.hiddenPieces > 0 ? [STRINGS.piecesBoxHidden(scene.hiddenPieces)] : []),
+      ...(isolated === undefined ? [] : [STRINGS.piecesBoxIsolated(isolated.name)]),
+    ];
+    this.piecesSelect.classList.toggle('chosen', notes.length > 0);
+    this.piecesSelect.title = [STRINGS.piecesBoxHint, ...notes].join('; ');
   }
 
   // Which objects are labelled, as the desktop's Labels menu

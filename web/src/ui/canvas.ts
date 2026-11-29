@@ -93,8 +93,8 @@ export interface CanvasEvents {
   // What the status bar shows: a hint, a snap's description, a reason
   message(text: string): void;
   selectionChanged(ids: readonly string[]): void;
-  // Whether the pattern's notes show, after each scene
-  annotationsShown(shown: boolean): void;
+  // What the pattern's view shows, after each scene
+  viewShown(scene: Scene): void;
   failed(error: unknown): void;
   // After each frame: the view drawn and the pattern's unit, for the rulers
   painted(view: ViewTransform, unit: MeasureUnit): void;
@@ -376,6 +376,14 @@ export class PatternCanvas implements CanvasToolHost {
     );
   }
 
+  // The View menu's commands on the selected pieces; not undo steps
+  async pieceView(command: string): Promise<void> {
+    if (this.mode !== 'idle') {
+      return;
+    }
+    this.applyEdit(await this.document.call('editor_piece_view', { selection: this.selectionParams(), command }));
+  }
+
   // Edit > Select Next or Previous, through what the Objects tab lists; true
   // when one was selected
   async stepSelection(listing: { filter: string; search: string }, backwards: boolean): Promise<boolean> {
@@ -466,6 +474,13 @@ export class PatternCanvas implements CanvasToolHost {
       return;
     }
     if (this.mode === 'cancelling' || this.tools.get(this.tool)?.cancel() === true) {
+      return;
+    }
+    // Last, with nothing selected, it leaves an isolated piece
+    if (this.selection.size === 0 && this.scene.isolated !== '' && this.mode === 'idle') {
+      this.pieceView('isolate').catch((error: unknown) => {
+        this.events.failed(error);
+      });
       return;
     }
     this.select([]);
@@ -615,7 +630,7 @@ export class PatternCanvas implements CanvasToolHost {
   }
 
   // The notes, as View > Annotations: kept in the pattern's view, so the
-  // button follows the scene (annotationsShown)
+  // button follows the scene (viewShown)
   async setAnnotations(show: boolean): Promise<void> {
     await this.document.call('editor_show_annotations', { show });
   }
@@ -806,7 +821,7 @@ export class PatternCanvas implements CanvasToolHost {
 
   private async loadScene(tolerance: number): Promise<void> {
     this.scene = parseScene(await this.document.read('editor_scene', { tolerance, fileName: this.document.fileName }));
-    this.events.annotationsShown(this.scene.annotations);
+    this.events.viewShown(this.scene);
     if (this.autoFit) {
       this.fitAll();
     }
