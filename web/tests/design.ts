@@ -656,13 +656,53 @@ try {
   assert.ok(!(await isDisabled(page, '#selection-command')), 'an edge to change');
   assert.deepEqual(
     await page.$$eval('#selection-command optgroup', (groups) => groups.map((group) => group.getAttribute('label'))),
-    ['Edge', 'Offset', 'Points'],
+    ['Edge', 'Offset', 'Points', 'Edit'],
     'grouped as the Tools menu',
   );
   await page.select('#selection-command', 'toCurve');
   await waitForData(page, 'undo', 'Change to curve');
   await pressWithMod(page, 'z');
   await waitForData(page, 'undo', 'Add line');
+  await page.select('#selection-command', 'lock');
+  await waitForData(page, 'undo', 'Lock');
+  await page.select('#selection-command', 'unlock');
+  await waitForData(page, 'undo', 'Unlock');
+  for (const step of ['Lock', 'Add line']) {
+    // oxlint-disable-next-line no-await-in-loop
+    await pressWithMod(page, 'z');
+    // oxlint-disable-next-line no-await-in-loop
+    await waitForData(page, 'undo', step);
+  }
+  // Select Next keeps the cursor in the same row, a refused name keeps the
+  // object, and Previous comes back, by the button or the key
+  // From the line, which the tab's search leaves out, to the first listed
+  const unlisted = await bodyData(page, 'selection');
+  await page.click('#toolbar button[aria-label="Select Next"]');
+  await page.waitForFunction((was) => document.body.dataset.selection !== was, { timeout: TIMEOUT_MS }, unlisted);
+  const stepped = await bodyData(page, 'selection');
+  await page.waitForSelector(field('name'), { timeout: TIMEOUT_MS });
+  await page.focus(field('name'));
+  await page.click('#toolbar button[aria-label="Select Next"]');
+  await page.waitForFunction((was) => document.body.dataset.selection !== was, { timeout: TIMEOUT_MS }, stepped);
+  await page.waitForFunction(
+    () => document.activeElement?.closest('.property-value')?.getAttribute('data-row') === 'name',
+    { timeout: TIMEOUT_MS },
+  );
+  const next = await bodyData(page, 'selection');
+  const nextName = await fieldText('name');
+  await page.keyboard.type('not a name');
+  await page.click('#toolbar button[aria-label="Select Previous"]');
+  await page.waitForSelector('[data-row="name"] .property-refusal:not([hidden])', { timeout: TIMEOUT_MS });
+  assert.equal(await bodyData(page, 'selection'), next, 'a refusal keeps the object');
+  await page.keyboard.press('Escape');
+  assert.equal(await fieldText('name'), nextName, 'put back');
+  await page.keyboard.down('Control');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('Tab');
+  await page.keyboard.up('Shift');
+  await page.keyboard.up('Control');
+  await waitForData(page, 'selection', stepped);
+  assert.equal(await bodyData(page, 'undo'), 'Add line', 'stepping changes nothing');
   await page.select('#selection-command', 'splitEdge');
   await page.waitForFunction(() => document.querySelector('#status')?.textContent.startsWith('Select') === true, {
     timeout: TIMEOUT_MS,

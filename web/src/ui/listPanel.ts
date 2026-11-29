@@ -82,7 +82,7 @@ export abstract class ListPanel<D extends ListDocument = PatternDocument> implem
   protected readonly events: ListPanelEvents;
   // Several rows can be chosen at once with Ctrl or Shift
   protected multiSelect = true;
-  private readonly search: HTMLInputElement;
+  protected readonly search: HTMLInputElement;
   private readonly scroller: HTMLElement;
   private readonly widths: HTMLTableColElement;
   private readonly head: HTMLTableRowElement;

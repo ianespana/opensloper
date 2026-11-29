@@ -72,7 +72,8 @@ its formulas in the Properties tab instead.
 ## Locking objects
 
 Lock a finished part of a pattern so it can't be changed by accident: select
-the objects and choose Edit → Lock, or tick Locked in the Properties tab.
+the objects and choose Edit → Lock, or tick Locked in the Properties tab. In
+the web app, Lock and Unlock are in the *Tools…* box on the toolbar.
 A locked object is drawn greyed. You can still select it, copy it and draw
 from it, and its formulas still work: when a measurement or a variable it
 uses changes, it moves as usual.

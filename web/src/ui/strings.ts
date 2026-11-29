@@ -85,8 +85,12 @@ export const STRINGS = {
   rulersHint: (keys: string): string => `Show or hide the rulers (${keys})`,
   drawRoleHint: 'The role of the lines and shapes drawn next',
   labelsHint: 'Which objects are labelled',
+  selectNext: 'Select Next',
+  selectNextHint: (keys: string): string => `Select the next object the Objects tab lists (${keys})`,
+  selectPrevious: 'Select Previous',
+  selectPreviousHint: (keys: string): string => `Select the object before (${keys})`,
   toolsBox: 'Tools…',
-  toolsBoxHint: 'Split, round, offset or change the selected edges; merge or break the selected points',
+  toolsBoxHint: 'Split, round, offset or change the selected edges; merge or break the selected points; lock or unlock',
   changePointTo: 'Change point to…',
   changePointHint:
     'Change the first selected point to another type, placed from the other selected objects in the order you selected them',

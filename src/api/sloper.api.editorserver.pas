@@ -121,6 +121,7 @@ type
     function DoVariableImport(Params: TJSONObject): TJSONData;
     function DoComplete(Params: TJSONObject): TJSONData;
     function DoListObjects(Params: TJSONObject): TJSONData;
+    function DoStep(Params: TJSONObject): TJSONData;
     function DoListVariables(Params: TJSONObject): TJSONData;
     function DoListMeasurements(Params: TJSONObject): TJSONData;
     // The Measurements tab's unsaved edits, dropped when another set is used
@@ -313,7 +314,7 @@ resourcestring
     'whether its formulas became numbers, or why not; `select`, the selection afterwards, or null to leave it';
   rsEditorConvertPointSelection = 'The point, then what it is placed from, by ID';
   rsEditorConvertPointType = 'What it becomes, as editor_tables pointTypes names it';
-  rsEditorSelectionCommand = 'Runs one of the Tools menu''s commands on the selected objects, such as Edge > Split Edge, ' +
+  rsEditorSelectionCommand = 'Runs one of the Tools or Edit menu''s commands on the selected objects, such as Split Edge or Lock, ' +
     'as one undo step; refused, changing nothing, when the selection does not fit it.';
   rsEditorSelectionCommandReturns = '`done`, true when it changed the pattern; `message`, what it did or why not; ' +
     '`select`, the selection afterwards, or null to leave it';
@@ -353,6 +354,11 @@ resourcestring
     '`name`, `insert` (the text that replaces the word) and `detail`';
   rsEditorListObjects = 'The rows of the Objects tab: the objects passing the filter whose name, operation or formulas ' +
     'contain the search, in pattern order.';
+  rsEditorStep = 'Edit > Select Next and Previous: the object the Objects tab lists after the selection, or before it, ' +
+    'round from its ends. Changes nothing.';
+  rsEditorStepSelection = 'The selected objects, by ID, or by name for a repeat''s point';
+  rsEditorStepBackwards = 'The one before';
+  rsEditorStepReturns = '`select`, the object to select, or null when none is listed; `message`, why not';
   rsEditorFilter = 'Which objects; all by default';
   rsEditorSearch = 'Text to look for, ignoring case; empty for all';
   rsEditorListObjectsReturns = '`rows`, each with `id`, `name`, `operation`, `value`, `formulas`, `state` and ' +
@@ -544,7 +550,7 @@ resourcestring
     'role with its `name`, `caption`, `color` (empty for outline and construction, drawn in ink) and `dashes`, dash and gap ' +
     'lengths in mm, empty for a solid line. `pointTypes`, what a point can be changed to with editor_convert_point, ' +
     'each with its `name`, `caption` and `hint`, what to select. `selectionCommands`, what editor_selection_command runs, ' +
-    'each with its `name`, `caption`, `group`, the submenu of Tools it is in, and `hint`, what it does.';
+    'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, and `hint`, what it does.';
 
 implementation
 
@@ -709,6 +715,11 @@ begin
     AddApiMethod(Built, 'editor_list_objects', rsEditorListObjects, rsEditorListObjectsReturns, True);
     AddApiParam(Built, 'filter', apChoice, False, rsEditorFilter, string.Join(', ', OBJECT_FILTER_NAMES));
     AddApiParam(Built, 'search', apText, False, rsEditorSearch);
+    AddApiMethod(Built, 'editor_step', rsEditorStep, rsEditorStepReturns, True);
+    AddApiParam(Built, 'filter', apChoice, False, rsEditorFilter, string.Join(', ', OBJECT_FILTER_NAMES));
+    AddApiParam(Built, 'search', apText, False, rsEditorSearch);
+    AddApiParam(Built, 'selection', apReferences, True, rsEditorStepSelection);
+    AddApiParam(Built, 'backwards', apFlag, False, rsEditorStepBackwards);
     AddApiMethod(Built, 'editor_list_variables', rsEditorListVariables, rsEditorListVariablesReturns, True);
     AddApiParam(Built, 'search', apText, False, rsEditorSearch);
     AddApiMethod(Built, 'editor_list_measurements', rsEditorListMeasurements, rsEditorListMeasurementsReturns, True);
@@ -1670,6 +1681,23 @@ begin
     Rows.Add(TJSONObject.Create(['id', KeyToJSON(Row.Key), 'name', Row.Name, 'operation', Row.Operation, 'value', Row.Value,
       'formulas', Row.Formulas, 'state', StateName(Row.State), 'stateText', Row.StateText]));
   Result := TJSONObject.Create(['rows', Rows]);
+end;
+
+function TEditorApiServer.DoStep(Params: TJSONObject): TJSONData;
+var
+  Filter: TObjectFilter;
+  Row: TObjectRow;
+  Listed: TStringArray;
+  Key: string;
+begin
+  Filter := TObjectFilter(ChoiceParam(Params, 'filter', OBJECT_FILTER_NAMES));
+  Listed := nil;
+  for Row in ObjectRows(Document.Pattern, Filter, OptionalString(Params, 'search')) do
+    Insert(Row.Key, Listed, Length(Listed));
+  Key := StepKey(Listed, KeysParam(Params, 'selection'), BooleanParam(Params, 'backwards'));
+  if Key = '' then
+    Exit(TJSONObject.Create(['select', TJSONNull.Create, 'message', rsStepNothingListed]));
+  Result := TJSONObject.Create(['select', KeysToJSON([Key]), 'message', '']);
 end;
 
 function TEditorApiServer.DoListVariables(Params: TJSONObject): TJSONData;
@@ -2660,7 +2688,7 @@ begin
       'hint', PointConversionHint(Conversion)]));
 end;
 
-// The Tools menu's commands on a selection, for the web editor's box
+// The Tools and Edit menus' commands on a selection, for the web editor's box
 function SelectionCommandsToJSON: TJSONArray;
 var
   Command: TSelectionCommand;
@@ -2973,6 +3001,7 @@ begin
     'editor_variable_import': Result := DoVariableImport(Params);
     'editor_complete': Result := DoComplete(Params);
     'editor_list_objects': Result := DoListObjects(Params);
+    'editor_step': Result := DoStep(Params);
     'editor_list_variables': Result := DoListVariables(Params);
     'editor_list_measurements': Result := DoListMeasurements(Params);
     'editor_measurement_add': Result := DoMeasurementAdd;

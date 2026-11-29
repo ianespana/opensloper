@@ -271,6 +271,34 @@ export class PropertiesPanel implements SideTabContent {
     this.reload(false);
   }
 
+  // Commits the field being typed in, as leaving it would: its row, or '' when
+  // none has the cursor, and undefined when the text was refused
+  async commitFocused(): Promise<string | undefined> {
+    const control = this.controls.find(
+      (each) => each.field !== undefined && each.field === window.document.activeElement,
+    );
+    const target = this.current.id;
+    if (control === undefined || target === undefined) {
+      return '';
+    }
+    this.completer.hide();
+    this.closeSuggestions();
+    return (await this.commitField(target, control)) ? control.row.id : undefined;
+  }
+
+  // Puts the cursor in the row once the selection's rows are shown, or in the
+  // first formula or the name where there is no such row
+  async focusRow(id: string): Promise<void> {
+    await this.loads.idle();
+    const fields = this.controls.filter((each) => each.field !== undefined);
+    const control =
+      fields.find((each) => each.row.id === id) ??
+      fields.find((each) => each.row.kind === 'formula') ??
+      fields.find((each) => each.row.kind === 'name');
+    control?.field?.focus();
+    control?.field?.select();
+  }
+
   dispose(): void {
     this.closeSuggestions();
     this.document.removeListener(this.listener);
@@ -512,7 +540,7 @@ export class PropertiesPanel implements SideTabContent {
         complete(true);
         event.preventDefault();
       } else if (event.key === 'Enter' && (!lines || event.ctrlKey)) {
-        this.commitField(target, control);
+        void this.commitField(target, control);
         event.preventDefault();
       } else if (event.key === 'Escape') {
         this.putBack(control);
@@ -521,7 +549,7 @@ export class PropertiesPanel implements SideTabContent {
     });
     field.addEventListener('blur', () => {
       this.completer.hide();
-      this.commitField(target, control);
+      void this.commitField(target, control);
       if (lines) {
         this.events.noteText(undefined, '');
       }
@@ -770,15 +798,16 @@ export class PropertiesPanel implements SideTabContent {
     }
   }
 
-  private commitField(target: string, control: RowControl): void {
+  // True when there was nothing to commit or it was taken
+  private async commitField(target: string, control: RowControl): Promise<boolean> {
     const field = control.field;
     if (field === undefined || field.dataset.typed !== 'true' || field.readOnly) {
-      return;
+      return true;
     }
     // Typed back to what it was: nothing to commit
     if (field.value === control.row.text) {
       this.setFieldText(control, field.value);
-      return;
+      return true;
     }
     const text = field.value;
     const params: Record<string, unknown> = { ...targetParams(target), text };
@@ -787,27 +816,26 @@ export class PropertiesPanel implements SideTabContent {
     } else {
       params.row = control.row.id;
     }
-    this.document
-      .call('editor_property_set', params)
-      .then((answer) => {
-        if (booleanField(answer, 'done') === true) {
-          // The next refresh shows the formula as the pattern keeps it, and the scene the note's text
-          if (field.value === text) {
-            delete field.dataset.typed;
-            if (control.row.kind === 'longText') {
-              this.events.noteText(undefined, '');
-            }
-          }
-          this.showRefusal(control, '');
-          this.reload(false);
-        } else {
-          this.refused(control, text, answer);
+    try {
+      const answer = await this.document.call('editor_property_set', params);
+      if (booleanField(answer, 'done') !== true) {
+        this.refused(control, text, answer);
+        return false;
+      }
+      // The next refresh shows the formula as the pattern keeps it, and the scene the note's text
+      if (field.value === text) {
+        delete field.dataset.typed;
+        if (control.row.kind === 'longText') {
+          this.events.noteText(undefined, '');
         }
-        return undefined;
-      })
-      .catch((error: unknown) => {
-        this.events.failed(error);
-      });
+      }
+      this.showRefusal(control, '');
+      this.reload(false);
+      return true;
+    } catch (error: unknown) {
+      this.events.failed(error);
+      return false;
+    }
   }
 
   // The text stays to be fixed, with the caret where the problem is

@@ -117,6 +117,10 @@ export class SideTabs {
     }
   }
 
+  get isFolded(): boolean {
+    return this.folded;
+  }
+
   open(key: string): void {
     const section = this.sections.find((each) => each.key === key);
     if (section === undefined) {

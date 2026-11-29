@@ -344,7 +344,6 @@ resourcestring
   rsMenuEditLock = '&Lock';
   rsMenuEditSelectNext = 'Select Ne&xt';
   rsMenuEditSelectPrevious = 'Select Pre&vious';
-  rsStepNothingListed = 'The Objects tab lists nothing to step through; clear its filter or search';
   rsMenuEditUnlock = 'U&nlock';
   rsMenuEditPreferences = 'Pre&ferences...';
   rsMenuEditMaterials = '&Materials...';

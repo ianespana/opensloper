@@ -376,6 +376,25 @@ export class PatternCanvas implements CanvasToolHost {
     );
   }
 
+  // Edit > Select Next or Previous, through what the Objects tab lists; true
+  // when one was selected
+  async stepSelection(listing: { filter: string; search: string }, backwards: boolean): Promise<boolean> {
+    if (this.mode !== 'idle') {
+      return false;
+    }
+    const answer = await this.document.read('editor_step', {
+      ...listing,
+      selection: this.selectionParams(),
+      backwards,
+    });
+    this.applyEdit(answer);
+    if (!Array.isArray(answer.select)) {
+      return false;
+    }
+    await this.revealSelection();
+    return true;
+  }
+
   // Edit > Copy, or Cut, which deletes what was copied: the fragment to put
   // on the clipboard, empty when nothing could be copied
   async copySelection(cut: boolean): Promise<string> {

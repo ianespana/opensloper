@@ -20,6 +20,8 @@ Changed, Fixed and Removed under each version.
   Break Point commands (#222).
 - The web Design app draws pieces in their material's colour, as the desktop
   does, and has Piece Fills, Annotations and Problem Marks buttons (#222).
+- The web Design app has Lock and Unlock in its Tools box, and Select Next and
+  Select Previous buttons (#222).
 
 ## 0.10.0
 
