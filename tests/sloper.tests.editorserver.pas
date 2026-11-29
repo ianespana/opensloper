@@ -86,6 +86,7 @@ type
     procedure TestConvertPoint;
     procedure TestSelectionCommands;
     procedure TestPieceFills;
+    procedure TestStep;
     procedure TestShowAnnotations;
     procedure TestGarment;
     procedure TestProblems;
@@ -1404,6 +1405,15 @@ begin
   Runs('toLine', ['Curve_C_D'], -1);
   Call('add_point', '{"type": "freePoint", "name": "E", "x": 200, "y": 200}');
   Runs('mergePoints', ['A', 'E'], 1);
+  Run('unlock', ['A']);
+  AssertFalse('nothing to unlock', Answer.Booleans['done']);
+  Runs('lock', ['A', 'Line_A_B'], -1);
+  Run('lock', ['A']);
+  Run('lock', ['A']);
+  AssertFalse('nothing to lock', Answer.Booleans['done']);
+  Runs('unlock', ['A'], -1);
+  Run('unlock', ['A']);
+  Refuses('lock', []);
   Refuses('splitEdge', ['Line_A_B']);
   Refuses('roundCorner', ['Line_A_B']);
   Refuses('toLine', ['A']);
@@ -1425,6 +1435,32 @@ begin
     AssertTrue('grouped', Commands.Objects[Index].Strings['group'] <> '');
     AssertTrue('explained', Commands.Objects[Index].Strings['hint'] <> '');
   end;
+end;
+
+// Select Next and Previous, through what the Objects tab lists
+procedure TTestEditorServer.TestStep;
+
+  procedure Step(const Options, Selected, Expected: string);
+  var
+    Selection: string;
+  begin
+    Selection := '';
+    if Selected <> '' then
+      Selection := IntToStr(IdOf(Selected));
+    Call('editor_step', '{"selection": [' + Selection + ']' + Options + '}');
+    AssertEquals(Selected + Options, '[' + IntToStr(IdOf(Expected)) + ']', Answer.Arrays['select'].AsJSON);
+  end;
+
+begin
+  AddSquare;
+  Step(', "filter": "points"', '', 'A');
+  Step(', "filter": "points"', 'A', 'B');
+  Step(', "filter": "points"', 'D', 'A');
+  Step(', "filter": "points", "backwards": true', 'A', 'D');
+  Step(', "filter": "edges", "search": "c_d"', 'A', 'Line_C_D');
+  Call('editor_step', '{"selection": [], "search": "nothing like it"}');
+  AssertTrue('nothing listed', Answer.Nulls['select']);
+  AssertTrue('with the reason', Answer.Strings['message'] <> '');
 end;
 
 // A piece's own colour, as the canvas fills it

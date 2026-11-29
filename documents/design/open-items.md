@@ -49,7 +49,7 @@ Agreed, but not built.
   | 5 | #218 Curve path nodes | |
   | 6 | #49 Transform ghost | Move, Rotate and Mirror Copy |
 
-  - Between the steps, #222's standalone items in small PRs, where the engine already has the edit and only the web UI is missing: the View menu's piece commands (Hide, Show, Isolate, Front and Back), Lock, Select Next.
+  - Between the steps, #222's standalone items in small PRs, where the engine already has the edit and only the web UI is missing: the View menu's piece commands (Hide, Show, Isolate, Front and Back).
 - **Preferences in the web editor**: the grid's step per unit, whether the rulers show (kept between visits; for now they show at each start) and printer calibration, kept in the browser.
 
 **Publish app**

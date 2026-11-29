@@ -121,6 +121,7 @@ resourcestring
   rsObjectFormulaGap = '; ';
   rsMeasurementChanged = '@%s %s → %s mm saved to %s';
   rsMeasurementAdded = '@%s %s mm added to %s';
+  rsStepNothingListed = 'The Objects tab lists nothing to step through; clear its filter or search';
   rsStateValid = 'Valid';
   rsStateError = 'Error';
   rsStateInvalid = 'Invalid';

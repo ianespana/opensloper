@@ -64,6 +64,8 @@ const ICONS = {
   dependents: 'sitemap',
   pieceFills: 'bucket',
   annotations: 'notes',
+  selectNext: 'arrow-narrow-right',
+  selectPrevious: 'arrow-narrow-left',
   // The side panel's tabs
   propertiesTab: 'adjustments-horizontal',
   objectsTab: 'list-tree',
@@ -432,7 +434,37 @@ class DesignApp {
         this.canvas.problemHalos = show;
       },
     );
-    for (const button of [pieceFills, annotations, problemHalos]) {
+    const selectPrevious = iconButton(
+      ICONS.selectPrevious,
+      STRINGS.selectPrevious,
+      STRINGS.selectPreviousHint(shortcutOf('selectPrevious')),
+      () => {
+        this.run(this.stepSelection(true));
+      },
+    );
+    const selectNext = iconButton(
+      ICONS.selectNext,
+      STRINGS.selectNext,
+      STRINGS.selectNextHint(shortcutOf('selectNext')),
+      () => {
+        this.run(this.stepSelection(false));
+      },
+    );
+    // The field being typed in keeps the cursor, for the next object's
+    for (const button of [selectPrevious, selectNext]) {
+      button.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+      });
+    }
+    for (const button of [
+      this.rulersButton,
+      dependents,
+      pieceFills,
+      annotations,
+      problemHalos,
+      selectPrevious,
+      selectNext,
+    ]) {
       button.classList.add('icon-only');
     }
     toolbar.append(
@@ -477,6 +509,8 @@ class DesignApp {
       pieceFills,
       annotations,
       problemHalos,
+      selectPrevious,
+      selectNext,
       this.exampleBox(),
       this.roleBox(),
       this.labelBox(),
@@ -1197,6 +1231,21 @@ class DesignApp {
     return true;
   }
 
+  // Edit > Select Next and Previous: the field being typed in commits first,
+  // and a refusal keeps the object; the cursor goes to the same field of the next
+  private async stepSelection(backwards: boolean): Promise<void> {
+    const row = await this.properties.commitFocused();
+    if (row === undefined || !(await this.canvas.stepSelection(this.objects.listing, backwards))) {
+      return;
+    }
+    if (!this.side.isFolded) {
+      this.side.open('properties');
+    }
+    if (row !== '') {
+      await this.properties.focusRow(row);
+    }
+  }
+
   // Shows or hides the rulers, as the desktop's View > Rulers; the button is chosen while they show
   private toggleRulers(): void {
     this.rulers.shown = !this.rulers.shown;
@@ -1220,6 +1269,14 @@ class DesignApp {
       return;
     }
     if (this.fileKeyDown(event)) {
+      event.preventDefault();
+      return;
+    }
+    const step = ['selectNext', 'selectPrevious'].find((name) => this.matches(event, name));
+    const inProperties = event.target instanceof Node && this.properties.element.contains(event.target);
+    // A browser tab keeps Ctrl+Tab for itself; an installed app's window may pass it on
+    if (step !== undefined && (inProperties || !isTextField(event.target))) {
+      this.run(this.stepSelection(step === 'selectPrevious'));
       event.preventDefault();
       return;
     }

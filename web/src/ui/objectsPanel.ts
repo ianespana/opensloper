@@ -48,13 +48,18 @@ export class ObjectsPanel extends ListPanel {
     };
   }
 
+  // What is listed, as editor_list_objects takes it
+  get listing(): { filter: string; search: string } {
+    return { filter: this.filter.value, search: this.search.value };
+  }
+
   // As the desktop's, deletes what is selected on the canvas
   protected override deleteRequested(): void {
     this.onDelete();
   }
 
   protected async buildRows(search: string): Promise<ListPanelRow[]> {
-    const answer = await this.document.read('editor_list_objects', { filter: this.filter.value, search });
+    const answer = await this.document.read('editor_list_objects', { ...this.listing, search });
     return recordsField(answer, 'rows').map((row) => ({
       key: idField(row, 'id') ?? '',
       state: stateField(row),
