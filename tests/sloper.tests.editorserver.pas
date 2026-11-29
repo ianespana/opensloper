@@ -26,7 +26,7 @@ interface
 
 uses
   SysUtils, fpcunit, testregistry, fpjson, Sloper.Tests.TestCase, Sloper.API.EditorServer, Sloper.API.Rpc,
-  Sloper.Core.Draft, Sloper.Editor.ToolEdits;
+  Sloper.Core.Draft, Sloper.Editor.ToolEdits, Sloper.Editor.SelectionEdits;
 
 type
   TTestEditorServer = class(TOSTestCase)
@@ -84,6 +84,7 @@ type
     // The Delete key: refused with the reason while something uses an object
     procedure TestDeleteSelection;
     procedure TestConvertPoint;
+    procedure TestSelectionCommands;
     procedure TestGarment;
     procedure TestProblems;
     // Copy gives the fragment's text, paste makes copies of it; cut is copy and delete
@@ -1344,6 +1345,84 @@ begin
   AssertEquals('no such type', RPC_INVALID_PARAMS, ErrorCode);
   Call('editor_tables');
   AssertEquals('every type in the box', 8, Answer.Arrays['pointTypes'].Count);
+end;
+
+// Each of the Tools box's commands, on a selection that fits it and one that does not
+procedure TTestEditorServer.TestSelectionCommands;
+
+  procedure Run(const Command: string; const Names: array of string);
+  var
+    AName, Ids: string;
+  begin
+    Ids := '';
+    for AName in Names do
+    begin
+      if Ids <> '' then
+        Ids := Ids + ', ';
+      Ids := Ids + IntToStr(IdOf(AName));
+    end;
+    Call('editor_selection_command', '{"selection": [' + Ids + '], "command": "' + Command + '"}');
+  end;
+
+  // Made as one undo step, which is then undone
+  procedure Runs(const Command: string; const Names: array of string; SelectedAfter: integer);
+  begin
+    Run(Command, Names);
+    AssertTrue(Command + ': ' + Answer.Strings['message'], Answer.Booleans['done']);
+    if SelectedAfter < 0 then
+      AssertTrue(Command + ' leaves the selection', Answer.Nulls['select'])
+    else
+      AssertEquals(Command + ' selects', SelectedAfter, Answer.Arrays['select'].Count);
+    Call('undo');
+  end;
+
+  procedure Refuses(const Command: string; const Names: array of string);
+  begin
+    Run(Command, Names);
+    AssertFalse(Command + ' needs another selection', Answer.Booleans['done']);
+    AssertTrue(Command + ' says why', Answer.Strings['message'] <> '');
+    AssertTrue(Command + ' leaves the selection', Answer.Nulls['select']);
+  end;
+
+var
+  Commands: TJSONArray;
+  Index: integer;
+begin
+  AddSquare;
+  Call('add_point', '{"type": "alongEdgePoint", "name": "M", "edge": "Line_A_B", "from": "start", "mode": "ratio", "value": 0.5}');
+  Runs('splitEdge', ['Line_A_B', 'M'], 2);
+  Runs('roundCorner', ['Line_A_B', 'Line_B_C'], 1);
+  Runs('toCurve', ['Line_C_D'], -1);
+  Runs('offsetLeft', ['Line_A_B'], 1);
+  Runs('offsetRight', ['Line_A_B', 'Line_B_C'], 1);
+  Runs('offsetInside', ['Flap', 'Line_A_B'], 1);
+  Runs('offsetOutside', ['Flap', 'Line_A_B'], 1);
+  Runs('breakPoint', ['C'], 2);
+  Run('toCurve', ['Line_C_D']);
+  Runs('toLine', ['Curve_C_D'], -1);
+  Call('add_point', '{"type": "freePoint", "name": "E", "x": 200, "y": 200}');
+  Runs('mergePoints', ['A', 'E'], 1);
+  Refuses('splitEdge', ['Line_A_B']);
+  Refuses('roundCorner', ['Line_A_B']);
+  Refuses('toLine', ['A']);
+  Refuses('toCurve', ['A']);
+  Refuses('offsetLeft', ['A']);
+  Refuses('offsetRight', []);
+  Refuses('offsetInside', ['Line_A_B']);
+  Refuses('offsetOutside', ['Flap']);
+  Refuses('mergePoints', ['A']);
+  Refuses('breakPoint', ['A', 'B']);
+  Run('fold', ['A']);
+  AssertEquals('no such command', RPC_INVALID_PARAMS, ErrorCode);
+  Call('editor_tables');
+  Commands := Answer.Arrays['selectionCommands'];
+  AssertEquals('every command in the box', Length(SELECTION_COMMAND_NAMES), Commands.Count);
+  for Index := 0 to Commands.Count - 1 do
+  begin
+    AssertTrue('captioned', Commands.Objects[Index].Strings['caption'] <> '');
+    AssertTrue('grouped', Commands.Objects[Index].Strings['group'] <> '');
+    AssertTrue('explained', Commands.Objects[Index].Strings['hint'] <> '');
+  end;
 end;
 
 // The Garment tab: the pieces as sewn, as SVG with their outlines, and the

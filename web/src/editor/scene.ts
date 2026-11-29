@@ -180,10 +180,21 @@ export interface PointTypeInfo {
   hint: string;
 }
 
+// A Tools command on the selection (editor_selection_command)
+export interface SelectionCommandInfo {
+  name: string;
+  caption: string;
+  // The submenu of the desktop's Tools menu it is in
+  group: string;
+  // What it does
+  hint: string;
+}
+
 export interface Tables {
   tools: ToolInfo[];
   roles: Map<string, RoleInfo>;
   pointTypes: PointTypeInfo[];
+  selectionCommands: SelectionCommandInfo[];
   // Each command's keys, as undo gives Mod+Z
   shortcuts: Map<string, string>;
 }
@@ -328,6 +339,12 @@ export function parseTables(result: JsonRecord): Tables {
     pointTypes: recordsField(result, 'pointTypes').map((record) => ({
       name: stringField(record, 'name') ?? '',
       caption: stringField(record, 'caption') ?? '',
+      hint: stringField(record, 'hint') ?? '',
+    })),
+    selectionCommands: recordsField(result, 'selectionCommands').map((record) => ({
+      name: stringField(record, 'name') ?? '',
+      caption: stringField(record, 'caption') ?? '',
+      group: stringField(record, 'group') ?? '',
       hint: stringField(record, 'hint') ?? '',
     })),
     roles: new Map(

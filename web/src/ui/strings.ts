@@ -79,6 +79,8 @@ export const STRINGS = {
   rulersHint: (keys: string): string => `Show or hide the rulers (${keys})`,
   drawRoleHint: 'The role of the lines and shapes drawn next',
   labelsHint: 'Which objects are labelled',
+  toolsBox: 'Tools…',
+  toolsBoxHint: 'Split, round, offset or change the selected edges; merge or break the selected points',
   changePointTo: 'Change point to…',
   changePointHint:
     'Change the first selected point to another type, placed from the other selected objects in the order you selected them',

@@ -593,6 +593,34 @@ try {
   await waitForData(page, 'undo', 'Add line');
   await page.keyboard.press('Escape');
 
+  // The Tools box: the line made a curve, one undo step, then a command the
+  // selection does not fit, refused with the reason; the box goes back to its caption
+  await chooseTool(page, 'Select');
+  await clickAt(page, box, 130, 120);
+  await page.waitForFunction(() => /^\d+$/.test(document.body.dataset.selection ?? ''));
+  assert.ok(!(await isDisabled(page, '#selection-command')), 'an edge to change');
+  assert.deepEqual(
+    await page.$$eval('#selection-command optgroup', (groups) => groups.map((group) => group.getAttribute('label'))),
+    ['Edge', 'Offset', 'Points'],
+    'grouped as the Tools menu',
+  );
+  await page.select('#selection-command', 'toCurve');
+  await waitForData(page, 'undo', 'Change to curve');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', 'Add line');
+  await page.select('#selection-command', 'splitEdge');
+  await page.waitForFunction(() => document.querySelector('#status')?.textContent.startsWith('Select') === true, {
+    timeout: TIMEOUT_MS,
+  });
+  assert.equal(await bodyData(page, 'undo'), 'Add line', 'nothing changed');
+  assert.equal(
+    await page.$eval('#selection-command', (select) =>
+      select instanceof HTMLSelectElement ? select.value : undefined,
+    ),
+    '',
+    'back to its caption',
+  );
+
   // A curve, whose handles lie a third along it: selected, the first is dragged down
   await chooseTool(page, 'Curve');
   await clickAt(page, box, 60, 220);

@@ -359,6 +359,17 @@ export class PatternCanvas implements CanvasToolHost {
     this.applyEdit(await this.document.call('editor_convert_point', { selection: this.selectionParams(), type }));
   }
 
+  // The desktop's Tools > Edge, Offset and Points commands, on the selection
+  // in the order it was made
+  async selectionCommand(command: string): Promise<void> {
+    if (this.selection.size === 0 || this.mode !== 'idle') {
+      return;
+    }
+    this.applyEdit(
+      await this.document.call('editor_selection_command', { selection: this.selectionParams(), command }),
+    );
+  }
+
   // Edit > Copy, or Cut, which deletes what was copied: the fragment to put
   // on the clipboard, empty when nothing could be copied
   async copySelection(cut: boolean): Promise<string> {
