@@ -25,8 +25,10 @@ export interface SceneObject {
 }
 
 export interface ScenePiece extends SceneObject {
+  // As it is drawn: its own fill or its material's
+  fill: 'none' | 'tint' | 'hatch';
   fillColor: string;
-  fillStyle: string;
+  hatchAngle: number;
   // Model mm, x and y in turn
   cutLine: number[];
   // Segments, x1, y1, x2, y2 for each: the grainline, fold and marking
@@ -147,6 +149,8 @@ export interface Scene {
   // The pattern's unit, which the rulers and grid count in
   unit: MeasureUnit;
   isolated: string;
+  // Whether notes show; the engine leaves them out of notes while they do not
+  annotations: boolean;
   pieces: ScenePiece[];
   edges: SceneEdge[];
   markers: SceneMarker[];
@@ -219,6 +223,7 @@ function sceneObject(record: JsonRecord): SceneObject {
 export const EMPTY_SCENE: Scene = {
   unit: 'mm',
   isolated: '',
+  annotations: true,
   pieces: [],
   edges: [],
   markers: [],
@@ -252,12 +257,15 @@ export function linesField(record: JsonRecord, name: string): number[][] {
   );
 }
 
+const PIECE_FILLS: readonly ScenePiece['fill'][] = ['none', 'tint', 'hatch'];
+
 export function parseScene(result: JsonRecord): Scene {
   const pieces = recordsField(result, 'pieces').map((record): ScenePiece => {
     const piece = sceneObject(record);
     return Object.assign(piece, {
+      fill: PIECE_FILLS.find((fill) => fill === stringField(record, 'fill')) ?? 'none',
       fillColor: stringField(record, 'fillColor') ?? '',
-      fillStyle: stringField(record, 'fillStyle') ?? '',
+      hatchAngle: numberField(record, 'hatchAngle') ?? 0,
       cutLine: numbersField(record, 'cutLine') ?? [],
       marks: numbersField(record, 'marks') ?? [],
       notches: numbersField(record, 'notches') ?? [],
@@ -296,7 +304,17 @@ export function parseScene(result: JsonRecord): Scene {
   );
   const notes = recordsField(result, 'notes').map(parseNote);
   const unit = MEASURE_UNITS.find((each) => each === stringField(result, 'unit')) ?? 'mm';
-  return { unit, isolated: idField(result, 'isolated') ?? '', pieces, edges, markers, seams, notes, points };
+  return {
+    unit,
+    isolated: idField(result, 'isolated') ?? '',
+    annotations: booleanField(result, 'annotations') ?? true,
+    pieces,
+    edges,
+    markers,
+    seams,
+    notes,
+    points,
+  };
 }
 
 // One of the scene's notes, as editor_note_preview gives one too

@@ -18,6 +18,8 @@ Changed, Fixed and Removed under each version.
 - The web Design app's toolbar has a Tools box with the desktop's Split Edge,
   Round Corner, Change to Line, Change to Curve, Offset, Merge Points and
   Break Point commands (#222).
+- The web Design app draws pieces in their material's colour, as the desktop
+  does, and has Piece Fills, Annotations and Problem Marks buttons (#222).
 
 ## 0.10.0
 
