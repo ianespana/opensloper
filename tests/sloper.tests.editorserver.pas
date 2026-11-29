@@ -1390,7 +1390,7 @@ procedure TTestEditorServer.TestSelectionCommands;
 
 var
   Commands: TJSONArray;
-  Index: integer;
+  Index, Arc: integer;
 begin
   AddSquare;
   Call('add_point', '{"type": "alongEdgePoint", "name": "M", "edge": "Line_A_B", "from": "start", "mode": "ratio", "value": 0.5}');
@@ -1415,6 +1415,33 @@ begin
   Runs('unlock', ['A'], -1);
   Run('unlock', ['A']);
   Refuses('lock', []);
+  Runs('arc', ['A'], 1);
+  Call('editor_selection_command', '{"selection": [' + IntToStr(IdOf('A')) + '], "command": "arc", "role": "construction"}');
+  Arc := Answer.Arrays['select'].Integers[0];
+  Call('get_object', '{"id": ' + IntToStr(Arc) + '}');
+  AssertEquals('as the role box says', 'construction', Answer.Strings['role']);
+  Call('undo');
+  Runs('repeat', ['A', 'C'], 1);
+  Runs('repeat', ['Line_A_B'], 1);
+  Runs('markHole', ['M'], -1);
+  Call('add_edge', '{"type": "line", "start": "A", "end": "C", "role": "stitch"}');
+  Run('removeMarking', ['Flap', 'Line_A_C']);
+  AssertTrue('added to the piece it lies in, and taken off', Answer.Booleans['done']);
+  Runs('attachMarking', ['Flap', 'Line_A_C'], -1);
+  Runs('stitchHoles', ['Flap', 'Line_A_B'], -1);
+  Run('stitchHoles', ['Flap', 'Line_A_B']);
+  Runs('removeMarking', ['Flap', 'Line_A_B'], -1);
+  Call('add_transform', '{"type": "move", "sources": ["Line_A_B"], "dx": 200, "dy": 0, "name": "Moved"}');
+  Run('goToSource', ['Moved']);
+  AssertTrue(Answer.Strings['message'], Answer.Booleans['done']);
+  AssertEquals('the edge and its ends', 3, Answer.Arrays['select'].Count);
+  Refuses('arc', ['Line_A_B']);
+  Refuses('repeat', ['A']);
+  Refuses('markHole', ['Line_A_B']);
+  Refuses('attachMarking', ['A']);
+  Refuses('stitchHoles', ['A']);
+  Refuses('removeMarking', ['A']);
+  Refuses('goToSource', ['A']);
   Refuses('splitEdge', ['Line_A_B']);
   Refuses('roundCorner', ['Line_A_B']);
   Refuses('toLine', ['A']);
@@ -1433,7 +1460,7 @@ begin
   for Index := 0 to Commands.Count - 1 do
   begin
     AssertTrue('captioned', Commands.Objects[Index].Strings['caption'] <> '');
-    AssertTrue('grouped', Commands.Objects[Index].Strings['group'] <> '');
+    AssertEquals('grouped, but for Arc', Commands.Objects[Index].Strings['name'] <> 'arc', Commands.Objects[Index].Strings['group'] <> '');
     AssertTrue('explained', Commands.Objects[Index].Strings['hint'] <> '');
   end;
 end;

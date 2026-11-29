@@ -122,8 +122,9 @@ The point stays on the bisector when the measurements move the lines.
 | Tools → Points → Repeat Points | A row of evenly spaced points between two selected points or along a selected edge |
 | Tools → Transform | Rotated, mirrored or moved copies, which follow their sources |
 
-In the web app, the Edge and Offset commands, Merge Points and Break Point are
-in the *Tools…* box on the toolbar, and Change To is the *Change point to…*
+In the web app, Arc, the Edge, Offset and Markings commands, Merge Points,
+Break Point, Repeat Points and Go to Source are in the *Tools…* box on the
+toolbar, and Change To is the *Change point to…*
 box. Select the objects first.
 
 [Curves, copies and repeats](shaping.md) explains curve paths, offsets,

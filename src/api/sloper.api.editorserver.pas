@@ -322,6 +322,7 @@ resourcestring
     '`select`, the selection afterwards, or null to leave it';
   rsEditorSelectionCommandSelection = 'The selected objects in the order they were selected, by ID, or by name for a ' +
     'repeat''s point';
+  rsEditorSelectionCommandRole = 'The role of the edge arc makes; outline by default';
   rsEditorSelectionCommandName = 'The command, as editor_tables selectionCommands names it';
   rsEditorShowAnnotations = 'Shows or hides the notes, as View > Annotations. Kept in the pattern''s view, not an undo step.';
   rsEditorShowAnnotationsShow = 'False to hide them';
@@ -557,7 +558,8 @@ resourcestring
     'role with its `name`, `caption`, `color` (empty for outline and construction, drawn in ink) and `dashes`, dash and gap ' +
     'lengths in mm, empty for a solid line. `pointTypes`, what a point can be changed to with editor_convert_point, ' +
     'each with its `name`, `caption` and `hint`, what to select. `selectionCommands`, what editor_selection_command runs, ' +
-    'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, and `hint`, what it does. `pieceViews`, what editor_piece_view runs, ' +
+    'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, empty for Tools itself, and `hint`, what it does. `pieceViews`, what editor_piece_view runs, '
+    +
     'each with its `name`, `caption` and `hint`.';
 
 implementation
@@ -704,6 +706,7 @@ begin
     AddApiMethod(Built, 'editor_selection_command', rsEditorSelectionCommand, rsEditorSelectionCommandReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorSelectionCommandSelection);
     AddApiParam(Built, 'command', apChoice, True, rsEditorSelectionCommandName, string.Join(', ', SELECTION_COMMAND_NAMES));
+    AddApiParam(Built, 'role', apChoice, False, rsEditorSelectionCommandRole, string.Join(', ', EDGE_ROLE_NAMES));
     AddApiMethod(Built, 'editor_show_annotations', rsEditorShowAnnotations, rsEditorShowAnnotationsReturns);
     AddApiParam(Built, 'show', apFlag, True, rsEditorShowAnnotationsShow);
     AddApiMethod(Built, 'editor_piece_view', rsEditorPieceView, rsEditorPieceViewReturns);
@@ -2929,12 +2932,16 @@ function TEditorApiServer.DoSelectionCommand(Params: TJSONObject): TJSONData;
 var
   Selection: TStringArray;
   Command: TSelectionCommand;
+  Role: TEdgeRole;
 begin
   Selection := KeysParam(Params, 'selection');
+  Role := erOutline;
+  if Assigned(Params.Find('role')) then
+    Role := TEdgeRole(ChoiceParam(Params, 'role', EDGE_ROLE_NAMES));
   Command := TSelectionCommand(ChoiceParam(Params, 'command', SELECTION_COMMAND_NAMES));
   if Document.ChangeOpen then
     raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
-  Result := EditToJSON(RunSelectionCommand(Document, Selection, Command));
+  Result := EditToJSON(RunSelectionCommand(Document, Selection, Command, Role));
 end;
 
 function TEditorApiServer.DoShowAnnotations(Params: TJSONObject): TJSONData;

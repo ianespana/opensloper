@@ -656,13 +656,20 @@ try {
   assert.ok(!(await isDisabled(page, '#selection-command')), 'an edge to change');
   assert.deepEqual(
     await page.$$eval('#selection-command optgroup', (groups) => groups.map((group) => group.getAttribute('label'))),
-    ['Edge', 'Offset', 'Points', 'Edit'],
+    ['Edge', 'Offset', 'Points', 'Markings', 'Transform', 'Edit'],
     'grouped as the Tools menu',
   );
   await page.select('#selection-command', 'toCurve');
   await waitForData(page, 'undo', 'Change to curve');
   await pressWithMod(page, 'z');
   await waitForData(page, 'undo', 'Add line');
+  await page.select('#selection-command', 'repeat');
+  await waitForData(page, 'undo', 'Add repeat');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', 'Add line');
+  await clickAt(page, box, 130, 120);
+  await page.select('#selection-command', 'arc');
+  await waitForStatus(page, 'Select the point for its centre first');
   await page.select('#selection-command', 'lock');
   await waitForData(page, 'undo', 'Lock');
   await page.select('#selection-command', 'unlock');
