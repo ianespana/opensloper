@@ -44,13 +44,15 @@ type
 
   // The Tools and Edit menus' commands that need nothing but the selection,
   // in menu order, for the web editor's Tools box
-  TSelectionCommand = (scSplitEdge, scRoundCorner, scToLine, scToCurve, scOffsetLeft, scOffsetRight, scOffsetInside,
-    scOffsetOutside, scMergePoints, scBreakPoint, scLock, scUnlock);
+  TSelectionCommand = (scArc, scSplitEdge, scRoundCorner, scToLine, scToCurve, scOffsetLeft, scOffsetRight, scOffsetInside,
+    scOffsetOutside, scMergePoints, scBreakPoint, scRepeat, scMarkHole, scAttachMarking, scStitchHoles, scRemoveMarking,
+    scGoToSource, scLock, scUnlock);
 
 const
   // As the API names them
-  SELECTION_COMMAND_NAMES: array[TSelectionCommand] of string = ('splitEdge', 'roundCorner', 'toLine', 'toCurve', 'offsetLeft',
-    'offsetRight', 'offsetInside', 'offsetOutside', 'mergePoints', 'breakPoint', 'lock', 'unlock');
+  SELECTION_COMMAND_NAMES: array[TSelectionCommand] of string = ('arc', 'splitEdge', 'roundCorner', 'toLine', 'toCurve', 'offsetLeft',
+    'offsetRight', 'offsetInside', 'offsetOutside', 'mergePoints', 'breakPoint', 'repeat', 'markHole', 'attachMarking',
+    'stitchHoles', 'removeMarking', 'goToSource', 'lock', 'unlock');
 
 // Moves the selected points and notes by Offset (mm); a run of nudges to
 // the same objects is one undo step
@@ -103,8 +105,11 @@ function AddTransform(Document: TPatternDocument; const Spec: TTransformSpec): T
 function GoToSource(Document: TPatternDocument; const Selection: TStringArray): TSelectionEdit;
 // Locks or unlocks every selected object, as one undo step
 function LockSelection(Document: TPatternDocument; const Selection: TStringArray; Lock: boolean): TSelectionEdit;
-function RunSelectionCommand(Document: TPatternDocument; const Selection: TStringArray; Command: TSelectionCommand): TSelectionEdit;
-// "Split Edge", as the Icons page names it, the menu or submenu of Tools it is in, and what it does
+// Role is the one new edges get, for the arc
+function RunSelectionCommand(Document: TPatternDocument; const Selection: TStringArray; Command: TSelectionCommand;
+  Role: TEdgeRole = erOutline): TSelectionEdit;
+// "Split Edge", as the Icons page names it, the menu or submenu of Tools it
+// is in ('' for Tools itself), and what it does
 function SelectionCommandCaption(Command: TSelectionCommand): string;
 function SelectionCommandGroup(Command: TSelectionCommand): string;
 function SelectionCommandHint(Command: TSelectionCommand): string;
@@ -115,7 +120,11 @@ resourcestring
   rsSelectionGroupEdge = 'Edge';
   rsSelectionGroupOffset = 'Offset';
   rsSelectionGroupPoints = 'Points';
+  rsSelectionGroupMarkings = 'Markings';
+  rsSelectionGroupTransform = 'Transform';
   rsSelectionGroupEdit = 'Edit';
+  rsSelectionGoToSource = 'Go to Source';
+  rsSelectionGoToSourceHint = 'Select what the selected copies follow, and bring it into view';
   rsSelectionNudge = 'Nudge';
   rsSelectionDelete = 'Delete';
   rsSelectionCut = 'Cut';
@@ -871,9 +880,11 @@ begin
     Result.Message := Format(rsSelectionSources, [ObjectNames(Pattern, Found)]);
 end;
 
-function RunSelectionCommand(Document: TPatternDocument; const Selection: TStringArray; Command: TSelectionCommand): TSelectionEdit;
+function RunSelectionCommand(Document: TPatternDocument; const Selection: TStringArray; Command: TSelectionCommand;
+  Role: TEdgeRole): TSelectionEdit;
 begin
   case Command of
+    scArc: Result := AddArcAtSelection(Document, Selection, Role);
     scSplitEdge: Result := SplitSelection(Document, Selection);
     scRoundCorner: Result := RoundSelectedCorner(Document, Selection);
     scToLine: Result := ConvertSelection(Document, Selection, False);
@@ -884,6 +895,12 @@ begin
     scOffsetOutside: Result := OffsetSelectionInPiece(Document, Selection, False);
     scMergePoints: Result := MergeSelection(Document, Selection);
     scBreakPoint: Result := BreakSelection(Document, Selection);
+    scRepeat: Result := AddRepeatAtSelection(Document, Selection);
+    scMarkHole: Result := MarkSelection(Document, Selection, mkPoint);
+    scAttachMarking: Result := MarkSelection(Document, Selection, mkLine);
+    scStitchHoles: Result := MarkSelection(Document, Selection, mkStitchHoles);
+    scRemoveMarking: Result := UnmarkSelection(Document, Selection);
+    scGoToSource: Result := GoToSource(Document, Selection);
     scLock: Result := LockSelection(Document, Selection, True);
     scUnlock: Result := LockSelection(Document, Selection, False);
   end;
@@ -892,6 +909,7 @@ end;
 function SelectionCommandCaption(Command: TSelectionCommand): string;
 begin
   case Command of
+    scArc: Result := rsIconArc;
     scSplitEdge: Result := rsIconSplit;
     scRoundCorner: Result := rsIconRoundCorner;
     scToLine: Result := rsIconToLine;
@@ -902,6 +920,12 @@ begin
     scOffsetOutside: Result := rsIconOffsetOutside;
     scMergePoints: Result := rsIconMerge;
     scBreakPoint: Result := rsIconBreak;
+    scRepeat: Result := rsIconRepeat;
+    scMarkHole: Result := rsIconHole;
+    scAttachMarking: Result := rsIconAttachLine;
+    scStitchHoles: Result := rsIconStitch;
+    scRemoveMarking: Result := rsIconRemoveMarking;
+    scGoToSource: Result := rsSelectionGoToSource;
     scLock: Result := rsIconLock;
     scUnlock: Result := rsIconUnlock;
   end;
@@ -910,9 +934,12 @@ end;
 function SelectionCommandGroup(Command: TSelectionCommand): string;
 begin
   case Command of
+    scArc: Result := '';
     scSplitEdge..scToCurve: Result := rsSelectionGroupEdge;
     scOffsetLeft..scOffsetOutside: Result := rsSelectionGroupOffset;
-    scMergePoints..scBreakPoint: Result := rsSelectionGroupPoints;
+    scMergePoints..scRepeat: Result := rsSelectionGroupPoints;
+    scMarkHole..scRemoveMarking: Result := rsSelectionGroupMarkings;
+    scGoToSource: Result := rsSelectionGroupTransform;
     scLock..scUnlock: Result := rsSelectionGroupEdit;
   end;
 end;
@@ -920,6 +947,7 @@ end;
 function SelectionCommandHint(Command: TSelectionCommand): string;
 begin
   case Command of
+    scArc: Result := rsIconArcText;
     scSplitEdge: Result := rsIconSplitText;
     scRoundCorner: Result := rsIconRoundCornerText;
     scToLine: Result := rsIconToLineText;
@@ -930,6 +958,12 @@ begin
     scOffsetOutside: Result := rsIconOffsetOutsideText;
     scMergePoints: Result := rsIconMergeText;
     scBreakPoint: Result := rsIconBreakText;
+    scRepeat: Result := rsIconRepeatText;
+    scMarkHole: Result := rsIconHoleText;
+    scAttachMarking: Result := rsIconAttachLineText;
+    scStitchHoles: Result := rsIconStitchText;
+    scRemoveMarking: Result := rsIconRemoveMarkingText;
+    scGoToSource: Result := rsSelectionGoToSourceHint;
     scLock: Result := rsIconLockText;
     scUnlock: Result := rsIconUnlockText;
   end;

@@ -87,6 +87,8 @@ export const SELECT_TOOL = 'select';
 type CanvasMode =
   'idle' | 'pressed' | 'starting' | 'dragging' | 'boxing' | 'panning' | 'cancelling' | 'refused' | 'toolDragging';
 
+// The command that only finds: what it selects is brought into view
+const GO_TO_SOURCE = 'goToSource';
 const NO_PROBLEMS: ReadonlySet<string> = new Set();
 
 export interface CanvasEvents {
@@ -365,15 +367,21 @@ export class PatternCanvas implements CanvasToolHost {
     this.applyEdit(await this.document.call('editor_convert_point', { selection: this.selectionParams(), type }));
   }
 
-  // The desktop's Tools > Edge, Offset and Points commands, on the selection
-  // in the order it was made
+  // The desktop's Tools and Edit commands on the selection, in the order it
+  // was made
   async selectionCommand(command: string): Promise<void> {
     if (this.selection.size === 0 || this.mode !== 'idle') {
       return;
     }
-    this.applyEdit(
-      await this.document.call('editor_selection_command', { selection: this.selectionParams(), command }),
-    );
+    const answer = await this.document.call('editor_selection_command', {
+      selection: this.selectionParams(),
+      command,
+      role: this.drawRole,
+    });
+    this.applyEdit(answer);
+    if (command === GO_TO_SOURCE && booleanField(answer, 'done') === true) {
+      await this.revealSelection();
+    }
   }
 
   // The View menu's commands on the selected pieces; not undo steps
@@ -556,7 +564,12 @@ export class PatternCanvas implements CanvasToolHost {
     }
   }
 
-  // Double-clicking a note goes to its text
+  // Whether a transform made the object
+  private isCopy(id: string): boolean {
+    return [...this.scene.edges, ...this.scene.points].some((item) => item.id === id && item.copyOf !== '');
+  }
+
+  // Double-clicking a note goes to its text, and a copy to its source
   private readonly doubleClick = (event: MouseEvent): void => {
     if (this.tool !== SELECT_TOOL) {
       return;
@@ -568,6 +581,9 @@ export class PatternCanvas implements CanvasToolHost {
         if (id !== undefined && this.scene.notes.some((note) => note.id === id)) {
           this.select([id]);
           this.noteAdded(id);
+        } else if (id !== undefined && this.isCopy(id)) {
+          this.select([id]);
+          return this.selectionCommand(GO_TO_SOURCE);
         }
         return undefined;
       })

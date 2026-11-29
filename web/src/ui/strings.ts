@@ -94,7 +94,7 @@ export const STRINGS = {
   piecesBoxHidden: (count: number): string => (count === 1 ? '1 piece hidden' : `${String(count)} pieces hidden`),
   piecesBoxIsolated: (name: string): string => `${name} isolated`,
   toolsBox: 'Tools…',
-  toolsBoxHint: 'Split, round, offset or change the selected edges; merge or break the selected points; lock or unlock',
+  toolsBoxHint: 'What can be done with the selected objects',
   changePointTo: 'Change point to…',
   changePointHint:
     'Change the first selected point to another type, placed from the other selected objects in the order you selected them',

@@ -77,7 +77,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_seam_pick`, `editor_seam_make` | The Seam tool |
 | `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted |
 | `editor_convert_point` | Tools > Points > Change To (`ConvertPointSelection`): the first selected point, placed from the rest. The type comes from the toolbar's *Change point to…* box, filled from `editor_tables`' `pointTypes` |
-| `editor_selection_command` | The Tools menu's commands that need only the selection (`RunSelectionCommand`): Split Edge, Round Corner, Change to Line and Curve, the four Offsets, Merge and Break Point, and Edit > Lock and Unlock. Named, captioned and grouped in `editor_tables`' `selectionCommands`, which fill the toolbar's *Tools…* box |
+| `editor_selection_command` | The Tools menu's commands that need only the selection (`RunSelectionCommand`): Arc, Split Edge, Round Corner, Change to Line and Curve, the four Offsets, Merge and Break Point, Repeat Points, the Markings, Go to Source, and Edit > Lock and Unlock. Arc takes the role box's `role`. Named, captioned and grouped in `editor_tables`' `selectionCommands`, which fill the toolbar's *Tools…* box |
 | `editor_piece_view` | The View menu's piece commands (`RunPieceView` in `Sloper.Editor.PieceView`): Hide, Show All, Isolate, Bring to Front, Send to Back. Kept in the pattern's view; not undo steps. Named and captioned in `editor_tables`' `pieceViews` |
 | `editor_show_annotations` | View > Annotations, kept in the pattern's view; not an undo step |
 | `editor_copy`, `editor_cut`, `editor_paste` | Edit > Copy, Cut and Paste (`CopySelection`, `CutSelection`, `PasteFragmentText`), with the fragment's text in and out |
@@ -226,7 +226,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 **Commands:**
 
 - Delete or Backspace deletes the selection, as do the Objects tab and the Delete button, disabled while nothing is selected.
-- The *Tools…* box on the toolbar runs the desktop's Tools > Edge, Offset and Points commands on the selection, grouped as the menu is, and Edit > Lock and Unlock. Like *Change point to…*, it is disabled while nothing is selected and goes back to its caption once a command is chosen.
+- The *Tools…* box on the toolbar runs the desktop's Arc and its Tools > Edge, Offset, Points and Markings commands on the selection, grouped as the menu is, with Go to Source, which brings what it selects into view (double-clicking a copy does it too), and Edit > Lock and Unlock. Like *Change point to…*, it is disabled while nothing is selected and goes back to its caption once a command is chosen.
 - The *Pieces…* box runs the View menu's piece commands on the selected pieces. It is marked while pieces are hidden or one is isolated, and its hint says how many or which (`hiddenPieces` and `isolated` in the scene). Escape with nothing selected leaves an isolated piece, as on the desktop.
 - Select Next and Previous, by button, or by the desktop's Ctrl+Tab where the browser passes it on: a browser tab keeps it, an installed app's window may not. They commit the field being typed in, stay on the object when it is refused, and put the cursor in the same row of the next object.
 - The toolbar's View toggles and these two show only their icons, so it keeps to two rows.
@@ -288,7 +288,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - draws a line, a curve whose handle it drags, a rectangle made a piece with a notch, a circle and a seam;
 - writes a note and a callout, and moves the note and the callout's tip;
 - labels everything;
-- changes a line to a curve, locks and unlocks it from the Tools box and has a split refused;
+- changes a line to a curve, repeats points along it, locks and unlocks it from the Tools box and has a split refused;
 - steps to the next object and back with the cursor in its name;
 - isolates the new piece, leaves it with Escape, hides it and brings it back;
 - edits in the Properties tab the added point (renamed, a formula refused and put back, another taken, a marker chosen, locked and unlocked), the new piece (cut twice, folded, given its own colour) and the note (its text retyped on two lines, made bold);

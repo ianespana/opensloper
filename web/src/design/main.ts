@@ -1021,6 +1021,12 @@ class DesignApp {
     box.add(new Option(STRINGS.toolsBox, '', true, true));
     const groups = new Map<string, HTMLOptGroupElement>();
     for (const command of this.tables.selectionCommands) {
+      const option = new Option(command.caption, command.name);
+      option.title = command.hint;
+      if (command.group === '') {
+        box.add(option);
+        continue;
+      }
       let group = groups.get(command.group);
       if (group === undefined) {
         group = document.createElement('optgroup');
@@ -1028,8 +1034,6 @@ class DesignApp {
         groups.set(command.group, group);
         box.append(group);
       }
-      const option = new Option(command.caption, command.name);
-      option.title = command.hint;
       group.append(option);
     }
     box.addEventListener('change', () => {

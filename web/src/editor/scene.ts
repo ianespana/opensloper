@@ -189,7 +189,7 @@ export interface PointTypeInfo {
 export interface SelectionCommandInfo {
   name: string;
   caption: string;
-  // The submenu of the desktop's Tools menu it is in
+  // The submenu of the desktop's Tools menu it is in, '' for Tools itself
   group: string;
   // What it does
   hint: string;
