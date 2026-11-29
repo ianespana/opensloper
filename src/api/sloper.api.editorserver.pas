@@ -115,6 +115,7 @@ type
     function DoDelete(Params: TJSONObject): TJSONData;
     function DoConvertPoint(Params: TJSONObject): TJSONData;
     function DoSelectionCommand(Params: TJSONObject): TJSONData;
+    function DoShowAnnotations(Params: TJSONObject): TJSONData;
     function DoCopy(Params: TJSONObject; Cut: boolean): TJSONData;
     function DoPaste(Params: TJSONObject): TJSONData;
     function DoVariableImport(Params: TJSONObject): TJSONData;
@@ -159,8 +160,9 @@ resourcestring
     'objects never computed are left out; failing ones are at their last good result.';
   rsEditorTolerance = 'How far a curve''s polyline may stray from it, in mm; default 0.1';
   rsEditorSceneReturns = '`unit`, the pattern''s unit (mm, cm or in), which the rulers and grid count in; ' +
-    '`isolated`, the piece shown alone or null; `pieces`, each with `id`, `name`, `state`, ' +
-    '`locked`, `dimmed`, `fillColor`, `fillStyle`, its `cutLine`, `marks` (grainline, fold and marking strokes) and ' +
+    '`isolated`, the piece shown alone or null; `annotations`, whether notes show; `pieces`, each with `id`, `name`, `state`, ' +
+    '`locked`, `dimmed`, `fill` (none, tint or hatch), `fillColor` (#RRGGBB) and `hatchAngle` (degrees), ' +
+    'its own or its material''s, its `cutLine`, `marks` (grainline, fold and marking strokes) and ' +
     '`notches`, each a flat list of segments x1, y1, x2, y2, its label''s `caption`, its `middle` (x, y) and its ' +
     '`chevrons` (x, y and angle for each); `notes` (left out while annotations are hidden), each with `print`, ' +
     '`lines` with fields filled in, `size` in points, `lineHeight` in mm, `align`, `boxed`, `font`, `bold`, ' +
@@ -318,6 +320,9 @@ resourcestring
   rsEditorSelectionCommandSelection = 'The selected objects in the order they were selected, by ID, or by name for a ' +
     'repeat''s point';
   rsEditorSelectionCommandName = 'The command, as editor_tables selectionCommands names it';
+  rsEditorShowAnnotations = 'Shows or hides the notes, as View > Annotations. Kept in the pattern''s view, not an undo step.';
+  rsEditorShowAnnotationsShow = 'False to hide them';
+  rsEditorShowAnnotationsReturns = '`annotations`, whether they show now';
   rsEditorCopy = 'Copies the selected points and edges, as Edit > Copy: the fragment to put on the clipboard, which ' +
     'editor_paste takes. Changes nothing.';
   rsEditorCopyReturns = '`done`, true when something was copied; `text`, the fragment, empty when nothing could be ' +
@@ -685,6 +690,8 @@ begin
     AddApiMethod(Built, 'editor_selection_command', rsEditorSelectionCommand, rsEditorSelectionCommandReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorSelectionCommandSelection);
     AddApiParam(Built, 'command', apChoice, True, rsEditorSelectionCommandName, string.Join(', ', SELECTION_COMMAND_NAMES));
+    AddApiMethod(Built, 'editor_show_annotations', rsEditorShowAnnotations, rsEditorShowAnnotationsReturns);
+    AddApiParam(Built, 'show', apFlag, True, rsEditorShowAnnotationsShow);
     AddApiMethod(Built, 'editor_copy', rsEditorCopy, rsEditorCopyReturns, True);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
     AddApiMethod(Built, 'editor_cut', rsEditorCut, rsEditorCutReturns);
@@ -1006,6 +1013,10 @@ begin
   Result := LeaderToTip(Note, NoteFrame(Note, Values, Shown), Tip);
 end;
 
+const
+  // A scene piece's fill when it has none
+  NO_FILL_NAME = 'none';
+
 function TEditorApiServer.DoScene(Params: TJSONObject): TJSONData;
 var
   Pattern: TPattern;
@@ -1013,6 +1024,7 @@ var
   Scene, Item: TJSONObject;
   List: TJSONArray;
   Piece: TPieceObject;
+  Look: TPieceLook;
   DraftObject: TDraftObject;
   Edge: TEdgeObject;
   Point: TPointObject;
@@ -1035,6 +1047,7 @@ begin
       Scene.Add('isolated', KeyToJSON(Pattern.IsolatedPiece.Key))
     else
       Scene.Add('isolated', TJSONNull.Create);
+    Scene.Add('annotations', not Pattern.View.HideAnnotations);
 
     List := TJSONArray.Create;
     Scene.Add('pieces', List);
@@ -1042,8 +1055,13 @@ begin
       if Piece.HasResult and not Pattern.IsHidden(Piece) and (Length(Piece.CutLine) > 0) then
       begin
         Item := SceneObject(Pattern, Piece);
-        Item.Add('fillColor', Piece.FillColor);
-        Item.Add('fillStyle', PIECE_FILL_NAMES[Ord(Piece.FillStyle)]);
+        Look := Pattern.PieceLook(Piece);
+        if Look.Filled then
+          Item.Add('fill', MATERIAL_FILL_NAMES[Ord(Look.Fill)])
+        else
+          Item.Add('fill', NO_FILL_NAME);
+        Item.Add('fillColor', MaterialColorText(Look.Color));
+        Item.Add('hatchAngle', ReportFloat(Look.HatchAngle));
         Item.Add('cutLine', LineToJSON(Piece.CutLine));
         Item.Add('marks', SegmentsToJSON(Concat(Piece.GrainArrow, Piece.FoldArrow, Piece.MarkingStrokes)));
         Item.Add('notches', SegmentsToJSON(NotchSegments(Piece)));
@@ -2868,6 +2886,16 @@ begin
   Result := EditToJSON(RunSelectionCommand(Document, Selection, Command));
 end;
 
+function TEditorApiServer.DoShowAnnotations(Params: TJSONObject): TJSONData;
+var
+  Show: boolean;
+begin
+  Show := BooleanParam(Params, 'show');
+  Document.Pattern.View.HideAnnotations := not Show;
+  Document.ViewChanged;
+  Result := TJSONObject.Create(['annotations', Show]);
+end;
+
 function TEditorApiServer.DoCopy(Params: TJSONObject; Cut: boolean): TJSONData;
 var
   Selection: TStringArray;
@@ -2938,6 +2966,7 @@ begin
     'editor_delete': Result := DoDelete(Params);
     'editor_convert_point': Result := DoConvertPoint(Params);
     'editor_selection_command': Result := DoSelectionCommand(Params);
+    'editor_show_annotations': Result := DoShowAnnotations(Params);
     'editor_copy': Result := DoCopy(Params, False);
     'editor_cut': Result := DoCopy(Params, True);
     'editor_paste': Result := DoPaste(Params);

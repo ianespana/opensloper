@@ -78,6 +78,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted |
 | `editor_convert_point` | Tools > Points > Change To (`ConvertPointSelection`): the first selected point, placed from the rest. The type comes from the toolbar's *Change point to…* box, filled from `editor_tables`' `pointTypes` |
 | `editor_selection_command` | The Tools menu's commands that need only the selection (`RunSelectionCommand`): Split Edge, Round Corner, Change to Line and Curve, the four Offsets, Merge and Break Point. Named, captioned and grouped in `editor_tables`' `selectionCommands`, which fill the toolbar's *Tools…* box |
+| `editor_show_annotations` | View > Annotations, kept in the pattern's view; not an undo step |
 | `editor_copy`, `editor_cut`, `editor_paste` | Edit > Copy, Cut and Paste (`CopySelection`, `CutSelection`, `PasteFragmentText`), with the fragment's text in and out |
 | `editor_drag_begin`, `editor_drag_to`, `editor_drag_end`, `editor_drag_cancel` | A drag: one undo step, worked out on every move, refusing other changes while it is open. It drags a point (free, or on one field, with the `guide` it keeps to), a note, a curve's handle (named by its length field) or a callout's tip. A tip snaps on each move and changes nothing until `editor_drag_end` hangs the callout from where it last snapped (`MoveCalloutTip`) |
 
@@ -215,7 +216,9 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - Labels: contextual, all or none, and all while N is held.
 - Dependency arrows, as the desktop's: blue to what the hovered or selected objects read, and with the Dependents button on, purple to what reads them. `editor_label_keys` gives them with `links` (and `dependents`), from the shared `DependencyLinks`, since they follow the same selection and hover as the labels.
 - Selected seams, and pieces' direction.
-- Problem halos: a faint red halo under each object the Problems tab lists, as the desktop's, under the hover and selection paint. Always on; the web has no View → Problems yet.
+- Piece fills: tints and hatching of the piece's own colour or its material's, as the desktop's, from the look the scene gives each piece. The Piece Fills button hides and shows them, and Export SVG leaves them out while hidden.
+- Problem halos: a faint red halo under each object the Problems tab lists, as the desktop's, under the hover and selection paint. The Problem Marks button hides and shows them.
+- The Annotations button hides and shows the notes. It is kept in the pattern's view, as on the desktop (`editor_show_annotations`), and follows the scene's `annotations`. The other two buttons last for the session until the web has preferences.
 - Notes are drawn in the browser's sans-serif, as the desktop canvas uses the system's font. Their boxes come from the engine, which in Wasm has no font files and estimates text widths, so a box may be a little wider or narrower than its text.
 
 **Commands:**

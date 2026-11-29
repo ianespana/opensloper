@@ -11,7 +11,16 @@ import {
   rectAround,
   type LabelRequest,
 } from '../editor/labelPlacement.ts';
-import type { CurveHandle, EvalState, HandleRef, Scene, SceneNote, SceneObject, Tables } from '../editor/scene.ts';
+import type {
+  CurveHandle,
+  EvalState,
+  HandleRef,
+  Scene,
+  SceneNote,
+  SceneObject,
+  ScenePiece,
+  Tables,
+} from '../editor/scene.ts';
 import { DEFAULT_GRID_STEPS, gridSpacing, MILLIMETRES_PER_UNIT, type MeasureUnit } from '../editor/rulerTicks.ts';
 import type { Rect2, Vec2, ViewTransform } from '../editor/view.ts';
 
@@ -76,6 +85,10 @@ const DEFAULT_NOTE_FONT = 'system-ui, sans-serif';
 // Alpha of a failing object's ink, of 255
 const FADED_ALPHA = 150;
 const FULL_ALPHA = 255;
+// A piece's fill: a tint, or hatching that keeps its spacing on screen at any zoom
+const MATERIAL_TINT_ALPHA = 60;
+const MATERIAL_HATCH_ALPHA = 130;
+const MATERIAL_HATCH_PIXELS = 8;
 // Laid over what an isolated piece does not use
 const DIM_WASH_ALPHA = 200;
 // The line a drag locked to one field follows, and a suggestion's ghost point, in pixels
@@ -168,6 +181,7 @@ export interface PaintState {
   view: ViewTransform;
   selection: ReadonlySet<string>;
   problemIds: ReadonlySet<string>;
+  pieceFills: boolean;
   hoverId: string;
   snap: SnapMarker | undefined;
   // The selection box's screen corners, while one is dragged
@@ -644,6 +658,46 @@ export class PatternPainter {
     }
   }
 
+  // Under every line, the piece's outline being the path traced
+  private drawPieceFill(piece: ScenePiece): void {
+    if (!this.paintState().pieceFills || piece.fill === 'none') {
+      return;
+    }
+    const context = this.context;
+    const color = piece.locked ? greyed(hexColor(piece.fillColor)) : hexColor(piece.fillColor);
+    if (piece.fill === 'tint') {
+      context.fillStyle = css({ ...color, alpha: MATERIAL_TINT_ALPHA });
+      context.fill();
+      return;
+    }
+    context.save();
+    context.clip();
+    this.traceHatching(piece.hatchAngle);
+    context.strokeStyle = css({ ...color, alpha: MATERIAL_HATCH_ALPHA });
+    context.lineWidth = 1;
+    context.setLineDash([]);
+    context.stroke();
+    context.restore();
+    // The hatching was a path of its own
+    this.tracePolyline(piece.cutLine);
+    context.closePath();
+  }
+
+  // Parallel lines over the whole window, at multiples of the spacing from
+  // the corner as HatchLines, so neighbouring pieces' lines meet
+  private traceHatching(angle: number): void {
+    const radians = (angle * Math.PI) / 180;
+    const along = { x: Math.cos(radians), y: -Math.sin(radians) };
+    const across = { x: -along.y, y: along.x };
+    const reach = Math.hypot(this.width, this.height);
+    this.context.beginPath();
+    for (let row = -Math.ceil(reach / MATERIAL_HATCH_PIXELS); row * MATERIAL_HATCH_PIXELS <= reach; row++) {
+      const start = { x: across.x * row * MATERIAL_HATCH_PIXELS, y: across.y * row * MATERIAL_HATCH_PIXELS };
+      this.context.moveTo(start.x - along.x * reach, start.y - along.y * reach);
+      this.context.lineTo(start.x + along.x * reach, start.y + along.y * reach);
+    }
+  }
+
   private drawNote(note: SceneNote): void {
     const state = this.paintState();
     const view = state.view;
@@ -888,6 +942,7 @@ export class PatternPainter {
       }
       this.tracePolyline(piece.cutLine);
       context.closePath();
+      this.drawPieceFill(piece);
       if (piece.id === state.hoverId) {
         context.fillStyle = css(PIECE_HOVER_TINT);
         context.fill();

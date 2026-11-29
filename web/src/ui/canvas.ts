@@ -87,10 +87,14 @@ export const SELECT_TOOL = 'select';
 type CanvasMode =
   'idle' | 'pressed' | 'starting' | 'dragging' | 'boxing' | 'panning' | 'cancelling' | 'refused' | 'toolDragging';
 
+const NO_PROBLEMS: ReadonlySet<string> = new Set();
+
 export interface CanvasEvents {
   // What the status bar shows: a hint, a snap's description, a reason
   message(text: string): void;
   selectionChanged(ids: readonly string[]): void;
+  // Whether the pattern's notes show, after each scene
+  annotationsShown(shown: boolean): void;
   failed(error: unknown): void;
   // After each frame: the view drawn and the pattern's unit, for the rulers
   painted(view: ViewTransform, unit: MeasureUnit): void;
@@ -162,6 +166,8 @@ export class PatternCanvas implements CanvasToolHost {
   private labelsRevision = 0;
   private dependencyArrows: DependencyArrow[] = [];
   private showDependents = false;
+  private showPieceFills = true;
+  private showProblemHalos = true;
   private labelMode: LabelMode = 'contextual';
   // Every label shows while the show-labels key is held
   private labelsHeld = false;
@@ -573,6 +579,28 @@ export class PatternCanvas implements CanvasToolHost {
 
   // Drawing
 
+  // The pieces' colours, as View > Piece Fills
+  get pieceFills(): boolean {
+    return this.showPieceFills;
+  }
+
+  set pieceFills(show: boolean) {
+    this.showPieceFills = show;
+    this.repaint();
+  }
+
+  // Halos on what has problems, as View > Problems
+  set problemHalos(show: boolean) {
+    this.showProblemHalos = show;
+    this.repaint();
+  }
+
+  // The notes, as View > Annotations: kept in the pattern's view, so the
+  // button follows the scene (annotationsShown)
+  async setAnnotations(show: boolean): Promise<void> {
+    await this.document.call('editor_show_annotations', { show });
+  }
+
   setDependents(show: boolean): void {
     this.showDependents = show;
     this.relabel();
@@ -629,7 +657,8 @@ export class PatternCanvas implements CanvasToolHost {
       dependencyArrows: this.dependencyArrows,
       view: this.view,
       selection: this.selection,
-      problemIds: this.problemIds,
+      problemIds: this.showProblemHalos ? this.problemIds : NO_PROBLEMS,
+      pieceFills: this.showPieceFills,
       hoverId: this.hoverId,
       snap: this.snap,
       box,
@@ -758,6 +787,7 @@ export class PatternCanvas implements CanvasToolHost {
 
   private async loadScene(tolerance: number): Promise<void> {
     this.scene = parseScene(await this.document.read('editor_scene', { tolerance, fileName: this.document.fileName }));
+    this.events.annotationsShown(this.scene.annotations);
     if (this.autoFit) {
       this.fitAll();
     }

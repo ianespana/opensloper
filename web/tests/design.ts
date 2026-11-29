@@ -42,6 +42,16 @@ function field(row: string): string {
   return `.property-value[data-row="${row}"] input`;
 }
 
+// Long enough for a change to be drawn
+async function settle(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, 200));
+}
+
+// A toolbar button that stays pressed, by how its hint starts
+function viewToggle(hint: string): string {
+  return `#toolbar button[aria-pressed][title^="${hint}"]`;
+}
+
 // Chooses a tool by its button, whose hint is its caption and keys
 async function chooseTool(page: Page, caption: string): Promise<void> {
   await page.click(`#tools button[title^="${caption} ("]`);
@@ -289,6 +299,51 @@ try {
   assert.ok(!(await rulersShown()), 'the Rulers key hides them');
   await page.click('#toolbar button[title^="Show or hide the rulers"]');
   assert.ok(await rulersShown(), 'the Rulers button shows them');
+  // The View toggles: without fills the pieces' colours go, and come back;
+  // the notes are the pattern's to show, so their button follows the scene
+  const pressed = async (selector: string): Promise<string | null> =>
+    page.$eval(selector, (button) => button.getAttribute('aria-pressed'));
+  // Pixels neither paper nor grid's pale grey: with fills, most of every piece
+  const covered = async (): Promise<number> =>
+    page.$eval(
+      '#canvas',
+      (canvas, paper) => {
+        const context = canvas instanceof HTMLCanvasElement ? canvas.getContext('2d') : null;
+        if (context === null) {
+          return 0;
+        }
+        const { data } = context.getImageData(0, 0, context.canvas.width, context.canvas.height);
+        let count = 0;
+        for (let index = 0; index < data.length; index += 4) {
+          if ([0, 1, 2].some((channel) => data[index + channel] !== paper[channel])) {
+            count++;
+          }
+        }
+        return count;
+      },
+      PAPER,
+    );
+  // The rulers shown again resized the canvas
+  await settle();
+  const filled = await covered();
+  const fillsToggle = viewToggle("Show or hide the pieces' colours");
+  await page.click(fillsToggle);
+  await settle();
+  assert.equal(await pressed(fillsToggle), 'false', 'fills off');
+  assert.ok((await covered()) < filled / 2, 'most of the canvas is paper without fills');
+  await page.click(fillsToggle);
+  await settle();
+  assert.ok((await covered()) > filled * 0.95, 'the fills are back');
+  const annotationsToggle = viewToggle('Show or hide the notes');
+  await page.click(annotationsToggle);
+  await page.waitForSelector(`${annotationsToggle}[aria-pressed="false"]`, { timeout: TIMEOUT_MS });
+  await page.click(annotationsToggle);
+  await page.waitForSelector(`${annotationsToggle}[aria-pressed="true"]`, { timeout: TIMEOUT_MS });
+  assert.equal(await bodyData(page, 'undo'), '', 'no undo step');
+  const problemsToggle = viewToggle('Mark the objects with problems');
+  await page.click(problemsToggle);
+  assert.equal(await pressed(problemsToggle), 'false', 'problem marks off');
+  await page.click(problemsToggle);
   // Fitting after each scene once led to a new scene after each fit, forever
   const calls = async (): Promise<number> => Number(await bodyData(page, 'sceneCalls'));
   const callsBefore = await calls();

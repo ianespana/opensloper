@@ -85,6 +85,8 @@ type
     procedure TestDeleteSelection;
     procedure TestConvertPoint;
     procedure TestSelectionCommands;
+    procedure TestPieceFills;
+    procedure TestShowAnnotations;
     procedure TestGarment;
     procedure TestProblems;
     // Copy gives the fragment's text, paste makes copies of it; cut is copy and delete
@@ -338,7 +340,7 @@ begin
 
   AssertEquals('piece name', 'Flap', Pieces.Objects[0].Strings['name']);
   AssertTrue('cut line round the square', Pieces.Objects[0].Arrays['cutLine'].Count >= 8);
-  AssertTrue('piece fill', Pieces.Objects[0].Strings['fillStyle'] <> '');
+  AssertEquals('filled as its material', 'tint', Pieces.Objects[0].Strings['fill']);
 end;
 
 procedure TTestEditorServer.TestSceneOfEmptyPattern;
@@ -1423,6 +1425,41 @@ begin
     AssertTrue('grouped', Commands.Objects[Index].Strings['group'] <> '');
     AssertTrue('explained', Commands.Objects[Index].Strings['hint'] <> '');
   end;
+end;
+
+// A piece's own colour, as the canvas fills it
+procedure TTestEditorServer.TestPieceFills;
+var
+  Piece: TJSONObject;
+begin
+  AddSquare;
+  Call('set_piece_fill', '{"name": "Flap", "color": "#FF0000", "style": "hatch"}');
+  Call('editor_scene');
+  Piece := Answer.Arrays['pieces'].Objects[0];
+  AssertEquals('hatch', Piece.Strings['fill']);
+  AssertEquals('#FF0000', Piece.Strings['fillColor']);
+  AssertTrue('its angle', Assigned(Piece.Find('hatchAngle')));
+end;
+
+// View > Annotations: the notes leave the scene and come back, outside undo
+procedure TTestEditorServer.TestShowAnnotations;
+begin
+  Call('add_note', '{"text": "Hello", "x": 5, "y": 5}');
+  Call('editor_scene');
+  AssertTrue('shown at first', Answer.Booleans['annotations']);
+  AssertEquals(1, Answer.Arrays['notes'].Count);
+  Call('editor_changes');
+  Call('editor_show_annotations', '{"show": false}');
+  AssertFalse(Answer.Booleans['annotations']);
+  Call('editor_changes');
+  AssertEquals('the canvas draws again', '["view"]', Answer.Arrays['changes'].AsJSON);
+  AssertEquals('no undo step', 'Add note', Answer.Strings['undo']);
+  Call('editor_scene');
+  AssertFalse(Answer.Booleans['annotations']);
+  AssertEquals(0, Answer.Arrays['notes'].Count);
+  Call('editor_show_annotations', '{"show": true}');
+  Call('editor_scene');
+  AssertEquals('back', 1, Answer.Arrays['notes'].Count);
 end;
 
 // The Garment tab: the pieces as sewn, as SVG with their outlines, and the

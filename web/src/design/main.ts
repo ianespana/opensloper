@@ -62,6 +62,8 @@ const ICONS = {
   fit: 'zoom-scan',
   rulers: 'ruler-2',
   dependents: 'sitemap',
+  pieceFills: 'bucket',
+  annotations: 'notes',
   // The side panel's tabs
   propertiesTab: 'adjustments-horizontal',
   objectsTab: 'list-tree',
@@ -139,6 +141,7 @@ function iconButton(icon: string, caption: string, hint: string, action: () => v
   const button = document.createElement('button');
   button.type = 'button';
   button.title = hint;
+  button.ariaLabel = caption;
   const image = document.createElement('img');
   image.src = `icons/${icon}.svg`;
   image.alt = '';
@@ -146,6 +149,28 @@ function iconButton(icon: string, caption: string, hint: string, action: () => v
   label.textContent = caption;
   button.append(image, label);
   button.addEventListener('click', action);
+  return button;
+}
+
+function showPressed(button: HTMLButtonElement, pressed: boolean): void {
+  button.setAttribute('aria-pressed', String(pressed));
+  button.classList.toggle('chosen', pressed);
+}
+
+// A button that stays pressed, as a ticked item of the desktop's View menu
+function toggleButton(
+  icon: string,
+  caption: string,
+  hint: string,
+  pressed: boolean,
+  action: (show: boolean) => void,
+): HTMLButtonElement {
+  const button = iconButton(icon, caption, hint, () => {
+    const show = button.getAttribute('aria-pressed') !== 'true';
+    showPressed(button, show);
+    action(show);
+  });
+  showPressed(button, pressed);
   return button;
 }
 
@@ -231,6 +256,10 @@ class DesignApp {
     const toolsSelect = this.toolsBox();
     this.toolsSelect = toolsSelect;
     const canvasElement = element('canvas', HTMLCanvasElement);
+    // As View → Annotations, which the pattern keeps
+    const annotations = toggleButton(ICONS.annotations, STRINGS.annotations, STRINGS.annotationsHint, true, (show) => {
+      this.run(this.canvas.setAnnotations(show));
+    });
     this.canvas = new PatternCanvas(canvasElement, this.document, tables, {
       message: showMessage,
       selectionChanged: (ids) => {
@@ -244,6 +273,9 @@ class DesignApp {
         this.properties.showSelection(ids);
         this.features.showSelection(ids);
         this.garment.showSelection(ids);
+      },
+      annotationsShown: (shown) => {
+        showPressed(annotations, shown);
       },
       failed: showFailure,
       painted: (view, unit) => {
@@ -384,13 +416,25 @@ class DesignApp {
     });
     this.rulersButton.classList.add('chosen');
     // As the desktop's View → Dependents, with its icon
-    const dependents = iconButton(ICONS.dependents, STRINGS.dependents, STRINGS.dependentsHint, () => {
-      const show = dependents.getAttribute('aria-pressed') !== 'true';
-      dependents.setAttribute('aria-pressed', String(show));
-      dependents.classList.toggle('chosen', show);
+    const dependents = toggleButton(ICONS.dependents, STRINGS.dependents, STRINGS.dependentsHint, false, (show) => {
       this.canvas.setDependents(show);
     });
-    dependents.setAttribute('aria-pressed', 'false');
+    // As View → Piece Fills and Problems, on until hidden, for the session
+    const pieceFills = toggleButton(ICONS.pieceFills, STRINGS.pieceFills, STRINGS.pieceFillsHint, true, (show) => {
+      this.canvas.pieceFills = show;
+    });
+    const problemHalos = toggleButton(
+      ICONS.problemsTab,
+      STRINGS.problemHalos,
+      STRINGS.problemHalosHint,
+      true,
+      (show) => {
+        this.canvas.problemHalos = show;
+      },
+    );
+    for (const button of [pieceFills, annotations, problemHalos]) {
+      button.classList.add('icon-only');
+    }
     toolbar.append(
       iconButton(ICONS.open, STRINGS.open, STRINGS.openHint, () => {
         this.open();
@@ -430,6 +474,9 @@ class DesignApp {
       }),
       this.rulersButton,
       dependents,
+      pieceFills,
+      annotations,
+      problemHalos,
       this.exampleBox(),
       this.roleBox(),
       this.labelBox(),
@@ -1062,6 +1109,7 @@ class DesignApp {
     const name = `${(this.document.fileName || DEFAULT_FILE_NAME).replace(/\.[^.]*$/, '')}.svg`;
     const answer = await this.document.read('editor_export_draft', {
       labels: [...this.canvas.shownLabels],
+      noFills: !this.canvas.pieceFills,
       fileName: this.document.fileName,
     });
     downloadText(name, stringField(answer, 'text') ?? '', 'image/svg+xml');
