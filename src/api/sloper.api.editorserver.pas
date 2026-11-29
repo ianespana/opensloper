@@ -114,6 +114,7 @@ type
     function DoSeamMake(Params: TJSONObject): TJSONData;
     function DoDelete(Params: TJSONObject): TJSONData;
     function DoConvertPoint(Params: TJSONObject): TJSONData;
+    function DoSelectionCommand(Params: TJSONObject): TJSONData;
     function DoCopy(Params: TJSONObject; Cut: boolean): TJSONData;
     function DoPaste(Params: TJSONObject): TJSONData;
     function DoVariableImport(Params: TJSONObject): TJSONData;
@@ -310,6 +311,13 @@ resourcestring
     'whether its formulas became numbers, or why not; `select`, the selection afterwards, or null to leave it';
   rsEditorConvertPointSelection = 'The point, then what it is placed from, by ID';
   rsEditorConvertPointType = 'What it becomes, as editor_tables pointTypes names it';
+  rsEditorSelectionCommand = 'Runs one of the Tools menu''s commands on the selected objects, such as Edge > Split Edge, ' +
+    'as one undo step; refused, changing nothing, when the selection does not fit it.';
+  rsEditorSelectionCommandReturns = '`done`, true when it changed the pattern; `message`, what it did or why not; ' +
+    '`select`, the selection afterwards, or null to leave it';
+  rsEditorSelectionCommandSelection = 'The selected objects in the order they were selected, by ID, or by name for a ' +
+    'repeat''s point';
+  rsEditorSelectionCommandName = 'The command, as editor_tables selectionCommands names it';
   rsEditorCopy = 'Copies the selected points and edges, as Edit > Copy: the fragment to put on the clipboard, which ' +
     'editor_paste takes. Changes nothing.';
   rsEditorCopyReturns = '`done`, true when something was copied; `text`, the fragment, empty when nothing could be ' +
@@ -530,7 +538,8 @@ resourcestring
     '`group` and `description`. Keys are written as Mod+Shift+S, Mod being Ctrl, or Cmd on macOS. `roles`, each edge ' +
     'role with its `name`, `caption`, `color` (empty for outline and construction, drawn in ink) and `dashes`, dash and gap ' +
     'lengths in mm, empty for a solid line. `pointTypes`, what a point can be changed to with editor_convert_point, ' +
-    'each with its `name`, `caption` and `hint`, what to select.';
+    'each with its `name`, `caption` and `hint`, what to select. `selectionCommands`, what editor_selection_command runs, ' +
+    'each with its `name`, `caption`, `group`, the submenu of Tools it is in, and `hint`, what it does.';
 
 implementation
 
@@ -673,6 +682,9 @@ begin
     AddApiMethod(Built, 'editor_convert_point', rsEditorConvertPoint, rsEditorConvertPointReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorConvertPointSelection);
     AddApiParam(Built, 'type', apChoice, True, rsEditorConvertPointType, string.Join(', ', POINT_CONVERSION_TYPES));
+    AddApiMethod(Built, 'editor_selection_command', rsEditorSelectionCommand, rsEditorSelectionCommandReturns);
+    AddApiParam(Built, 'selection', apReferences, True, rsEditorSelectionCommandSelection);
+    AddApiParam(Built, 'command', apChoice, True, rsEditorSelectionCommandName, string.Join(', ', SELECTION_COMMAND_NAMES));
     AddApiMethod(Built, 'editor_copy', rsEditorCopy, rsEditorCopyReturns, True);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
     AddApiMethod(Built, 'editor_cut', rsEditorCut, rsEditorCutReturns);
@@ -2630,6 +2642,17 @@ begin
       'hint', PointConversionHint(Conversion)]));
 end;
 
+// The Tools menu's commands on a selection, for the web editor's box
+function SelectionCommandsToJSON: TJSONArray;
+var
+  Command: TSelectionCommand;
+begin
+  Result := TJSONArray.Create;
+  for Command := Low(TSelectionCommand) to High(TSelectionCommand) do
+    Result.Add(TJSONObject.Create(['name', SELECTION_COMMAND_NAMES[Command], 'caption', SelectionCommandCaption(Command),
+      'group', SelectionCommandGroup(Command), 'hint', SelectionCommandHint(Command)]));
+end;
+
 function RolesToJSON: TJSONArray;
 var
   Role: TEdgeRole;
@@ -2833,6 +2856,18 @@ begin
   Result := EditToJSON(ConvertPointSelection(Document, Selection, Conversion));
 end;
 
+function TEditorApiServer.DoSelectionCommand(Params: TJSONObject): TJSONData;
+var
+  Selection: TStringArray;
+  Command: TSelectionCommand;
+begin
+  Selection := KeysParam(Params, 'selection');
+  Command := TSelectionCommand(ChoiceParam(Params, 'command', SELECTION_COMMAND_NAMES));
+  if Document.ChangeOpen then
+    raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
+  Result := EditToJSON(RunSelectionCommand(Document, Selection, Command));
+end;
+
 function TEditorApiServer.DoCopy(Params: TJSONObject; Cut: boolean): TJSONData;
 var
   Selection: TStringArray;
@@ -2902,6 +2937,7 @@ begin
     'editor_seam_make': Result := DoSeamMake(Params);
     'editor_delete': Result := DoDelete(Params);
     'editor_convert_point': Result := DoConvertPoint(Params);
+    'editor_selection_command': Result := DoSelectionCommand(Params);
     'editor_copy': Result := DoCopy(Params, False);
     'editor_cut': Result := DoCopy(Params, True);
     'editor_paste': Result := DoPaste(Params);
@@ -2940,7 +2976,7 @@ begin
     'editor_drag_end': Result := DoDragEnd(False);
     'editor_drag_cancel': Result := DoDragEnd(True);
     'editor_tables': Result := TJSONObject.Create(['tools', ToolsToJSON, 'commands', CommandsToJSON, 'shortcuts', ShortcutsToJSON(saDesign),
-        'roles', RolesToJSON, 'pointTypes', PointTypesToJSON]);
+        'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON]);
     else
       if StartsStr(PUBLISH_PREFIX, Method) then
       begin

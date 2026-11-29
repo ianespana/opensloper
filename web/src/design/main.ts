@@ -186,6 +186,7 @@ class DesignApp {
   private readonly selectionButtons: HTMLButtonElement[];
   // Changes the first selected point's type; needs a selection too
   private readonly pointTypeSelect: HTMLSelectElement;
+  private readonly toolsSelect: HTMLSelectElement;
   // The fragment last copied, and whether the browser let it onto the
   // clipboard; when it did not, Paste takes it from here
   private copied = '';
@@ -227,6 +228,8 @@ class DesignApp {
     this.selectionButtons = selectionButtons;
     const pointTypeSelect = this.pointTypeBox();
     this.pointTypeSelect = pointTypeSelect;
+    const toolsSelect = this.toolsBox();
+    this.toolsSelect = toolsSelect;
     const canvasElement = element('canvas', HTMLCanvasElement);
     this.canvas = new PatternCanvas(canvasElement, this.document, tables, {
       message: showMessage,
@@ -236,6 +239,7 @@ class DesignApp {
           button.disabled = ids.length === 0;
         }
         pointTypeSelect.disabled = ids.length === 0;
+        toolsSelect.disabled = ids.length === 0;
         this.objects.showSelection(ids);
         this.properties.showSelection(ids);
         this.features.showSelection(ids);
@@ -429,6 +433,7 @@ class DesignApp {
       this.exampleBox(),
       this.roleBox(),
       this.labelBox(),
+      this.toolsSelect,
       this.pointTypeSelect,
     );
     for (const tool of tables.tools.filter((each) => this.canvas.hasTool(each.name))) {
@@ -916,6 +921,37 @@ class DesignApp {
       box.value = '';
       if (type !== '') {
         this.run(this.canvas.convertPoint(type));
+      }
+    });
+    return box;
+  }
+
+  // The commands of the desktop's Tools > Edge, Offset and Points, as a box
+  // that goes back to its caption once one is chosen
+  private toolsBox(): HTMLSelectElement {
+    const box = document.createElement('select');
+    box.id = 'selection-command';
+    box.title = STRINGS.toolsBoxHint;
+    box.disabled = true;
+    box.add(new Option(STRINGS.toolsBox, '', true, true));
+    const groups = new Map<string, HTMLOptGroupElement>();
+    for (const command of this.tables.selectionCommands) {
+      let group = groups.get(command.group);
+      if (group === undefined) {
+        group = document.createElement('optgroup');
+        group.label = command.group;
+        groups.set(command.group, group);
+        box.append(group);
+      }
+      const option = new Option(command.caption, command.name);
+      option.title = command.hint;
+      group.append(option);
+    }
+    box.addEventListener('change', () => {
+      const command = box.value;
+      box.value = '';
+      if (command !== '') {
+        this.run(this.canvas.selectionCommand(command));
       }
     });
     return box;

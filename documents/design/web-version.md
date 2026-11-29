@@ -77,6 +77,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_seam_pick`, `editor_seam_make` | The Seam tool |
 | `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted |
 | `editor_convert_point` | Tools > Points > Change To (`ConvertPointSelection`): the first selected point, placed from the rest. The type comes from the toolbar's *Change point to…* box, filled from `editor_tables`' `pointTypes` |
+| `editor_selection_command` | The Tools menu's commands that need only the selection (`RunSelectionCommand`): Split Edge, Round Corner, Change to Line and Curve, the four Offsets, Merge and Break Point. Named, captioned and grouped in `editor_tables`' `selectionCommands`, which fill the toolbar's *Tools…* box |
 | `editor_copy`, `editor_cut`, `editor_paste` | Edit > Copy, Cut and Paste (`CopySelection`, `CutSelection`, `PasteFragmentText`), with the fragment's text in and out |
 | `editor_drag_begin`, `editor_drag_to`, `editor_drag_end`, `editor_drag_cancel` | A drag: one undo step, worked out on every move, refusing other changes while it is open. It drags a point (free, or on one field, with the `guide` it keeps to), a note, a curve's handle (named by its length field) or a callout's tip. A tip snaps on each move and changes nothing until `editor_drag_end` hangs the callout from where it last snapped (`MoveCalloutTip`) |
 
@@ -220,6 +221,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 **Commands:**
 
 - Delete or Backspace deletes the selection, as do the Objects tab and the Delete button, disabled while nothing is selected.
+- The *Tools…* box on the toolbar runs the desktop's Tools > Edge, Offset and Points commands on the selection, grouped as the menu is. Like *Change point to…*, it is disabled while nothing is selected and goes back to its caption once a command is chosen.
 - Cut, Copy and Paste, by key and button. The fragment goes on the clipboard as text, so another tab or the desktop app (which takes a fragment from plain text) can paste it. The app keeps it too, for a browser that refuses the write. The paste key reads the clipboard from its paste event, the Paste button through the clipboard API, which the browser may ask about. In a text field they work on the text.
 - Open takes the pattern and measurement file together, matched by the name the pattern records. Then Measurements…, Save (in place or a download, as Files and storage says), Save as, Undo, Redo and Fit.
 - Examples opens the user guide's example patterns. They are copied from `docs/examples` into the site at build time and fetched with the measurement file each names beside it. They are our files, not users', so the site may hold them.
@@ -278,6 +280,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - draws a line, a curve whose handle it drags, a rectangle made a piece with a notch, a circle and a seam;
 - writes a note and a callout, and moves the note and the callout's tip;
 - labels everything;
+- changes a line to a curve from the Tools box and has a split refused;
 - edits in the Properties tab the added point (renamed, a formula refused and put back, another taken, a marker chosen, locked and unlocked), the new piece (cut twice, folded, given its own colour) and the note (its text retyped on two lines, made bold);
 - selects a piece in the Garment tab and exports it, and chooses a problem in the Problems tab;
 - checks that every listed example is on the site, and opens one.

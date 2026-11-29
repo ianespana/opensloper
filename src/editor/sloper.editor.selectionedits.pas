@@ -42,6 +42,16 @@ type
     Message: string;
   end;
 
+  // The Tools menu's commands that need nothing but the selection, in menu
+  // order, for the web editor's Tools box
+  TSelectionCommand = (scSplitEdge, scRoundCorner, scToLine, scToCurve, scOffsetLeft, scOffsetRight, scOffsetInside,
+    scOffsetOutside, scMergePoints, scBreakPoint);
+
+const
+  // As the API names them
+  SELECTION_COMMAND_NAMES: array[TSelectionCommand] of string = ('splitEdge', 'roundCorner', 'toLine', 'toCurve', 'offsetLeft',
+    'offsetRight', 'offsetInside', 'offsetOutside', 'mergePoints', 'breakPoint');
+
 // Moves the selected points and notes by Offset (mm); a run of nudges to
 // the same objects is one undo step
 function NudgeSelection(Document: TPatternDocument; const Selection: TStringArray; const Offset: TVec2): TSelectionEdit;
@@ -93,10 +103,18 @@ function AddTransform(Document: TPatternDocument; const Spec: TTransformSpec): T
 function GoToSource(Document: TPatternDocument; const Selection: TStringArray): TSelectionEdit;
 // Locks or unlocks every selected object, as one undo step
 function LockSelection(Document: TPatternDocument; const Selection: TStringArray; Lock: boolean): TSelectionEdit;
+function RunSelectionCommand(Document: TPatternDocument; const Selection: TStringArray; Command: TSelectionCommand): TSelectionEdit;
+// "Split Edge", as the Icons page names it, the submenu of Tools it is in, and what it does
+function SelectionCommandCaption(Command: TSelectionCommand): string;
+function SelectionCommandGroup(Command: TSelectionCommand): string;
+function SelectionCommandHint(Command: TSelectionCommand): string;
 // For the status bar: "A, B, Line_A_B"
 function ObjectNames(Pattern: TPattern; const Keys: TStringArray): string;
 
 resourcestring
+  rsSelectionGroupEdge = 'Edge';
+  rsSelectionGroupOffset = 'Offset';
+  rsSelectionGroupPoints = 'Points';
   rsSelectionNudge = 'Nudge';
   rsSelectionDelete = 'Delete';
   rsSelectionCut = 'Cut';
@@ -169,7 +187,8 @@ resourcestring
 implementation
 
 uses
-  StrUtils, Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.TypeChange, Sloper.Core.Drag, Sloper.Core.Note, Sloper.Core.Transform, Sloper.Editor.Scene;
+  StrUtils, Sloper.Core.IconSet, Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.TypeChange, Sloper.Core.Drag,
+  Sloper.Core.Note, Sloper.Core.Transform, Sloper.Editor.Scene;
 
 const
   // A new arc's sweep, as a starting point for typing the real values; its
@@ -849,6 +868,63 @@ begin
     Result.Message := Format(rsSelectionSourceOf, [Pattern.FindNode(Selection[0]).DisplayName, Pattern.FindNode(Found[0]).DisplayName])
   else
     Result.Message := Format(rsSelectionSources, [ObjectNames(Pattern, Found)]);
+end;
+
+function RunSelectionCommand(Document: TPatternDocument; const Selection: TStringArray; Command: TSelectionCommand): TSelectionEdit;
+begin
+  case Command of
+    scSplitEdge: Result := SplitSelection(Document, Selection);
+    scRoundCorner: Result := RoundSelectedCorner(Document, Selection);
+    scToLine: Result := ConvertSelection(Document, Selection, False);
+    scToCurve: Result := ConvertSelection(Document, Selection, True);
+    scOffsetLeft: Result := OffsetSelection(Document, Selection, osLeft);
+    scOffsetRight: Result := OffsetSelection(Document, Selection, osRight);
+    scOffsetInside: Result := OffsetSelectionInPiece(Document, Selection, True);
+    scOffsetOutside: Result := OffsetSelectionInPiece(Document, Selection, False);
+    scMergePoints: Result := MergeSelection(Document, Selection);
+    scBreakPoint: Result := BreakSelection(Document, Selection);
+  end;
+end;
+
+function SelectionCommandCaption(Command: TSelectionCommand): string;
+begin
+  case Command of
+    scSplitEdge: Result := rsIconSplit;
+    scRoundCorner: Result := rsIconRoundCorner;
+    scToLine: Result := rsIconToLine;
+    scToCurve: Result := rsIconToCurve;
+    scOffsetLeft: Result := rsIconOffsetLeft;
+    scOffsetRight: Result := rsIconOffsetRight;
+    scOffsetInside: Result := rsIconOffsetInside;
+    scOffsetOutside: Result := rsIconOffsetOutside;
+    scMergePoints: Result := rsIconMerge;
+    scBreakPoint: Result := rsIconBreak;
+  end;
+end;
+
+function SelectionCommandGroup(Command: TSelectionCommand): string;
+begin
+  case Command of
+    scSplitEdge..scToCurve: Result := rsSelectionGroupEdge;
+    scOffsetLeft..scOffsetOutside: Result := rsSelectionGroupOffset;
+    scMergePoints..scBreakPoint: Result := rsSelectionGroupPoints;
+  end;
+end;
+
+function SelectionCommandHint(Command: TSelectionCommand): string;
+begin
+  case Command of
+    scSplitEdge: Result := rsIconSplitText;
+    scRoundCorner: Result := rsIconRoundCornerText;
+    scToLine: Result := rsIconToLineText;
+    scToCurve: Result := rsIconToCurveText;
+    scOffsetLeft: Result := rsIconOffsetLeftText;
+    scOffsetRight: Result := rsIconOffsetRightText;
+    scOffsetInside: Result := rsIconOffsetInsideText;
+    scOffsetOutside: Result := rsIconOffsetOutsideText;
+    scMergePoints: Result := rsIconMergeText;
+    scBreakPoint: Result := rsIconBreakText;
+  end;
 end;
 
 end.

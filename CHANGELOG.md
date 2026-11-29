@@ -13,6 +13,12 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+### Added
+
+- The web Design app's toolbar has a Tools box with the desktop's Split Edge,
+  Round Corner, Change to Line, Change to Curve, Offset, Merge Points and
+  Break Point commands (#222).
+
 ## 0.10.0
 
 ### Added
