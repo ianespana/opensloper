@@ -46,6 +46,8 @@ type
     procedure TestOffsetPolar;
     procedure TestOffsetCartesian;
     procedure TestAlongEdge;
+    procedure TestAlongEdgeStopsAtEnd;
+    procedure TestAlongEdgeReachesEnd;
     procedure TestNegativeLiteralCanDrag;
     procedure TestFormulaIsLocked;
     procedure TestDragMovesOnlyPlainField;
@@ -182,6 +184,50 @@ begin
   AssertEquals('from end', '150', FPattern.FormulaText(FromEnd, 'value'));
   Drag(Ratio, 50, 0);
   AssertEquals('ratio', '0.25', FPattern.FormulaText(Ratio, 'value'));
+end;
+
+// #238: the rounded distance is never longer than the edge
+procedure TTestDrag.TestAlongEdgeStopsAtEnd;
+
+  procedure AssertStops(const Formula, Expected: string; FromEnd, KeepFormulas: boolean; X: double);
+  var
+    Along: TPointObject;
+    Err: string;
+  begin
+    Along := TPointObject(Check(FPattern.AddAlongEdgePoint('', '3', FromEnd, amLength, Formula)));
+    FPattern.Evaluate;
+    AssertTrue(Err, DragPoint(FPattern, Along, Vec2(X, 0), Err, KeepFormulas));
+    FPattern.Evaluate;
+    AssertEquals(Formula, Expected, FPattern.FormulaText(Along, 'value'));
+    AssertTrue(Formula + ' is valid: ' + Along.Message, Along.State = esValid);
+  end;
+
+begin
+  Pt('A', '0', '0');
+  Pt('B', '177.77', '0');
+  Check(FPattern.AddLine('1', '2'));
+  AssertStops('50', '177.7', False, False, 300);
+  AssertStops('50', '177.7', True, False, -300);
+  AssertStops('5cm', '17.7cm', False, False, 300);
+  AssertStops('2in', '6.99in', False, False, 300);
+  AssertStops('50', '177.7', False, True, 300);
+end;
+
+// An edge as long as a step of the drag is reached to its end
+procedure TTestDrag.TestAlongEdgeReachesEnd;
+var
+  Plain, Formula: TPointObject;
+begin
+  Pt('A', '0.1', '0');
+  Pt('B', '177.8', '0');
+  Check(FPattern.AddLine('1', '2'));
+  Plain := TPointObject(Check(FPattern.AddAlongEdgePoint('C', '3', False, amLength, '50')));
+  Formula := TPointObject(Check(FPattern.AddAlongEdgePoint('D', '3', False, amLength, '@waist / 8')));
+  FPattern.Evaluate;
+  Drag(Plain, 300, 0);
+  AssertEquals('177.7', FPattern.FormulaText(Plain, 'value'));
+  KeepDrag(Formula, 300, 0);
+  AssertEquals('@waist / 8 + 87.7', FPattern.FormulaText(Formula, 'value'));
 end;
 
 procedure TTestDrag.TestNegativeLiteralCanDrag;
