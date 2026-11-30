@@ -55,8 +55,9 @@ type
 function RoundedText(Value: double; Decimals: integer): string;
 // Millimetres as text for a length field being dragged: in the unit the field
 // is written in, with its suffix (2in stays in inches), or as a plain number
-// in the pattern unit
-function DraggedLength(Target: TDraftObject; const FieldName: string; Millimetres: double; Units: TMeasureUnit): string;
+// in the pattern unit. Rounding never takes it past High, the end of an edge.
+function DraggedLength(Target: TDraftObject; const FieldName: string; Millimetres: double; Units: TMeasureUnit;
+  High: double = Infinity): string;
 // Value (mm, degrees or a ratio, as FieldName takes it) as text for the field
 // of Target being dragged, keeping its formula: a number added at its end, or
 // the number already added or subtracted there changed, rounded as a drag
@@ -159,14 +160,18 @@ begin
   Result := FormatJSONFloat(Rounded);
 end;
 
-function DraggedLength(Target: TDraftObject; const FieldName: string; Millimetres: double; Units: TMeasureUnit): string;
+function DraggedLength(Target: TDraftObject; const FieldName: string; Millimetres: double; Units: TMeasureUnit; High: double): string;
 var
   Suffix: TNumberSuffix;
+  Step: double;
 begin
   Suffix := Target.Field(FieldName).LiteralSuffix;
   // TNumberSuffix follows TMeasureUnit after nsNone
   if Suffix <> nsNone then
     Units := TMeasureUnit(Ord(Suffix) - 1);
+  Step := IntPower(10, -DRAG_UNIT_DECIMALS[Units]) * MILLIMETRES_PER_UNIT[Units];
+  if Round(Millimetres / Step) * Step > High + DEFAULT_TOLERANCE then
+    Millimetres := Millimetres - Step;
   Result := RoundLengthFormulaText(Millimetres, Units) + NUMBER_SUFFIX_NAMES[Suffix];
 end;
 
@@ -210,14 +215,14 @@ var
   Units: TMeasureUnit;
   Suffix: TNumberSuffix;
   OperatorPos, Decimals: integer;
-  Current, Term, Change, Scale, Step: double;
+  Current, Term, Change, Scale, Step, Slack: double;
 begin
   Kind := Target.FieldUnitKind(FieldName);
   Units := Pattern.Units;
   if Target.Field(FieldName).IsLiteral then
   begin
     if Kind = fkLength then
-      Exit(DraggedLength(Target, FieldName, Value, Units));
+      Exit(DraggedLength(Target, FieldName, Value, Units, High));
     if Kind = fkAngle then
       Exit(RoundedText(Value, DRAG_ANGLE_DECIMALS));
     Exit(RoundedText(Value, DRAG_RATIO_DECIMALS));
@@ -228,8 +233,11 @@ begin
   if not TrailingNumber(Result, OperatorPos, Term, Suffix) then
     OperatorPos := Length(Result) + 1;
   Scale := 1;
+  // A distance along an edge may pass its end by this much; a ratio by none
+  Slack := 0;
   if Kind = fkLength then
   begin
+    Slack := DEFAULT_TOLERANCE;
     Current := Current * MILLIMETRES_PER_UNIT[Units];
     // TNumberSuffix follows TMeasureUnit after nsNone
     if Suffix <> nsNone then
@@ -247,9 +255,9 @@ begin
     Change := ShortestTurn(Change);
   Change := Round((Term + Change / Scale) / Step) * Step - Term;
   // Rounding may have gone just past the end of an edge
-  if Current + Change * Scale > High then
+  if Current + Change * Scale > High + Slack then
     Change := Change - Step
-  else if Current + Change * Scale < Low then
+  else if Current + Change * Scale < Low - Slack then
     Change := Change + Step;
   Term := Term + Change;
   if Kind = fkAngle then
@@ -435,7 +443,7 @@ begin
   else if Along.Mode = amRatio then
     Result := SetFields(Pattern, Along, ['value'], [RoundedText(Distance, DRAG_RATIO_DECIMALS)], ErrorMessage)
   else
-    Result := SetFields(Pattern, Along, ['value'], [DraggedLength(Along, 'value', Distance, Pattern.Units)], ErrorMessage);
+    Result := SetFields(Pattern, Along, ['value'], [DraggedLength(Along, 'value', Distance, Pattern.Units, EdgeLength)], ErrorMessage);
 end;
 
 function DragPoint(Pattern: TPattern; Point: TPointObject; const Target: TVec2; out ErrorMessage: string;
