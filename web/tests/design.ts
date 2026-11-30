@@ -290,6 +290,75 @@ try {
   await page.click('#toolbar button[title="Fit everything in the window"]');
   await new Promise((resolve) => setTimeout(resolve, 500));
   assert.equal(await inkedPixels(page), inked, 'opened fitted to the window');
+  // The Zoom tool's box, its clicks, and the zoom keys and buttons change the view; Fit puts it back
+  const fitted = async (): Promise<void> => {
+    await page.click('#toolbar button[title="Fit everything in the window"]');
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    assert.equal(await inkedPixels(page), inked, 'Fit puts the view back');
+  };
+  const zoomCanvas = await (await page.$('#canvas'))?.boundingBox();
+  assert.ok(zoomCanvas !== null && zoomCanvas !== undefined, 'the canvas has a place');
+  const zoomMiddle = { x: zoomCanvas.x + zoomCanvas.width / 2, y: zoomCanvas.y + zoomCanvas.height / 2 };
+  const picture = async (): Promise<string> =>
+    page.$eval('#canvas', (shown) => (shown instanceof HTMLCanvasElement ? shown.toDataURL() : ''));
+  const zooms = async (what: string, act: () => Promise<void>): Promise<void> => {
+    const before = await picture();
+    await act();
+    await settle();
+    assert.notEqual(await picture(), before, `${what} changes the view`);
+  };
+  await page.mouse.move(zoomMiddle.x, zoomMiddle.y);
+  await zooms('Zoom In', async () => page.click('#toolbar button[aria-label="Zoom In"]'));
+  await zooms('Zoom Out', async () => page.click('#toolbar button[aria-label="Zoom Out"]'));
+  await zooms('the Zoom In key', async () => pressWithMod(page, '='));
+  await zooms('the Zoom Out key', async () => pressWithMod(page, '-'));
+  await zooms('True Size', async () => page.click('#toolbar button[aria-label="True Size"]'));
+  await fitted();
+  const zoomSelection = await bodyData(page, 'selection');
+  await page.keyboard.press('z');
+  await zooms('a click', async () => page.mouse.click(zoomMiddle.x, zoomMiddle.y));
+  await page.keyboard.down('Shift');
+  await zooms('a Shift+click', async () => page.mouse.click(zoomMiddle.x, zoomMiddle.y));
+  await page.keyboard.up('Shift');
+  await zooms('a box', async () => {
+    await page.mouse.move(zoomMiddle.x - 60, zoomMiddle.y - 60);
+    await page.mouse.down();
+    await page.mouse.move(zoomMiddle.x + 60, zoomMiddle.y + 60, { steps: 4 });
+    await page.mouse.up();
+  });
+  assert.equal(await bodyData(page, 'selection'), zoomSelection, 'the Zoom tool selects nothing');
+  await page.keyboard.press('s');
+  await fitted();
+  // Alt+click goes through everything in its place: a line over a piece,
+  // found by clicking along the canvas until the status bar counts them
+  const altClick = async (x: number): Promise<string> => {
+    await page.keyboard.down('Alt');
+    await page.mouse.click(x, zoomMiddle.y);
+    await page.keyboard.up('Alt');
+    await settle();
+    return status(page);
+  };
+  let cycleAt = 0;
+  for (let x = zoomCanvas.x + 20; x < zoomCanvas.x + zoomCanvas.width && cycleAt === 0; x += 8) {
+    // One click at a time, as each is at the next place
+    // oxlint-disable-next-line no-await-in-loop
+    if ((await altClick(x)).includes('here; click again for the next')) {
+      cycleAt = x;
+    }
+  }
+  assert.ok(cycleAt > 0, 'several things lie in one place');
+  const cycleStarts = await bodyData(page, 'selection');
+  const said = /\((\d+) of (\d+) here/.exec(await status(page));
+  for (let index = 0; index < Number(said?.[2]); index++) {
+    // oxlint-disable-next-line no-await-in-loop
+    await altClick(cycleAt);
+    if (index === 0) {
+      // oxlint-disable-next-line no-await-in-loop
+      assert.notEqual(await bodyData(page, 'selection'), cycleStarts, 'Alt+click goes on to the next');
+    }
+  }
+  assert.equal(await bodyData(page, 'selection'), cycleStarts, 'and round to the first');
+  await page.keyboard.press('Escape');
   // The rulers count in the pattern's unit, and the Rulers key hides and shows them
   const rulersShown = async (): Promise<boolean> =>
     page.$eval('.ruler-top', (ruler) => ruler.getBoundingClientRect().height > 0);

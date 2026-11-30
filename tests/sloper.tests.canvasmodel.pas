@@ -86,6 +86,7 @@ type
     procedure TestContextualFormulaInput;
     procedure TestLabelsWaitForResults;
     procedure TestObjectsAtPickOrder;
+    procedure TestClickedKey;
     procedure TestHiddenPieceNotPicked;
     procedure TestNextKeyGoesRound;
     procedure TestEdgesCoincide;
@@ -777,6 +778,41 @@ begin
   AssertEquals('a point first', FPattern.FindObject('P').Key, Keys[0]);
   AssertEquals('only the edges', First + ',' + Second, KeysText(EdgeKeys(FPattern, Keys)));
   AssertEquals('outside everything', '', KeysText(ObjectsAt(FPattern, Vec2(500, 500), 2, 2)));
+end;
+
+// Clicks where a stitch line lies on a fold line, inside the piece Front
+procedure TTestCanvasModel.TestClickedKey;
+var
+  Piece: TPieceObject;
+  First, Second, Message: string;
+  Here: TStringArray;
+
+  procedure AssertClick(const Hint, Expected: string; const Selection: TStringArray; Kind: TClickKind; Counted: boolean);
+  begin
+    AssertEquals(Hint, Expected, ClickedKey(FPattern, Here, Selection, Kind, Message));
+    AssertEquals(Hint + ': says which it is', Counted, Message <> '');
+  end;
+
+begin
+  Piece := BuildPiece;
+  First := FPattern.AddLine(FPattern.AddFreePoint('P', '20', '-50').Key, FPattern.AddFreePoint('Q', '80', '-50').Key, erStitch).Key;
+  Second := FPattern.AddLine(FPattern.FindObject('P').Key, FPattern.FindObject('Q').Key, erFold).Key;
+  FPattern.Evaluate;
+  Here := ObjectsAt(FPattern, Vec2(50, -50), 2, 2);
+  AssertClick('the top one', First, nil, ckFirst, True);
+  AssertEquals('in words', Format(rsSceneClickCycle, [FPattern.FindNode(First).DisplayName, 1, 2]), Message);
+  AssertClick('another place does not go on', First, [First], ckFirst, True);
+  AssertClick('again, the next edge', Second, [First], ckAgain, True);
+  AssertClick('round to the first, not the piece', First, [Second], ckAgain, True);
+  AssertClick('with more selected, the top one', First, [First, Second], ckAgain, True);
+  AssertClick('all starts at the top', First, nil, ckAll, True);
+  AssertClick('all goes on to the piece', Piece.Key, [Second], ckAll, True);
+  AssertClick('all goes round', First, [Piece.Key], ckAll, True);
+  // Over the piece only
+  Here := ObjectsAt(FPattern, Vec2(50, -20), 2, 2);
+  AssertClick('only one thing', Piece.Key, [Piece.Key], ckAll, False);
+  Here := nil;
+  AssertClick('nothing there', '', [First], ckAll, False);
 end;
 
 // A hidden piece is not offered, nor taken for the side of a shared edge

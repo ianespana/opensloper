@@ -17,7 +17,7 @@ import {
   type JsonRecord,
 } from '../engine/replies.ts';
 import { parseTables, type Tables, type Scene } from '../editor/scene.ts';
-import { LABEL_MODES, PatternCanvas, SELECT_TOOL, type LabelMode } from '../ui/canvas.ts';
+import { LABEL_MODES, PatternCanvas, SELECT_TOOL, ZOOM_TOOL, type LabelMode } from '../ui/canvas.ts';
 import type { ListPanelEvents } from '../ui/listPanel.ts';
 import { baseName, downloadText } from '../ui/download.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
@@ -59,7 +59,10 @@ const ICONS = {
   cut: 'cut',
   copy: 'copy',
   paste: 'clipboard',
+  zoomIn: 'zoom-in',
+  zoomOut: 'zoom-out',
   fit: 'zoom-scan',
+  trueSize: 'zoom-reset',
   rulers: 'ruler-2',
   dependents: 'sitemap',
   pieceFills: 'bucket',
@@ -459,7 +462,46 @@ class DesignApp {
         event.preventDefault();
       });
     }
+    const zoomIn = iconButton(
+      ICONS.zoomIn,
+      STRINGS.zoomIn,
+      STRINGS.withShortcut(STRINGS.zoomInHint, shortcutOf('zoomIn')),
+      () => {
+        this.canvas.zoomIn();
+      },
+    );
+    const zoomOut = iconButton(
+      ICONS.zoomOut,
+      STRINGS.zoomOut,
+      STRINGS.withShortcut(STRINGS.zoomOutHint, shortcutOf('zoomOut')),
+      () => {
+        this.canvas.zoomOut();
+      },
+    );
+    const trueSize = iconButton(
+      ICONS.trueSize,
+      STRINGS.trueSize,
+      STRINGS.withShortcut(STRINGS.trueSizeHint, shortcutOf('trueSize')),
+      () => {
+        this.canvas.zoomTrueSize();
+      },
+    );
+    const paste = iconButton(ICONS.paste, STRINGS.paste, STRINGS.pasteHint(shortcutOf('paste')), () => {
+      this.run(this.pasteFromButton());
+    });
+    const fit = iconButton(ICONS.fit, STRINGS.fit, STRINGS.fitHint, () => {
+      this.canvas.fitAll();
+    });
+    // These show only their icons, to keep the toolbar to two rows
     for (const button of [
+      this.undoButton,
+      this.redoButton,
+      ...selectionButtons,
+      paste,
+      fit,
+      zoomIn,
+      zoomOut,
+      trueSize,
       this.rulersButton,
       dependents,
       pieceFills,
@@ -491,9 +533,7 @@ class DesignApp {
       this.undoButton,
       this.redoButton,
       ...this.selectionButtons.slice(0, 2),
-      iconButton(ICONS.paste, STRINGS.paste, STRINGS.pasteHint(shortcutOf('paste')), () => {
-        this.run(this.pasteFromButton());
-      }),
+      paste,
       this.deleteButton,
       iconButton(ICONS.importStamp, STRINGS.importStamp, STRINGS.importStamp, () => {
         stampInput.click();
@@ -504,9 +544,10 @@ class DesignApp {
       iconButton(ICONS.print, STRINGS.print, STRINGS.printHint, () => {
         this.printDialog.open();
       }),
-      iconButton(ICONS.fit, STRINGS.fit, STRINGS.fitHint, () => {
-        this.canvas.fitAll();
-      }),
+      zoomIn,
+      zoomOut,
+      fit,
+      trueSize,
       this.rulersButton,
       dependents,
       pieceFills,
@@ -1100,6 +1141,7 @@ class DesignApp {
 
   private useTool(name: string): void {
     this.canvas.setTool(name);
+    element('canvas', HTMLCanvasElement).classList.toggle('zoom-area', name === ZOOM_TOOL);
     for (const [toolName, button] of this.toolButtons) {
       button.classList.toggle('chosen', toolName === name);
     }
@@ -1347,6 +1389,12 @@ class DesignApp {
       this.run(this.document.redo());
     } else if (matches('fit')) {
       this.canvas.fitAll();
+    } else if (matches('zoomIn')) {
+      this.canvas.zoomIn();
+    } else if (matches('zoomOut')) {
+      this.canvas.zoomOut();
+    } else if (matches('trueSize')) {
+      this.canvas.zoomTrueSize();
     } else if (matches('copy') || matches('cut')) {
       this.run(this.copy(matches('cut')));
     } else if (matches('rulers')) {

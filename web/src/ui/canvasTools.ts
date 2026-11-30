@@ -48,6 +48,12 @@ export interface CanvasToolHost {
   showToolObjects(ids: string[]): void;
   // The sides of the seam being picked, a polyline per edge
   showSeamSides(sideA: number[][], sideB: number[][]): void;
+  // The box being dragged, between two corners on the screen, or undefined
+  showBox(box: [Vec2, Vec2] | undefined): void;
+  // A step in or out, keeping what is at the place still
+  zoomStep(at: Vec2, out: boolean): void;
+  // Fills the window with the box between two corners on the screen
+  zoomToBox(corner: Vec2, otherCorner: Vec2): void;
   // A note was added: its text is typed next
   noteAdded(id: string): void;
   // Where a point is, for the guide to the point a snap lines up with
@@ -356,6 +362,46 @@ export class SnapTool extends CanvasToolHandler {
     });
     this.host.showMessage(stringField(answer, 'description') ?? '');
     this.host.showToolObjects([...idsField(answer, 'startObjects'), ...idsField(answer, 'objects')]);
+  }
+}
+
+// Zooms to a box dragged, in a step on a click and out on a Shift+click, as TZoomTool
+export class ZoomTool extends CanvasToolHandler {
+  private corner: Vec2 | undefined;
+
+  override click(at: Vec2, shift: boolean): void {
+    this.host.zoomStep(at, shift);
+  }
+
+  override dragStart(pressAt: Vec2): boolean {
+    this.corner = pressAt;
+    return true;
+  }
+
+  override dragMove(at: Vec2): void {
+    if (this.corner !== undefined) {
+      this.host.showBox([this.corner, at]);
+    }
+  }
+
+  override dragEnd(at: Vec2): void {
+    const corner = this.corner;
+    if (this.cancel() && corner !== undefined) {
+      this.host.zoomToBox(corner, at);
+    }
+  }
+
+  override cancel(): boolean {
+    if (this.corner === undefined) {
+      return false;
+    }
+    this.corner = undefined;
+    this.host.showBox(undefined);
+    return true;
+  }
+
+  override reset(): void {
+    this.cancel();
   }
 }
 

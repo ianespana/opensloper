@@ -308,7 +308,6 @@ resourcestring
   rsCanvasPickEdge = 'Click a straight edge or a point';
   rsCanvasNothingSelected = 'Select the points and edges to copy first';
   rsCanvasHover = '%s: %s';
-  rsCanvasCycle = '%s (%d of %d here; click again for the next)';
   rsCanvasPickItem = '%s (%s)';
 
 implementation
@@ -1544,34 +1543,29 @@ begin
   FInput.Mode := cmIdle;
 end;
 
-// What a plain click selects. Clicking again where lines lie in the same
-// place picks the next of them, and Alt-click the next of everything there;
-// the status bar says which it is.
+// What a plain click selects (ClickedKey); the status bar says which it is
+// of several
 function TPatternCanvas.ClickKey(X, Y: integer; Shift: TShiftState): string;
 var
-  Here, Choices: TStringArray;
-  Again: boolean;
-  Index: integer;
+  Here: TStringArray;
+  Kind: TClickKind;
+  Message: string;
 begin
-  Result := FPressKey;
   Here := Concat(NotesHere(X, Y), ObjectsAt(FDocument.Pattern, ModelAt(X, Y), FView.PixelsToMM(POINT_HIT_RADIUS), FView.PixelsToMM(EDGE_HIT_RADIUS)));
-  Again := FHasLastClick and (Max(Abs(X - FLastClickPos.X), Abs(Y - FLastClickPos.Y)) < DRAG_THRESHOLD) and (Length(FSelection) = 1);
+  if ssAlt in Shift then
+    Kind := ckAll
+  else if FHasLastClick and (Max(Abs(X - FLastClickPos.X), Abs(Y - FLastClickPos.Y)) < DRAG_THRESHOLD) then
+    Kind := ckAgain
+  else
+    Kind := ckFirst;
   FLastClickPos := Point(X, Y);
   FHasLastClick := True;
-  if ssAlt in Shift then
-    Choices := Here
-  else
-    Choices := EdgeKeys(FDocument.Pattern, Here);
-  if Length(Choices) < 2 then
-    Exit;
-  if (ssAlt in Shift) or (Again and (IndexStr(FSelection[0], Choices) >= 0)) then
-    if (Length(FSelection) = 1) and (IndexStr(FSelection[0], Choices) >= 0) then
-      Result := NextKey(Choices, FSelection[0])
-    else
-      Result := Choices[0];
-  Index := IndexStr(Result, Choices);
-  if Index >= 0 then
-    ShowMessageText(Format(rsCanvasCycle, [FDocument.Pattern.FindNode(Result).DisplayName, Index + 1, Length(Choices)]));
+  Result := ClickedKey(FDocument.Pattern, Here, FSelection, Kind, Message);
+  // Released a little off what was pressed
+  if Result = '' then
+    Result := FPressKey;
+  if Message <> '' then
+    ShowMessageText(Message);
 end;
 
 // Everything under the pointer, to pick one where several lie together

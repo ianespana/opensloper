@@ -35,6 +35,10 @@ const
   MIN_FOCUS_SIZE = 60;
 
 type
+  // A click on the canvas: the first in its place, again in the same place
+  // as the last, or one to go through everything there (Alt+click)
+  TClickKind = (ckFirst, ckAgain, ckAll);
+
   // A mark showing which way a piece's path runs along one of its edges
   TPieceChevron = record
     Position: TVec2;
@@ -111,6 +115,10 @@ function EdgeKeys(Pattern: TPattern; const Keys: TStringArray): TStringArray;
 // The key after Current in Keys, going round to the first; the first when
 // Current is not there
 function NextKey(const Keys: TStringArray; const Current: string): string;
+// What a plain click selects, of Here as ObjectsAt gives it, or '' for
+// nothing there. Clicking again where several edges lie picks the next of
+// them, and ckAll the next of everything; Message then says which it is.
+function ClickedKey(Pattern: TPattern; const Here, Selection: TStringArray; Kind: TClickKind; out Message: string): string;
 // Two edges that run along the same path, either way round, within Tolerance mm
 function EdgesCoincide(EdgeA, EdgeB: TEdgeObject; Tolerance: double): boolean;
 // Every edge that lies on another, with its place in its group; groups come
@@ -163,6 +171,8 @@ const
   MAX_LINKED_SELECTION = 10;
 
 resourcestring
+  // Line_A_B (1 of 2 here; click again for the next)
+  rsSceneClickCycle = '%s (%d of %d here; click again for the next)';
   rsSceneSplitSelect = 'Select an edge and a point on it to split the edge';
   rsSceneSplitOff = '%s is not on %s';
   rsSceneSplitAtEnd = '%s is at an end of %s, so there is nothing to split off';
@@ -503,6 +513,33 @@ begin
   for Index := 0 to High(Keys) do
     if Keys[Index] = Current then
       Exit(Keys[(Index + 1) mod Length(Keys)]);
+end;
+
+function ClickedKey(Pattern: TPattern; const Here, Selection: TStringArray; Kind: TClickKind; out Message: string): string;
+var
+  Choices: TStringArray;
+  Index: integer;
+  Cycling: boolean;
+begin
+  Result := '';
+  Message := '';
+  if Length(Here) = 0 then
+    Exit;
+  Result := Here[0];
+  if Kind = ckAll then
+    Choices := Here
+  else
+    Choices := EdgeKeys(Pattern, Here);
+  if Length(Choices) < 2 then
+    Exit;
+  Cycling := (Kind <> ckFirst) and (Length(Selection) = 1) and (IndexStr(Selection[0], Choices) >= 0);
+  if Cycling then
+    Result := NextKey(Choices, Selection[0])
+  else if Kind = ckAll then
+    Result := Choices[0];
+  Index := IndexStr(Result, Choices);
+  if Index >= 0 then
+    Message := Format(rsSceneClickCycle, [Pattern.FindNode(Result).DisplayName, Index + 1, Length(Choices)]);
 end;
 
 function EdgesCoincide(EdgeA, EdgeB: TEdgeObject; Tolerance: double): boolean;

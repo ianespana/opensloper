@@ -68,12 +68,18 @@ export function matchesShortcut(event: KeyboardEvent, shortcut: Shortcut): boole
   const mod = isMac() ? event.metaKey : event.ctrlKey;
   // On macOS, Ctrl is a key of its own; elsewhere it is Mod
   const ctrl = isMac() ? event.ctrlKey : false;
-  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  let key = event.key.length === 1 ? event.key.toUpperCase() : event.key;
+  let shift = event.shiftKey;
+  // Plus with or without Shift, and = on the same key, as CommandShortCut's on the desktop
+  if (shortcut.key === '+' && (key === '+' || key === '=')) {
+    key = '+';
+    shift = shortcut.shift;
+  }
   return (
     key === shortcut.key &&
     mod === (shortcut.mod || (!isMac() && shortcut.ctrl)) &&
     ctrl === (isMac() && shortcut.ctrl) &&
-    event.shiftKey === shortcut.shift &&
+    shift === shortcut.shift &&
     event.altKey === shortcut.alt
   );
 }

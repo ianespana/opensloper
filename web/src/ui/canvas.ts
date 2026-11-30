@@ -32,13 +32,14 @@ import {
   type Tables,
 } from '../editor/scene.ts';
 import type { MeasureUnit } from '../editor/rulerTicks.ts';
-import { ViewTransform, ZOOM_STEP, type Rect2, type Vec2 } from '../editor/view.ts';
+import { trueScale, ViewTransform, ZOOM_STEP, type Rect2, type Vec2 } from '../editor/view.ts';
 import {
   ClickTool,
   SNAP_KINDS,
   SNAP_RADIUS,
   SeamTool,
   SnapTool,
+  ZoomTool,
   type CanvasToolHandler,
   type CanvasToolHost,
 } from './canvasTools.ts';
@@ -80,6 +81,7 @@ export type LabelMode = 'contextual' | 'all' | 'none';
 export const LABEL_MODES: readonly LabelMode[] = ['contextual', 'all', 'none'];
 
 export const SELECT_TOOL = 'select';
+export const ZOOM_TOOL = 'zoom';
 
 // idle; pressed: the left button is down, not yet moved; starting: a drag or
 // box waits for the engine to say what was pressed; dragging; boxing;
@@ -120,9 +122,16 @@ interface Hits {
   ids: string[];
   tip: string | undefined;
   handle: HandleRef | undefined;
+  // What a click there selects, and which it is of several
+  clicked: string | undefined;
+  message: string;
 }
 
-const NO_HITS: Hits = { ids: [], tip: undefined, handle: undefined };
+const NO_HITS: Hits = { ids: [], tip: undefined, handle: undefined, clicked: undefined, message: '' };
+
+// As TClickKind: the first click in its place, again in the last one's, or
+// one to go through everything there
+type ClickKind = 'first' | 'again' | 'all';
 
 function distance(from: Vec2, to: Vec2): number {
   return Math.hypot(to.x - from.x, to.y - from.y);
@@ -191,6 +200,10 @@ export class PatternCanvas implements CanvasToolHost {
   private pressAt: Vec2 = { x: 0, y: 0 };
   private lastAt: Vec2 = { x: 0, y: 0 };
   private pressShift = false;
+  // Where the last click was, so one in the same place goes on to the next edge there
+  private lastClickAt: Vec2 | undefined;
+  // The box a tool is dragging
+  private toolBox: [Vec2, Vec2] | undefined;
   private pressHits: Promise<Hits> = Promise.resolve(NO_HITS);
   // The steps of the gesture under way, run in order
   private gesture: Promise<void> = Promise.resolve();
@@ -240,6 +253,7 @@ export class PatternCanvas implements CanvasToolHost {
     for (const name of CLICK_TOOLS) {
       this.tools.set(name, new ClickTool(this, name));
     }
+    this.tools.set(ZOOM_TOOL, new ZoomTool(this, ZOOM_TOOL));
     this.tools.set('seam', new SeamTool(this, 'seam'));
     this.noteEditor = new NoteEditor(element.parentElement ?? window.document.body, document, (text) => {
       this.events.message(text);
@@ -318,6 +332,30 @@ export class PatternCanvas implements CanvasToolHost {
     } else {
       this.repaint();
     }
+  }
+
+  // View > Zoom In and Zoom Out, about the middle
+  zoomIn(): void {
+    this.zoomStep(this.middle(), false);
+  }
+
+  zoomOut(): void {
+    this.zoomStep(this.middle(), true);
+  }
+
+  // View > True Size, by the browser's idea of the screen's size
+  zoomTrueSize(): void {
+    this.zoomBy(trueScale() / this.view.scale, this.middle());
+  }
+
+  private middle(): Vec2 {
+    return { x: this.element.clientWidth / 2, y: this.element.clientHeight / 2 };
+  }
+
+  private zoomBy(factor: number, at: Vec2): void {
+    this.autoFit = false;
+    this.view.zoomAt(factor, at);
+    this.zoomed();
   }
 
   // Brings the selection into view without zooming in, as when it is chosen in a list
@@ -502,6 +540,21 @@ export class PatternCanvas implements CanvasToolHost {
     this.handleQueue.push(0);
     this.relabel();
     this.repaint();
+  }
+
+  showBox(box: [Vec2, Vec2] | undefined): void {
+    this.toolBox = box;
+    this.repaint();
+  }
+
+  zoomStep(at: Vec2, out: boolean): void {
+    this.zoomBy(out ? 1 / ZOOM_STEP : ZOOM_STEP, at);
+  }
+
+  zoomToBox(corner: Vec2, otherCorner: Vec2): void {
+    this.autoFit = false;
+    this.view.zoomToBox(corner, otherCorner, this.element.clientWidth, this.element.clientHeight);
+    this.zoomed();
   }
 
   showToolObjects(ids: string[]): void {
@@ -702,7 +755,7 @@ export class PatternCanvas implements CanvasToolHost {
   }
 
   private paint(): void {
-    const box: [Vec2, Vec2] | undefined = this.mode === 'boxing' ? [this.pressAt, this.lastAt] : undefined;
+    const box: [Vec2, Vec2] | undefined = this.mode === 'boxing' ? [this.pressAt, this.lastAt] : this.toolBox;
     this.painter.beginFrame(this.element.clientWidth, this.element.clientHeight, {
       dependencyArrows: this.dependencyArrows,
       view: this.view,
@@ -875,7 +928,7 @@ export class PatternCanvas implements CanvasToolHost {
     return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
   }
 
-  private async objectsAt(at: Vec2): Promise<Hits> {
+  private async objectsAt(at: Vec2, click?: ClickKind): Promise<Hits> {
     const model = this.view.toModel(at);
     const radius = this.view.pixelsToMM(SNAP_RADIUS);
     const answer = await this.document.read('editor_objects_at', {
@@ -885,14 +938,24 @@ export class PatternCanvas implements CanvasToolHost {
       edgeRadius: radius,
       noteMargin: this.view.pixelsToMM(NOTE_HIT_PIXELS),
       fileName: this.document.fileName,
-      selection: numericIds(this.selection),
+      selection: this.selectionParams(),
+      ...(click === undefined ? {} : { click }),
     });
     const handle = answer.handle;
     return {
       ids: idsField(answer, 'objects'),
       tip: idField(answer, 'tip'),
       handle: parseHandle(isRecord(handle) ? handle : undefined),
+      clicked: idField(answer, 'clicked'),
+      message: stringField(answer, 'message') ?? '',
     };
+  }
+
+  private clickKind(event: PointerEvent, at: Vec2): ClickKind {
+    if (event.altKey) {
+      return 'all';
+    }
+    return this.lastClickAt !== undefined && distance(this.lastClickAt, at) < DRAG_THRESHOLD ? 'again' : 'first';
   }
 
   private readonly pointerDown = (event: PointerEvent): void => {
@@ -913,7 +976,7 @@ export class PatternCanvas implements CanvasToolHost {
       this.mode = 'pressed';
       this.pressShift = event.shiftKey;
       if (this.tool === SELECT_TOOL) {
-        this.pressHits = this.objectsAt(at);
+        this.pressHits = this.objectsAt(at, this.clickKind(event, at));
         // Read again where it is used; a failure here is reported there
         this.pressHits.catch(() => undefined);
       }
@@ -995,7 +1058,7 @@ export class PatternCanvas implements CanvasToolHost {
         this.mode = 'idle';
         if (this.tool === SELECT_TOOL) {
           const shift = this.pressShift;
-          this.gesture = this.gesture.then(async () => this.clickSelect(shift));
+          this.gesture = this.gesture.then(async () => this.clickSelect(at, shift));
         } else {
           this.tools.get(this.tool)?.click(at, this.pressShift);
         }
@@ -1061,9 +1124,7 @@ export class PatternCanvas implements CanvasToolHost {
 
   private readonly wheel = (event: WheelEvent): void => {
     event.preventDefault();
-    this.autoFit = false;
-    this.view.zoomAt(event.deltaY < 0 ? ZOOM_STEP : 1 / ZOOM_STEP, this.screenAt(event));
-    this.zoomed();
+    this.zoomStep(this.screenAt(event), event.deltaY >= 0);
   };
 
   private async updateHover(at: Vec2): Promise<void> {
@@ -1080,13 +1141,14 @@ export class PatternCanvas implements CanvasToolHost {
     }
   }
 
-  private async clickSelect(toggle: boolean): Promise<void> {
+  private async clickSelect(at: Vec2, toggle: boolean): Promise<void> {
     const hits = await this.pressHits;
     // A click on a handle or a callout's tip leaves the selection as it is
     if (hits.tip !== undefined || hits.handle !== undefined) {
       return;
     }
-    const id = hits.ids[0];
+    // As on the desktop, a Shift+click takes the first there
+    const id = toggle ? hits.ids[0] : hits.clicked;
     if (id === undefined) {
       if (!toggle) {
         this.select([]);
@@ -1094,7 +1156,11 @@ export class PatternCanvas implements CanvasToolHost {
       return;
     }
     if (!toggle) {
+      this.lastClickAt = at;
       this.select([id]);
+      if (hits.message !== '') {
+        this.events.message(hits.message);
+      }
     } else if (this.selection.has(id)) {
       this.select([...this.selection].filter((each) => each !== id));
     } else {

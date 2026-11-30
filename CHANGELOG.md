@@ -24,6 +24,14 @@ Changed, Fixed and Removed under each version.
   Select Previous buttons (#222).
 - The web Design app has a Pieces box to hide, isolate and stack pieces, as
   the desktop's View menu (#222).
+- The web Design app has the Zoom tool, and Zoom In, Zoom Out and True Size
+  buttons and keys (#222).
+- In the web Design app, clicking again where lines lie on each other selects
+  the next of them, and Alt+click the next of everything there (#222).
+
+### Fixed
+
+- Ctrl+Plus zooms in the web Publish app on keyboards that type + with Shift.
 
 ## 0.10.0
 

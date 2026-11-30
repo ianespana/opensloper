@@ -73,6 +73,8 @@ export const STRINGS = {
   redoStep: (step: string): string => `Redo ${step}`,
   fit: 'Fit',
   fitHint: 'Fit everything in the window',
+  trueSize: 'True Size',
+  trueSizeHint: "Show the pattern at its real size, by the browser's idea of the screen",
   rulers: 'Rulers',
   dependents: 'Dependents',
   dependentsHint: 'Show arrows to objects that read the selection or hovered object',
