@@ -676,6 +676,28 @@ try {
   await page.waitForSelector('[data-row="x"] .property-refusal[hidden]', { timeout: TIMEOUT_MS });
   await retype('y', `${await fieldText('y')} + 0`);
   await waitForData(page, 'undo', 'Change Y');
+  // Dragged down, its y's formula keeps it where it is; with the modifier held the formula's number changes
+  const formulaY = await fieldText('y');
+  const dragDown = async (): Promise<void> => {
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x, at.y + DRAG_PIXELS, { steps: 4 });
+    await page.mouse.up();
+    await settle();
+  };
+  await dragDown();
+  assert.equal(await fieldText('y'), formulaY, 'a plain drag leaves the formula alone');
+  const keepKey = (await page.evaluate(() => /Mac|iPhone|iPad/.test(navigator.platform))) ? 'Meta' : 'Control';
+  await page.keyboard.down(keepKey);
+  await dragDown();
+  await page.keyboard.up(keepKey);
+  await waitForData(page, 'undo', 'Move point');
+  const dragged = await fieldText('y');
+  assert.equal(dragged.split(' + ')[0], formulaY.split(' + ')[0], 'the formula is kept');
+  assert.ok(Number(dragged.split(' + ')[1]) > 0, `its number follows the drag: ${dragged}`);
+  // The button, as the field still has the cursor and its own undo key
+  await page.click('#toolbar button[title="Undo Move point"]');
+  await waitForData(page, 'undo', 'Change Y');
   await page.select('.property-value[data-row="marker"] select', '1');
   await waitForData(page, 'undo', 'Change marker');
   await page.waitForSelector(field('markerSize'), { timeout: TIMEOUT_MS });

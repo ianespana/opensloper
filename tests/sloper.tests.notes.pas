@@ -59,6 +59,7 @@ type
     procedure TestMergeMovesAnchor;
     procedure TestDragPlainOffset;
     procedure TestDragRefusesFormula;
+    procedure TestDragKeepsFormula;
     procedure TestDragFreeNote;
     procedure TestRoundTrip;
     procedure TestLoadRefusesBadAnchor;
@@ -385,6 +386,22 @@ begin
   AssertFalse(DragNote(FPattern, Note, Vec2(0, 0), Reason));
   AssertTrue(Reason <> '');
   AssertEquals('kept', 'A.x / 2', FPattern.FormulaText(Note, NOTE_DX_FIELD));
+end;
+
+procedure TTestNotes.TestDragKeepsFormula;
+var
+  A: TPointObject;
+  Note: TNoteObject;
+  Reason: string;
+begin
+  A := Pt('A', 10, 20);
+  Note := FPattern.AddNote('', 'x', naPoint, A.Key, '', 'A.x / 2', '0');
+  FPattern.Evaluate;
+  AssertTrue(Reason, DragNote(FPattern, Note, Vec2(22, 30), Reason, True));
+  FPattern.Evaluate;
+  AssertEquals('dx', 'A.x / 2 + 7', FPattern.FormulaText(Note, NOTE_DX_FIELD));
+  AssertEquals('dy', '10', FPattern.FormulaText(Note, NOTE_DY_FIELD));
+  AssertPointsNear('moved', Vec2(22, 30), Note.Position);
 end;
 
 procedure TTestNotes.TestDragFreeNote;

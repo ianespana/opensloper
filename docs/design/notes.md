@@ -29,7 +29,8 @@ tool.
 
 A note's place is kept as a distance across and down from what it hangs from,
 in the **Across** and **Down** rows. Drag the note to change them while they are
-plain numbers; once either is a formula, change it in the properties. Dragging a callout's tip onto something else hangs it
+plain numbers; once either is a formula, change it in the properties or drag
+with ++ctrl++ held ([Keeping a formula](drawing.md#keeping-a-formula)). Dragging a callout's tip onto something else hangs it
 from that instead.
 
 ## Properties

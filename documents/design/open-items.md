@@ -33,11 +33,7 @@ Agreed, but not built.
   - **Reconnecting a line's end to another point** (#217). Now the line has to be deleted and drawn again.
   - **Curve path nodes** (#218): inserting and removing a node, and corner nodes.
   - **Dragging a selection or a whole line** (#219). A drag moves one point; only arrow-key nudges move the selection.
-  - **Dragging that keeps a formula** (#220). A drag either cannot change a formula field or replaces it with a number.
-    - A drag with a modifier key held keeps the formula and adds a number at its end: `@waist/4` becomes `@waist/4 + 12`. A plain drag is as now.
-    - Dragging again changes that number, and at zero it goes. A formula is bracketed first when it has to be.
-    - It is for points, notes and curve handles, with rounding and units as drags have now. The message refusing a plain drag names the key.
-    - The key can be changed in Preferences later.
+  - **Choosing the key** that makes a drag keep formulas (#220 has it as Ctrl, or Cmd), in Preferences, in both apps.
 - **The web editor's missing tools and commands** (#222): what the desktop Design app has and the web page lacks, listed in the issue. Drape stays desktop-only.
 - **Order of the editing work.** The CAD items first.
   - The logic goes in the shared Pascal (`src/editor`, behind `editor_` methods), so the desktop and the web get it from one change.
@@ -46,12 +42,11 @@ Agreed, but not built.
 
   | Step | Work | With it from #222 |
   | --- | --- | --- |
-  | 1 | #220 Dragging that keeps a formula | |
-  | 2 | #219 Dragging a selection or a whole line | Arrow-key nudge and far nudge |
-  | 3 | #216 Deleting what is in use | |
-  | 4 | #217 Reconnecting a line's end | |
-  | 5 | #218 Curve path nodes | |
-  | 6 | #49 Transform ghost | Move, Rotate and Mirror Copy |
+  | 1 | #219 Dragging a selection or a whole line | Arrow-key nudge and far nudge |
+  | 2 | #216 Deleting what is in use | |
+  | 3 | #217 Reconnecting a line's end | |
+  | 4 | #218 Curve path nodes | |
+  | 5 | #49 Transform ghost | Move, Rotate and Mirror Copy |
 
 - **Preferences in the web editor**: the grid's step per unit, whether the rulers show (kept between visits; for now they show at each start) and printer calibration, kept in the browser.
 

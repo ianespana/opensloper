@@ -1128,7 +1128,7 @@ begin
     Radius := HANDLE_RADIUS;
     if (Item.LengthField = HoverField) and (Item.EdgeKey = HoverEdge) then
       Radius := Radius + 1.5;
-    if CanDragHandle(TEdgeObject(FPattern.FindNode(Item.EdgeKey)), Item, Reason) then
+    if CanDragHandle(FPattern, TEdgeObject(FPattern.FindNode(Item.EdgeKey)), Item, Reason) then
       FBitmap.FillEllipseAntialias(Tip.X, Tip.Y, Radius, Radius, SelectedInk)
     else
       FBitmap.EllipseAntialias(Tip.X, Tip.Y, Radius, Radius, SelectedInk, 1.5, Paper);

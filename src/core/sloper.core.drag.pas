@@ -28,7 +28,7 @@ unit Sloper.Core.Drag;
 interface
 
 uses
-  SysUtils, Sloper.Core.Geometry, Sloper.Core.Bezier, Sloper.Core.FormulaLexer, Sloper.Core.Draft, Sloper.Core.Note, Sloper.Core.Pattern,
+  SysUtils, Math, Sloper.Core.Geometry, Sloper.Core.Bezier, Sloper.Core.FormulaLexer, Sloper.Core.Draft, Sloper.Core.Note, Sloper.Core.Pattern,
   Sloper.Core.Units;
 
 const
@@ -57,21 +57,29 @@ function RoundedText(Value: double; Decimals: integer): string;
 // is written in, with its suffix (2in stays in inches), or as a plain number
 // in the pattern unit
 function DraggedLength(Target: TDraftObject; const FieldName: string; Millimetres: double; Units: TMeasureUnit): string;
+// Value (mm, degrees or a ratio, as FieldName takes it) as text for the field
+// of Target being dragged, keeping its formula: a number added at its end, or
+// the number already added or subtracted there changed, rounded as a drag
+// rounds and written in the unit it was. At 0 it goes. The field's value stays
+// within Low and High. A plain number is replaced.
+function KeptFormulaText(Pattern: TPattern; Target: TDraftObject; const FieldName: string; Value: double; Low: double = NegInfinity;
+  High: double = Infinity): string;
 // True when Point can be dragged: it is not locked, its type moves freely,
-// and at least one field the drag would change is a plain number. Otherwise
-// ErrorMessage says why; for a transform copy it names the source and
-// transform.
-function CanDrag(Pattern: TPattern; Point: TPointObject; out ErrorMessage: string): boolean;
+// and at least one field the drag would change is a plain number, or
+// KeepFormulas and every formula can be worked out. Otherwise ErrorMessage
+// says why; for a transform copy it names the source and transform.
+function CanDrag(Pattern: TPattern; Point: TPointObject; out ErrorMessage: string; KeepFormulas: boolean = False): boolean;
 // The one field a drag of Point changes when its other drag field holds a
 // formula (y for a free point whose x is a formula); empty when every drag
 // field is a plain number, or none is
 function PartialDragField(Point: TPointObject): string;
 // Sets Point's fields so it lies at Target, or as near as its operation
 // allows (a point along an edge stays on the edge, one with a formula field
-// moves along its plain field only). Call inside a document change and
-// evaluate afterwards. False, with ErrorMessage, when the point cannot be
-// dragged.
-function DragPoint(Pattern: TPattern; Point: TPointObject; const Target: TVec2; out ErrorMessage: string): boolean;
+// moves along its plain field only). With KeepFormulas, formula fields move
+// it too, through KeptFormulaText. Call inside a document change and evaluate
+// afterwards. False, with ErrorMessage, when the point cannot be dragged.
+function DragPoint(Pattern: TPattern; Point: TPointObject; const Target: TVec2; out ErrorMessage: string;
+  KeepFormulas: boolean = False): boolean;
 // The fields a drag of Point writes; empty when its type cannot be dragged
 function DragFields(Point: TPointObject): TStringArray;
 // True when a drag changing only FieldName can move Point: it can be dragged
@@ -105,34 +113,39 @@ type
 // None for a value along an edge, whose edge is already drawn
 function FieldGuide(Pattern: TPattern; Point: TPointObject; const FieldName: string): TFieldGuide;
 
-// True when the note is not locked and its offset, or a free note's place, is plain numbers
-function CanDragNote(Note: TNoteObject; out ErrorMessage: string): boolean;
+// True when the note is not locked and its offset, or a free note's place, is
+// plain numbers, or KeepFormulas and its formulas can be worked out
+function CanDragNote(Pattern: TPattern; Note: TNoteObject; out ErrorMessage: string; KeepFormulas: boolean = False): boolean;
 // Sets the note's offset, or a free note's place, so its top left lies at
 // Target. Call inside a document change and evaluate afterwards.
-function DragNote(Pattern: TPattern; Note: TNoteObject; const Target: TVec2; out ErrorMessage: string): boolean;
+function DragNote(Pattern: TPattern; Note: TNoteObject; const Target: TVec2; out ErrorMessage: string;
+  KeepFormulas: boolean = False): boolean;
 // The handles of a curve or curve path, as computed; empty for other edges,
 // and for one not computed. A split part follows its source and has none.
 function CurveHandles(Edge: TEdgeObject): TCurveHandleArray;
-// True when the edge is not locked and both of the handle's fields are plain numbers
-function CanDragHandle(Edge: TEdgeObject; const Handle: TCurveHandle; out ErrorMessage: string): boolean;
+// True when the edge is not locked and both of the handle's fields are plain
+// numbers, or KeepFormulas and its formulas can be worked out
+function CanDragHandle(Pattern: TPattern; Edge: TEdgeObject; const Handle: TCurveHandle; out ErrorMessage: string;
+  KeepFormulas: boolean = False): boolean;
 // Sets the handle's angle and length so its end lies at Target. At the anchor
 // the length is 0 and the angle is kept. Call inside a document change and
 // evaluate afterwards.
 function DragHandle(Pattern: TPattern; Edge: TEdgeObject; const Handle: TCurveHandle; const Target: TVec2;
-  out ErrorMessage: string): boolean;
+  out ErrorMessage: string; KeepFormulas: boolean = False): boolean;
 
 resourcestring
-  rsDragFormula = '%s is placed by a formula; change it in its properties';
+  rsDragFormula = '%s is placed by a formula; hold Ctrl (Cmd on a Mac) and drag to add to it, or change it in its properties';
+  rsDragFormulaFails = 'A formula of %s cannot be worked out; change it in its properties';
   rsDragLocked = '%s is locked; unlock it to move it';
   rsDragPlaced = '%s is placed by other objects and cannot be dragged';
   // A_r1 follows A (Move Copy 'Back'). Edit A to change it.
   rsDragCopy = '%0:s follows %1:s (%2:s ''%3:s''). Edit %1:s to change it.';
-  rsDragHandleFormula = 'This handle of %s is set by a formula; change it in its properties';
+  rsDragHandleFormula = 'This handle of %s is set by a formula; hold Ctrl (Cmd on a Mac) and drag to add to it, or change it in its properties';
 
 implementation
 
 uses
-  Math, Sloper.Core.Evaluator, Sloper.Core.JSON, Sloper.Core.Transform;
+  Sloper.Core.Evaluator, Sloper.Core.JSON, Sloper.Core.Transform;
 
 function RoundedText(Value: double; Decimals: integer): string;
 var
@@ -155,6 +168,116 @@ begin
   if Suffix <> nsNone then
     Units := TMeasureUnit(Ord(Suffix) - 1);
   Result := RoundLengthFormulaText(Millimetres, Units) + NUMBER_SUFFIX_NAMES[Suffix];
+end;
+
+// The number added or subtracted at the end of a formula's display text:
+// where its operator is, and its value, negative when subtracted
+function TrailingNumber(const Text: string; out OperatorPos: integer; out Value: double; out Suffix: TNumberSuffix): boolean;
+var
+  Tokens: TFormulaTokenArray;
+  ErrorMessage: string;
+  ErrorPos, Last: integer;
+begin
+  Result := False;
+  OperatorPos := 0;
+  Value := 0;
+  Suffix := nsNone;
+  if not TokenizeFormula(Text, ffDisplay, Tokens, ErrorMessage, ErrorPos) then
+    Exit;
+  Last := High(Tokens);
+  // A sign is an operator that follows another, not a subtraction
+  if (Last < 2) or (Tokens[Last].Kind <> ftNumber) or (Tokens[Last - 1].Kind <> ftOperator) or not (Tokens[Last - 1].Op in ['+', '-']) or
+    ((Tokens[Last - 2].Kind = ftOperator) and (Tokens[Last - 2].Op <> ')')) then
+    Exit;
+  OperatorPos := Tokens[Last - 1].Pos;
+  Value := Tokens[Last].Value;
+  if Tokens[Last - 1].Op = '-' then
+    Value := -Value;
+  Suffix := Tokens[Last].Suffix;
+  Result := True;
+end;
+
+// Degrees from -180 to 180
+function ShortestTurn(Degrees: double): double;
+begin
+  Result := Degrees - 360 * Round(Degrees / 360);
+end;
+
+function KeptFormulaText(Pattern: TPattern; Target: TDraftObject; const FieldName: string; Value: double; Low: double;
+  High: double): string;
+var
+  Kind: TFieldUnitKind;
+  Units: TMeasureUnit;
+  Suffix: TNumberSuffix;
+  OperatorPos, Decimals: integer;
+  Current, Term, Change, Scale, Step: double;
+begin
+  Kind := Target.FieldUnitKind(FieldName);
+  Units := Pattern.Units;
+  if Target.Field(FieldName).IsLiteral then
+  begin
+    if Kind = fkLength then
+      Exit(DraggedLength(Target, FieldName, Value, Units));
+    if Kind = fkAngle then
+      Exit(RoundedText(Value, DRAG_ANGLE_DECIMALS));
+    Exit(RoundedText(Value, DRAG_RATIO_DECIMALS));
+  end;
+  Result := Pattern.FormulaText(Target, FieldName);
+  if not Pattern.FieldValue(Target, FieldName, Current) then
+    Exit;
+  if not TrailingNumber(Result, OperatorPos, Term, Suffix) then
+    OperatorPos := Length(Result) + 1;
+  Scale := 1;
+  if Kind = fkLength then
+  begin
+    Current := Current * MILLIMETRES_PER_UNIT[Units];
+    // TNumberSuffix follows TMeasureUnit after nsNone
+    if Suffix <> nsNone then
+      Units := TMeasureUnit(Ord(Suffix) - 1);
+    Scale := MILLIMETRES_PER_UNIT[Units];
+    Decimals := DRAG_UNIT_DECIMALS[Units];
+  end
+  else if Kind = fkAngle then
+    Decimals := DRAG_ANGLE_DECIMALS
+  else
+    Decimals := DRAG_RATIO_DECIMALS;
+  Step := IntPower(10, -Decimals);
+  Change := Value - Current;
+  if Kind = fkAngle then
+    Change := ShortestTurn(Change);
+  Change := Round((Term + Change / Scale) / Step) * Step - Term;
+  // Rounding may have gone just past the end of an edge
+  if Current + Change * Scale > High then
+    Change := Change - Step
+  else if Current + Change * Scale < Low then
+    Change := Change + Step;
+  Term := Term + Change;
+  if Kind = fkAngle then
+    Term := ShortestTurn(Term);
+  Result := TrimRight(Copy(Result, 1, OperatorPos - 1));
+  if RoundedText(Term, Decimals) = '0' then
+    Exit;
+  if Term < 0 then
+    Result := Result + ' - '
+  else
+    Result := Result + ' + ';
+  Result := Result + RoundedText(Abs(Term), Decimals) + NUMBER_SUFFIX_NAMES[Suffix];
+end;
+
+// False, with ErrorMessage, when one of the fields cannot be worked out
+function FormulasWork(Pattern: TPattern; Target: TDraftObject; const Names: array of string; out ErrorMessage: string): boolean;
+var
+  FieldName: string;
+  Value: double;
+begin
+  ErrorMessage := '';
+  for FieldName in Names do
+    if not Pattern.FieldValue(Target, FieldName, Value) then
+    begin
+      ErrorMessage := Format(rsDragFormulaFails, [Target.DisplayName]);
+      Exit(False);
+    end;
+  Result := True;
 end;
 
 function DragFields(Point: TPointObject): TStringArray;
@@ -188,7 +311,7 @@ begin
       Transform.DisplayName]);
 end;
 
-function CanDrag(Pattern: TPattern; Point: TPointObject; out ErrorMessage: string): boolean;
+function CanDrag(Pattern: TPattern; Point: TPointObject; out ErrorMessage: string; KeepFormulas: boolean): boolean;
 var
   FieldName: string;
   Fields: TStringArray;
@@ -207,6 +330,8 @@ begin
     ErrorMessage := Format(rsDragPlaced, [Point.DisplayName]);
     Exit(False);
   end;
+  if KeepFormulas then
+    Exit(FormulasWork(Pattern, Point, Fields, ErrorMessage));
   for FieldName in Fields do
     if Point.Field(FieldName).IsLiteral then
       Exit(True);
@@ -247,7 +372,7 @@ begin
   Result := True;
 end;
 
-function CanDragNote(Note: TNoteObject; out ErrorMessage: string): boolean;
+function CanDragNote(Pattern: TPattern; Note: TNoteObject; out ErrorMessage: string; KeepFormulas: boolean): boolean;
 var
   FieldName: string;
 begin
@@ -256,6 +381,8 @@ begin
     ErrorMessage := Format(rsDragLocked, [Note.DisplayName]);
     Exit(False);
   end;
+  if KeepFormulas then
+    Exit(FormulasWork(Pattern, Note, Note.PlaceFields, ErrorMessage));
   ErrorMessage := '';
   for FieldName in Note.PlaceFields do
     if not Note.Field(FieldName).IsLiteral then
@@ -266,23 +393,25 @@ begin
   Result := True;
 end;
 
-function DragNote(Pattern: TPattern; Note: TNoteObject; const Target: TVec2; out ErrorMessage: string): boolean;
+function DragNote(Pattern: TPattern; Note: TNoteObject; const Target: TVec2; out ErrorMessage: string;
+  KeepFormulas: boolean): boolean;
 var
   Fields: TStringArray;
   Offset: TVec2;
 begin
-  if not CanDragNote(Note, ErrorMessage) then
+  if not CanDragNote(Pattern, Note, ErrorMessage, KeepFormulas) then
     Exit(False);
   Fields := Note.PlaceFields;
   Offset := Target - Note.AnchorPosition;
   if Note.Anchor = naFree then
     Offset := Target;
-  Result := SetFields(Pattern, Note, Fields, [DraggedLength(Note, Fields[0], Offset.X, Pattern.Units), DraggedLength(Note, Fields[1], Offset.Y, Pattern.Units)],
+  Result := SetFields(Pattern, Note, Fields, [KeptFormulaText(Pattern, Note, Fields[0], Offset.X), KeptFormulaText(Pattern, Note, Fields[1], Offset.Y)],
     ErrorMessage);
 end;
 
 // Sets a point along an edge's value to the nearest place on the edge to Target
-function DragAlongEdge(Pattern: TPattern; Along: TAlongEdgePoint; const Target: TVec2; out ErrorMessage: string): boolean;
+function DragAlongEdge(Pattern: TPattern; Along: TAlongEdgePoint; const Target: TVec2; out ErrorMessage: string;
+  KeepFormulas: boolean): boolean;
 var
   Edge: TEdgeObject;
   Position, Offset, Distance, EdgeLength: double;
@@ -294,43 +423,55 @@ begin
     Distance := EdgeLength - Position
   else
     Distance := Position;
-  if Along.Mode = amLength then
-    Result := SetFields(Pattern, Along, ['value'], [DraggedLength(Along, 'value', Distance, Pattern.Units)], ErrorMessage)
-  else if EdgeLength > 0 then
-    Result := SetFields(Pattern, Along, ['value'], [RoundedText(Distance / EdgeLength, DRAG_RATIO_DECIMALS)], ErrorMessage)
+  if Along.Mode = amRatio then
+  begin
+    if EdgeLength <= 0 then
+      Exit(True);
+    Distance := Distance / EdgeLength;
+    EdgeLength := 1;
+  end;
+  if KeepFormulas then
+    Result := SetFields(Pattern, Along, ['value'], [KeptFormulaText(Pattern, Along, 'value', Distance, 0, EdgeLength)], ErrorMessage)
+  else if Along.Mode = amRatio then
+    Result := SetFields(Pattern, Along, ['value'], [RoundedText(Distance, DRAG_RATIO_DECIMALS)], ErrorMessage)
   else
-    Result := True;
+    Result := SetFields(Pattern, Along, ['value'], [DraggedLength(Along, 'value', Distance, Pattern.Units)], ErrorMessage);
 end;
 
-function DragPoint(Pattern: TPattern; Point: TPointObject; const Target: TVec2; out ErrorMessage: string): boolean;
+function DragPoint(Pattern: TPattern; Point: TPointObject; const Target: TVec2; out ErrorMessage: string;
+  KeepFormulas: boolean): boolean;
 var
-  BaseNode: TEvalNode;
   Base: TVec2;
-  Partial: string;
+  Partial, LengthText: string;
 begin
-  if not CanDrag(Pattern, Point, ErrorMessage) then
+  if not CanDrag(Pattern, Point, ErrorMessage, KeepFormulas) then
     Exit(False);
   Partial := PartialDragField(Point);
-  if Partial <> '' then
+  if (Partial <> '') and not KeepFormulas then
     Exit(DragPointField(Pattern, Point, Partial, Target, ErrorMessage));
+  // From here every field is a plain number, or keeps its formula
   if Point is TFreePoint then
     Exit(SetFields(Pattern, Point, ['x', 'y'],
-      [DraggedLength(Point, 'x', Target.X, Pattern.Units), DraggedLength(Point, 'y', Target.Y, Pattern.Units)], ErrorMessage));
+      [KeptFormulaText(Pattern, Point, 'x', Target.X), KeptFormulaText(Pattern, Point, 'y', Target.Y)], ErrorMessage));
 
   if Point is TOffsetPoint then
   begin
-    BaseNode := Pattern.FindNode(TOffsetPoint(Point).Base);
-    Base := TPointObject(BaseNode).Position;
+    Base := TPointObject(Pattern.FindNode(TOffsetPoint(Point).Base)).Position;
     if TOffsetPoint(Point).Mode = omPolar then
+    begin
+      LengthText := KeptFormulaText(Pattern, Point, 'length', Sloper.Core.Geometry.Distance(Base, Target));
+      // On its base it has no direction, so an angle's formula stays as it is
+      if not Point.Field('angle').IsLiteral and (Sloper.Core.Geometry.Distance(Base, Target) <= DEFAULT_TOLERANCE) then
+        Exit(SetFields(Pattern, Point, ['length'], [LengthText], ErrorMessage));
       Exit(SetFields(Pattern, Point, ['length', 'angle'],
-        [DraggedLength(Point, 'length', Sloper.Core.Geometry.Distance(Base, Target), Pattern.Units),
-        RoundedText(AngleBetween(Base, Target), DRAG_ANGLE_DECIMALS)], ErrorMessage));
+        [LengthText, KeptFormulaText(Pattern, Point, 'angle', AngleBetween(Base, Target))], ErrorMessage));
+    end;
     Exit(SetFields(Pattern, Point, ['dx', 'dy'],
-      [DraggedLength(Point, 'dx', Target.X - Base.X, Pattern.Units), DraggedLength(Point, 'dy', Target.Y - Base.Y, Pattern.Units)],
+      [KeptFormulaText(Pattern, Point, 'dx', Target.X - Base.X), KeptFormulaText(Pattern, Point, 'dy', Target.Y - Base.Y)],
       ErrorMessage));
   end;
 
-  Result := DragAlongEdge(Pattern, TAlongEdgePoint(Point), Target, ErrorMessage);
+  Result := DragAlongEdge(Pattern, TAlongEdgePoint(Point), Target, ErrorMessage, KeepFormulas);
 end;
 
 function CanDragField(Pattern: TPattern; Point: TPointObject; const FieldName: string; out ErrorMessage: string): boolean;
@@ -385,7 +526,7 @@ begin
   if not CanDragField(Pattern, Point, FieldName, ErrorMessage) then
     Exit(False);
   if Point is TAlongEdgePoint then
-    Exit(DragAlongEdge(Pattern, TAlongEdgePoint(Point), Target, ErrorMessage));
+    Exit(DragAlongEdge(Pattern, TAlongEdgePoint(Point), Target, ErrorMessage, False));
   if Point is TFreePoint then
   begin
     if FieldName = 'x' then
@@ -543,13 +684,16 @@ begin
   end;
 end;
 
-function CanDragHandle(Edge: TEdgeObject; const Handle: TCurveHandle; out ErrorMessage: string): boolean;
+function CanDragHandle(Pattern: TPattern; Edge: TEdgeObject; const Handle: TCurveHandle; out ErrorMessage: string;
+  KeepFormulas: boolean): boolean;
 begin
   if Edge.Locked then
   begin
     ErrorMessage := Format(rsDragLocked, [Edge.DisplayName]);
     Exit(False);
   end;
+  if KeepFormulas then
+    Exit(FormulasWork(Pattern, Edge, [Handle.AngleField, Handle.LengthField], ErrorMessage));
   ErrorMessage := '';
   Result := Edge.Field(Handle.AngleField).IsLiteral and Edge.Field(Handle.LengthField).IsLiteral;
   if not Result then
@@ -557,18 +701,20 @@ begin
 end;
 
 function DragHandle(Pattern: TPattern; Edge: TEdgeObject; const Handle: TCurveHandle; const Target: TVec2;
-  out ErrorMessage: string): boolean;
+  out ErrorMessage: string; KeepFormulas: boolean): boolean;
 var
   LengthText: string;
+  HandleLength: double;
 begin
-  if not CanDragHandle(Edge, Handle, ErrorMessage) then
+  if not CanDragHandle(Pattern, Edge, Handle, ErrorMessage, KeepFormulas) then
     Exit(False);
-  LengthText := DraggedLength(Edge, Handle.LengthField, Sloper.Core.Geometry.Distance(Handle.Anchor, Target), Pattern.Units);
+  HandleLength := Sloper.Core.Geometry.Distance(Handle.Anchor, Target);
+  LengthText := KeptFormulaText(Pattern, Edge, Handle.LengthField, HandleLength);
   // At the anchor, whatever unit the length is written in
-  if LengthText = '0' + NUMBER_SUFFIX_NAMES[Edge.Field(Handle.LengthField).LiteralSuffix] then
+  if DraggedLength(Edge, Handle.LengthField, HandleLength, Pattern.Units) = '0' + NUMBER_SUFFIX_NAMES[Edge.Field(Handle.LengthField).LiteralSuffix] then
     Exit(SetFields(Pattern, Edge, [Handle.LengthField], [LengthText], ErrorMessage));
   Result := SetFields(Pattern, Edge, [Handle.AngleField, Handle.LengthField],
-    [RoundedText(NormalizeAngle(AngleBetween(Handle.Anchor, Target) - Handle.AngleOffset), DRAG_ANGLE_DECIMALS), LengthText],
+    [KeptFormulaText(Pattern, Edge, Handle.AngleField, NormalizeAngle(AngleBetween(Handle.Anchor, Target) - Handle.AngleOffset)), LengthText],
     ErrorMessage);
 end;
 

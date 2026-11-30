@@ -34,6 +34,8 @@ type
     function Check(Obj: TObject): TObject;
     function Pt(const AName, X, Y: string): TPointObject;
     procedure Drag(Point: TPointObject; X, Y: double);
+    // A drag that keeps formulas, worked out after
+    procedure KeepDrag(Point: TPointObject; X, Y: double);
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -58,12 +60,27 @@ type
     procedure TestDragPathHandleRotatesBothSides;
     procedure TestOnlyCurvesHaveHandles;
     procedure TestSplitPartHasNoHandles;
+    procedure TestKeepAddsNumber;
+    procedure TestKeepChangesNumber;
+    procedure TestKeepNumberGoesAtZero;
+    procedure TestKeepOnlyChangesAnAddedNumber;
+    procedure TestKeepNumberInItsUnit;
+    procedure TestKeepInPatternUnit;
+    procedure TestKeepPolar;
+    procedure TestKeepAngleTurnsTheShortWay;
+    procedure TestKeepOnBaseKeepsAngle;
+    procedure TestKeepAlongEdge;
+    procedure TestKeepStaysOnEdge;
+    procedure TestKeepPlainNumbers;
+    procedure TestKeepRefusals;
+    procedure TestKeepHandle;
+    procedure TestKeepHandleAtAnchor;
   end;
 
 implementation
 
 uses
-  SysUtils, Sloper.Core.Geometry, Sloper.Core.Drag;
+  SysUtils, Sloper.Core.Geometry, Sloper.Core.Drag, Sloper.Core.Evaluator, Sloper.Core.EvalTypes, Sloper.Core.Units;
 
 procedure TTestDrag.SetUp;
 begin
@@ -96,6 +113,15 @@ var
   Err: string;
 begin
   if not DragPoint(FPattern, Point, Vec2(X, Y), Err) then
+    Fail('Drag refused: ' + Err);
+  FPattern.Evaluate;
+end;
+
+procedure TTestDrag.KeepDrag(Point: TPointObject; X, Y: double);
+var
+  Err: string;
+begin
+  if not DragPoint(FPattern, Point, Vec2(X, Y), Err, True) then
     Fail('Drag refused: ' + Err);
   FPattern.Evaluate;
 end;
@@ -302,11 +328,11 @@ begin
   Curve := TCurveObject(Check(FPattern.AddCurve('1', '2', '90', '@waist / 6', '90', '40')));
   FPattern.Evaluate;
   Handles := CurveHandles(Curve);
-  AssertFalse('a formula locks it', CanDragHandle(Curve, Handles[0], Err));
+  AssertFalse('a formula locks it', CanDragHandle(FPattern, Curve, Handles[0], Err));
   AssertEquals(Format(rsDragHandleFormula, [Curve.DisplayName]), Err);
   AssertFalse('drag refused', DragHandle(FPattern, Curve, Handles[0], Vec2(5, 5), Err));
   AssertEquals('formula kept', '@waist / 6', FPattern.FormulaText(Curve, 'length1'));
-  AssertTrue('the other handle is free', CanDragHandle(Curve, Handles[1], Err));
+  AssertTrue('the other handle is free', CanDragHandle(FPattern, Curve, Handles[1], Err));
 end;
 
 procedure TTestDrag.TestPathHandles;
@@ -404,6 +430,242 @@ begin
   AssertTrue(Err, DragHandle(FPattern, Curve, CurveHandles(Curve)[0], Vec2(0.01, 0), Err));
   AssertEquals('length', '0in', FPattern.FormulaText(Curve, 'length1'));
   AssertEquals('angle kept', '90', FPattern.FormulaText(Curve, 'angle1'));
+end;
+
+procedure TTestDrag.TestKeepAddsNumber;
+var
+  A: TPointObject;
+begin
+  A := Pt('A', '@waist / 4', '10');
+  FPattern.Evaluate;
+  KeepDrag(A, 192.04, 25);
+  AssertEquals('added', '@waist / 4 + 12', FPattern.FormulaText(A, 'x'));
+  AssertEquals('a plain number is replaced', '25', FPattern.FormulaText(A, 'y'));
+  AssertPointsNear('there', Vec2(192, 25), A.Position);
+  A := Pt('B', '@waist / 4', '@waist / 8');
+  FPattern.Evaluate;
+  KeepDrag(A, 170, 80);
+  AssertEquals('taken off', '@waist / 4 - 10', FPattern.FormulaText(A, 'x'));
+  AssertEquals('both fields', '@waist / 8 - 10', FPattern.FormulaText(A, 'y'));
+end;
+
+procedure TTestDrag.TestKeepChangesNumber;
+var
+  A: TPointObject;
+begin
+  A := Pt('A', '@waist / 4 + 12', '0');
+  FPattern.Evaluate;
+  KeepDrag(A, 195, 0);
+  AssertEquals('changed', '@waist / 4 + 15', FPattern.FormulaText(A, 'x'));
+  KeepDrag(A, 177, 0);
+  AssertEquals('past nothing', '@waist / 4 - 3', FPattern.FormulaText(A, 'x'));
+  KeepDrag(A, 180.5, 0);
+  AssertEquals('and back', '@waist / 4 + 0.5', FPattern.FormulaText(A, 'x'));
+end;
+
+procedure TTestDrag.TestKeepNumberGoesAtZero;
+var
+  A: TPointObject;
+begin
+  A := Pt('A', '@waist / 4 + 12', '0');
+  FPattern.Evaluate;
+  KeepDrag(A, 180.02, 0);
+  AssertEquals('gone', '@waist / 4', FPattern.FormulaText(A, 'x'));
+  KeepDrag(A, 180, 0);
+  AssertEquals('not moved, not changed', '@waist / 4', FPattern.FormulaText(A, 'x'));
+end;
+
+// A number that multiplies, or is inside brackets, or has a sign of its own,
+// is part of the formula
+procedure TTestDrag.TestKeepOnlyChangesAnAddedNumber;
+
+  procedure AssertKept(const Formula, Expected: string; X: double);
+  var
+    A: TPointObject;
+  begin
+    A := Pt('', Formula, '0');
+    FPattern.Evaluate;
+    KeepDrag(A, X, 0);
+    AssertEquals(Formula, Expected, FPattern.FormulaText(A, 'x'));
+    AssertPointsNear(Formula, Vec2(X, 0), A.Position);
+  end;
+
+begin
+  AssertKept('@waist * 2', '@waist * 2 + 10', 1450);
+  AssertKept('@waist / -2', '@waist / -2 + 10', -350);
+  AssertKept('(@waist + 5)', '(@waist + 5) + 10', 735);
+  AssertKept('@waist - -5', '@waist - -5 + 10', 735);
+  AssertKept('(@waist) - 5', '(@waist) + 5', 725);
+  AssertKept('@waist - @waist / 2 + 5', '@waist - @waist / 2 + 15', 375);
+  AssertKept('-@waist', '-@waist + 10', -710);
+end;
+
+procedure TTestDrag.TestKeepNumberInItsUnit;
+var
+  A: TPointObject;
+begin
+  A := Pt('A', '@waist / 4 + 1cm', '0');
+  FPattern.Evaluate;
+  KeepDrag(A, 205, 0);
+  AssertEquals('still centimetres', '@waist / 4 + 2.5cm', FPattern.FormulaText(A, 'x'));
+  AssertPointsNear('there', Vec2(205, 0), A.Position);
+end;
+
+procedure TTestDrag.TestKeepInPatternUnit;
+var
+  A: TPointObject;
+begin
+  FPattern.Units := muInch;
+  A := Pt('A', '@waist / 4', '0');
+  FPattern.Evaluate;
+  KeepDrag(A, A.Position.X + 12.7, 0);
+  AssertEquals('inches', '@waist / 4 + 0.5', FPattern.FormulaText(A, 'x'));
+  AssertPointsNear('there', Vec2(192.7, 0), A.Position);
+end;
+
+procedure TTestDrag.TestKeepPolar;
+var
+  B: TPointObject;
+begin
+  Pt('A', '0', '0');
+  B := TPointObject(Check(FPattern.AddOffsetPoint('B', '1', omPolar, '@waist / 4', '90 - 90')));
+  FPattern.Evaluate;
+  KeepDrag(B, 0, -200);
+  AssertEquals('length', '@waist / 4 + 20', FPattern.FormulaText(B, 'length'));
+  AssertEquals('only numbers, so the last changes', '90', FPattern.FormulaText(B, 'angle'));
+  AssertPointsNear('there', Vec2(0, -200), B.Position);
+end;
+
+procedure TTestDrag.TestKeepAngleTurnsTheShortWay;
+var
+  B: TPointObject;
+begin
+  Pt('A', '0', '0');
+  B := TPointObject(Check(FPattern.AddOffsetPoint('B', '1', omPolar, '100', '@waist * 0')));
+  FPattern.Evaluate;
+  KeepDrag(B, 0, 100);
+  AssertEquals('not 270', '@waist * 0 - 90', FPattern.FormulaText(B, 'angle'));
+  AssertPointsNear('there', Vec2(0, 100), B.Position);
+end;
+
+procedure TTestDrag.TestKeepOnBaseKeepsAngle;
+var
+  B: TPointObject;
+begin
+  Pt('A', '0', '0');
+  B := TPointObject(Check(FPattern.AddOffsetPoint('B', '1', omPolar, '@waist / 4', '@waist / 10')));
+  FPattern.Evaluate;
+  KeepDrag(B, 0, 0);
+  AssertEquals('no length', '@waist / 4 - 180', FPattern.FormulaText(B, 'length'));
+  AssertEquals('angle kept', '@waist / 10', FPattern.FormulaText(B, 'angle'));
+end;
+
+procedure TTestDrag.TestKeepAlongEdge;
+var
+  Edge: TDraftObject;
+  Distance, Ratio: TPointObject;
+begin
+  Pt('A', '0', '0');
+  Pt('B', '200', '0');
+  Edge := TDraftObject(Check(FPattern.AddLine('1', '2')));
+  Distance := TPointObject(Check(FPattern.AddAlongEdgePoint('C', Edge.Key, True, amLength, '@waist / 8')));
+  Ratio := TPointObject(Check(FPattern.AddAlongEdgePoint('D', Edge.Key, False, amRatio, '@waist / 1440')));
+  FPattern.Evaluate;
+  KeepDrag(Distance, 100, 30);
+  AssertEquals('from the end', '@waist / 8 + 10', FPattern.FormulaText(Distance, 'value'));
+  AssertPointsNear('stays on the edge', Vec2(100, 0), Distance.Position);
+  KeepDrag(Ratio, 50, 0);
+  AssertEquals('ratio', '@waist / 1440 - 0.25', FPattern.FormulaText(Ratio, 'value'));
+end;
+
+// The rounded number never puts the point past an end of its edge
+procedure TTestDrag.TestKeepStaysOnEdge;
+var
+  Edge: TDraftObject;
+  Distance, Ratio: TPointObject;
+begin
+  Pt('A', '0', '0');
+  Pt('B', '177.77', '0');
+  Edge := TDraftObject(Check(FPattern.AddLine('1', '2')));
+  Distance := TPointObject(Check(FPattern.AddAlongEdgePoint('C', Edge.Key, False, amLength, '@waist / 8')));
+  Ratio := TPointObject(Check(FPattern.AddAlongEdgePoint('D', Edge.Key, False, amRatio, '@waist / 2161')));
+  FPattern.Evaluate;
+  KeepDrag(Distance, 300, 0);
+  AssertEquals('just inside', '@waist / 8 + 87.7', FPattern.FormulaText(Distance, 'value'));
+  AssertTrue('the distance works', Distance.State = esValid);
+  KeepDrag(Ratio, 300, 0);
+  AssertTrue('the end, as a ratio', Ratio.State = esValid);
+  KeepDrag(Ratio, -300, 0);
+  AssertTrue('the start, as a ratio', Ratio.State = esValid);
+end;
+
+procedure TTestDrag.TestKeepPlainNumbers;
+var
+  A: TPointObject;
+begin
+  A := Pt('A', '5', '1cm');
+  FPattern.Evaluate;
+  KeepDrag(A, 12.3, 25);
+  AssertEquals('as any drag', '12.3', FPattern.FormulaText(A, 'x'));
+  AssertEquals('in its unit', '2.5cm', FPattern.FormulaText(A, 'y'));
+end;
+
+procedure TTestDrag.TestKeepRefusals;
+var
+  A, Crossing: TPointObject;
+  Err: string;
+begin
+  A := Pt('A', '@waist / 4', '0');
+  Pt('B', '10', '10');
+  Pt('C', '0', '10');
+  Pt('D', '10', '0');
+  Check(FPattern.AddLine('1', '2'));
+  Check(FPattern.AddLine('3', '4'));
+  Crossing := TPointObject(Check(FPattern.AddIntersectPoint('X', '5', '6', False, False, 1)));
+  FPattern.Evaluate;
+  AssertFalse('placed by others', CanDrag(FPattern, Crossing, Err, True));
+  AssertEquals(Format(rsDragPlaced, ['X']), Err);
+  AssertTrue('its formula works', CanDrag(FPattern, A, Err, True));
+  FPattern.Measurements := nil;
+  FPattern.Evaluate;
+  AssertFalse('no measurement', CanDrag(FPattern, A, Err, True));
+  AssertEquals(Format(rsDragFormulaFails, ['A']), Err);
+  FPattern.Measurements := FSet;
+  FPattern.Evaluate;
+  Check(A);
+  AssertTrue(FPattern.SetLocked(A, True));
+  AssertFalse('locked', CanDrag(FPattern, A, Err, True));
+  AssertEquals(Format(rsDragLocked, ['A']), Err);
+end;
+
+procedure TTestDrag.TestKeepHandle;
+var
+  Curve: TEdgeObject;
+  Err: string;
+begin
+  Pt('A', '0', '0');
+  Pt('B', '300', '0');
+  Curve := TEdgeObject(Check(FPattern.AddCurve('1', '2', '@waist / 16', '@waist / 8', '180', '50')));
+  FPattern.Evaluate;
+  AssertTrue(Err, DragHandle(FPattern, Curve, CurveHandles(Curve)[0], Vec2(0, -100), Err, True));
+  FPattern.Evaluate;
+  AssertEquals('angle', '@waist / 16 + 45', FPattern.FormulaText(Curve, 'angle1'));
+  AssertEquals('length', '@waist / 8 + 10', FPattern.FormulaText(Curve, 'length1'));
+  AssertPointsNear('there', Vec2(0, -100), CurveHandles(Curve)[0].Position);
+end;
+
+procedure TTestDrag.TestKeepHandleAtAnchor;
+var
+  Curve: TEdgeObject;
+  Err: string;
+begin
+  Pt('A', '0', '0');
+  Pt('B', '300', '0');
+  Curve := TEdgeObject(Check(FPattern.AddCurve('1', '2', '@waist / 16', '@waist / 8', '180', '50')));
+  FPattern.Evaluate;
+  AssertTrue(Err, DragHandle(FPattern, Curve, CurveHandles(Curve)[0], Vec2(0.01, 0), Err, True));
+  AssertEquals('angle kept', '@waist / 16', FPattern.FormulaText(Curve, 'angle1'));
+  AssertEquals('no length', '@waist / 8 - 90', FPattern.FormulaText(Curve, 'length1'));
 end;
 
 initialization

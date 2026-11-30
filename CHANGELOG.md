@@ -29,6 +29,10 @@ Changed, Fixed and Removed under each version.
 - In the web Design app, clicking again where lines lie on each other selects
   the next of them, and Alt+click the next of everything there (#222).
 
+- Dragging with Ctrl held (Cmd on a Mac) moves a point, note or curve handle
+  that formulas place: each formula is kept, with a number added at its end,
+  in both Design apps (#220).
+
 ### Fixed
 
 - Ctrl+Plus zooms in the web Publish app on keyboards that type + with Shift.

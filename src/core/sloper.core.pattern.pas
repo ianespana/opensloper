@@ -459,6 +459,9 @@ type
     // A formula as the user sees it, with current names; '' when the node
     // has no such field, as a marker's size once it is plain
     function FormulaText(Node: TEvalNode; const AField: string): string;
+    // A field's value with the pattern as it was last evaluated: in the
+    // pattern's unit for a length. False when it cannot be worked out.
+    function FieldValue(Node: TEvalNode; const AField: string; out Value: double): boolean;
 
     // A transform and a copy of each source, as one change. The copies start
     // where the formulas put them. Nil with LastError set when refused.
@@ -3939,6 +3942,12 @@ begin
   if not Assigned(Formula) then
     Exit('');
   Result := Formula.DisplayText(ResolverFor(Node));
+end;
+
+function TPattern.FieldValue(Node: TEvalNode; const AField: string; out Value: double): boolean;
+begin
+  Value := 0;
+  Result := Assigned(Node.Field(AField)) and Node.Field(AField).Evaluate(FContext, Value);
 end;
 
 procedure TPattern.RebuildMeasurementNodes;

@@ -46,6 +46,8 @@ type
     // The point, note or curve being dragged, and the one field a point's drag
     // changes, or '' for all it can; '' when no drag is open
     FDragKey, FDragField: string;
+    // The drag adds to formulas rather than leave them alone
+    FDragKeep: boolean;
     // For a curve, the length field of the handle being dragged
     FDragHandle: string;
     // A callout's tip is being dragged: it changes nothing until dropped,
@@ -531,6 +533,8 @@ resourcestring
   rsEditorDragHandle = 'For a curve, the handle to drag, by its length field as editor_handles gives it';
   rsEditorDragTip = 'For a callout, drag its tip: each move snaps and changes nothing, and editor_drag_end hangs ' +
     'the callout from where it last snapped';
+  rsEditorDragKeep = 'Also move what formulas place, adding a number at a formula''s end or changing the one there; by ' +
+    'default a drag leaves formulas alone. With `field`, it is ignored';
   rsEditorDragRadius = 'For a callout''s tip, how far round the place to snap, in mm';
   rsEditorDragField = 'For a point, the one field to change, as while formula suggestions are open on it; by default ' +
     'every field a drag sets';
@@ -823,6 +827,7 @@ begin
     AddApiParam(Built, 'field', apText, False, rsEditorDragField);
     AddApiParam(Built, 'handle', apText, False, rsEditorDragHandle);
     AddApiParam(Built, 'tip', apFlag, False, rsEditorDragTip);
+    AddApiParam(Built, 'keepFormulas', apFlag, False, rsEditorDragKeep);
     AddApiMethod(Built, 'editor_drag_to', rsEditorDragTo, rsEditorDragToReturns);
     AddApiParam(Built, 'x', apNumber, True, rsEditorDragX);
     AddApiParam(Built, 'y', apNumber, True, rsEditorDragY);
@@ -1449,7 +1454,7 @@ begin
   for Handle in SelectionHandles(Document.Pattern, ShownKeysParam(Params, 'selection')) do
     Handles.Add(TJSONObject.Create(['edge', KeyToJSON(Handle.EdgeKey), 'field', Handle.LengthField, 'anchorX',
       ReportFloat(Handle.Anchor.X), 'anchorY', ReportFloat(Handle.Anchor.Y), 'x', ReportFloat(Handle.Position.X), 'y',
-      ReportFloat(Handle.Position.Y), 'draggable', CanDragHandle(TEdgeObject(Document.Pattern.FindNode(Handle.EdgeKey)),
+      ReportFloat(Handle.Position.Y), 'draggable', CanDragHandle(Document.Pattern, TEdgeObject(Document.Pattern.FindNode(Handle.EdgeKey)),
       Handle, Reason)]));
   Result := TJSONObject.Create(['handles', Handles]);
 end;
@@ -2548,7 +2553,7 @@ begin
   if FDragField <> '' then
     Result.Add('guide', GuideToJSON(FieldGuide(Document.Pattern, TPointObject(Node), FDragField)))
   // A point with a formula field moves along its plain field only
-  else if (FDragHandle = '') and not FDragTip and (Node is TPointObject) and (PartialDragField(TPointObject(Node)) <> '') then
+  else if (FDragHandle = '') and not FDragTip and not FDragKeep and (Node is TPointObject) and (PartialDragField(TPointObject(Node)) <> '') then
     Result.Add('guide', GuideToJSON(FieldGuide(Document.Pattern, TPointObject(Node), PartialDragField(TPointObject(Node)))));
 end;
 
@@ -2563,13 +2568,14 @@ var
   Node: TEvalNode;
   FieldName, HandleField, Reason: string;
   Handle: TCurveHandle;
-  Allowed: boolean;
+  Allowed, Keep: boolean;
 begin
   if FDragKey <> '' then
     raise EApiError.Create(RPC_REFUSED, rsEditorDragOpen);
   Node := FindTarget(Params);
   FieldName := OptionalString(Params, 'field');
   HandleField := OptionalString(Params, 'handle');
+  Keep := BooleanParam(Params, 'keepFormulas');
   // A tip changes nothing until it is dropped, so no change is begun
   if BooleanParam(Params, 'tip') then
   begin
@@ -2586,21 +2592,22 @@ begin
   begin
     if not (Node is TEdgeObject) or not FindHandle(TEdgeObject(Node), HandleField, Handle) then
       raise EApiError.Create(RPC_REFUSED, Format(rsEditorNoHandle, [Node.DisplayName, HandleField]));
-    if not CanDragHandle(TEdgeObject(Node), Handle, Reason) then
+    if not CanDragHandle(Document.Pattern, TEdgeObject(Node), Handle, Reason, Keep) then
       raise EApiError.Create(RPC_REFUSED, Reason);
     BeginChange(rsToolMoveHandle);
     FDragKey := Node.Key;
+    FDragKeep := Keep;
     FDragHandle := HandleField;
     Exit(DragPosition);
   end;
   if Node is TNoteObject then
-    Allowed := CanDragNote(TNoteObject(Node), Reason)
+    Allowed := CanDragNote(Document.Pattern, TNoteObject(Node), Reason, Keep)
   else if not (Node is TPointObject) then
     raise EApiError.Create(RPC_REFUSED, Format(rsEditorNotDraggable, [Node.DisplayName]))
   else if FieldName <> '' then
     Allowed := CanDragField(Document.Pattern, TPointObject(Node), FieldName, Reason)
   else
-    Allowed := CanDrag(Document.Pattern, TPointObject(Node), Reason);
+    Allowed := CanDrag(Document.Pattern, TPointObject(Node), Reason, Keep);
   if not Allowed then
     raise EApiError.Create(RPC_REFUSED, Reason);
   if Node is TNoteObject then
@@ -2609,6 +2616,7 @@ begin
     BeginChange(rsToolMovePoint);
   FDragKey := Node.Key;
   FDragField := FieldName;
+  FDragKeep := Keep;
   Result := DragPosition;
 end;
 
@@ -2628,13 +2636,13 @@ begin
   Pattern := Document.Pattern;
   Node := Pattern.FindNode(FDragKey);
   if FDragHandle <> '' then
-    Moved := DragHandle(Pattern, TEdgeObject(Node), DraggedHandle, Target, Reason)
+    Moved := DragHandle(Pattern, TEdgeObject(Node), DraggedHandle, Target, Reason, FDragKeep)
   else if Node is TNoteObject then
-    Moved := DragNote(Pattern, TNoteObject(Node), Target, Reason)
+    Moved := DragNote(Pattern, TNoteObject(Node), Target, Reason, FDragKeep)
   else if FDragField <> '' then
     Moved := DragPointField(Pattern, TPointObject(Node), FDragField, Target, Reason)
   else
-    Moved := DragPoint(Pattern, TPointObject(Node), Target, Reason);
+    Moved := DragPoint(Pattern, TPointObject(Node), Target, Reason, FDragKeep);
   if Moved then
     Document.LiveUpdate;
   Answer := DragPosition;
@@ -2654,6 +2662,7 @@ begin
   FDragKey := '';
   FDragField := '';
   FDragHandle := '';
+  FDragKeep := False;
   Changed := False;
   if Cancel then
     Document.CancelChange

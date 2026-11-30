@@ -46,7 +46,7 @@ type
     kcCancel, kcDelete, kcNudge, kcNudgeFar, kcShowLabels, kcSeamNextSide, kcSeamPreviousSide, kcMakeSeam,
     kcRemovePiece, kcClearSelection,
     kcEditCell, kcCommitCell, kcRevertCell,
-    kcScroll, kcScrollSideways, kcWheelZoom, kcPublishWheelZoom, kcPanMiddle, kcPanSpace, kcCycle, kcExtendCurve, kcPickList,
+    kcScroll, kcScrollSideways, kcWheelZoom, kcPublishWheelZoom, kcPanMiddle, kcPanSpace, kcCycle, kcDragFormula, kcExtendCurve, kcPickList,
     kcExcludePage,
     kcGuessPlacements, kcUnplacePiece, kcDrapeWheelZoom, kcDrapeOrbit, kcDrapeMove, kcDrapeRoundBody, kcDrapeTurn, kcDrapeTurnSnap);
 
@@ -135,6 +135,7 @@ resourcestring
   rsKeyPanMiddle = 'Pan';
   rsKeyPanSpace = 'Pan';
   rsKeyCycle = 'Select the next of several lines in the same place; clicking again at the same spot does the same';
+  rsKeyDragFormula = 'Move a point, note or curve handle that formulas place, adding to the formulas';
   rsKeyExtendCurve = 'With the Curve tool, carry the last curve on through the point, as one curve path';
   rsKeyPickList = 'With the Select tool, list everything under the pointer, to pick one; with a drawing tool, stop the ' +
     'line or curve';
@@ -227,6 +228,7 @@ begin
     kcPanMiddle: Result := Info('Middle-drag', skMouse, sgMouse, [saDesign, saPublish, saDrape], rsKeyPanMiddle);
     kcPanSpace: Result := Info('Space+Drag', skMouse, sgMouse, [saDesign, saPublish], rsKeyPanSpace);
     kcCycle: Result := Info('Alt+Click', skMouse, sgMouse, [saDesign], rsKeyCycle);
+    kcDragFormula: Result := Info('Mod+Drag', skMouse, sgMouse, [saDesign], rsKeyDragFormula);
     kcExtendCurve: Result := Info('Shift+Click', skMouse, sgMouse, [saDesign], rsKeyExtendCurve);
     kcPickList: Result := Info('Right-click', skMouse, sgMouse, [saDesign], rsKeyPickList);
     kcExcludePage: Result := Info('Right-click', skMouse, sgMouse, [saPublish], rsKeyExcludePage);
