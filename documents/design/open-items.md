@@ -32,7 +32,7 @@ Agreed, but not built.
   - **Deleting what is in use** (#216). Deleting an object that others use is refused outright. Offer to delete it with its dependents, or to detach them first. Line-tool chains need this most.
   - **Reconnecting a line's end to another point** (#217). Now the line has to be deleted and drawn again.
   - **Curve path nodes** (#218): inserting and removing a node, and corner nodes.
-  - **Choosing the key** that makes a drag keep formulas (#220 has it as Ctrl, or Cmd), in Preferences, in both apps.
+  - **Choosing the key** that makes a drag keep formulas (#220 has it as Ctrl, or Cmd), in Preferences: the desktop first, the web when it has preferences.
 - **The web editor's missing tools and commands** (#222): what the desktop Design app has and the web page lacks, listed in the issue. Drape stays desktop-only.
 - **Order of the editing work.** The CAD items first.
   - The logic goes in the shared Pascal (`src/editor`, behind `editor_` methods), so the desktop and the web get it from one change.
@@ -46,7 +46,8 @@ Agreed, but not built.
   | 3 | #218 Curve path nodes | |
   | 4 | #49 Transform ghost | Move, Rotate and Mirror Copy |
 
-- **Preferences in the web editor**: the grid's step per unit, whether the rulers show (kept between visits; for now they show at each start) and printer calibration, kept in the browser.
+- **Preferences in the web editor**: the grid's step per unit, whether the rulers show (for now they show at each start) and printer calibration.
+  - They wait for web accounts (see Roadmap), as they are saved in the user's account. Until then the web apps have no preferences.
 
 **Publish app**
 
