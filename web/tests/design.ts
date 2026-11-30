@@ -604,6 +604,51 @@ try {
   await page.mouse.click(at.x, at.y);
   await waitForData(page, 'selection', added);
 
+  // The arrow keys move the selection, a run of them as one undo step; focus in
+  // the list beside the canvas goes when the canvas is clicked
+  await page.focus('.list-panel:not([hidden]) .list-scroller');
+  await page.mouse.click(at.x, at.y);
+  await waitForData(page, 'selection', added);
+  await page.keyboard.press('ArrowRight');
+  await waitForData(page, 'undo', 'Nudge');
+  await page.keyboard.down('Shift');
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.up('Shift');
+  await settle();
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', 'Add point');
+
+  // A drag from an edge draws a box until the edge is selected, then moves it
+  await page.keyboard.press('l');
+  await clickAt(page, at, 0, 0);
+  await clickAt(page, at, 80, 0);
+  await page.waitForFunction(() => document.body.dataset.undo !== 'Add point', { timeout: TIMEOUT_MS });
+  const drawn = await bodyData(page, 'undo');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('s');
+  await page.keyboard.press('Escape');
+  await waitForData(page, 'selection', '');
+  const dragLine = async (): Promise<void> => {
+    await page.mouse.move(at.x + 40, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 40, at.y + DRAG_PIXELS, { steps: 4 });
+    await page.mouse.up();
+    await settle();
+  };
+  await dragLine();
+  assert.equal(await bodyData(page, 'undo'), drawn, 'only a box');
+  await page.mouse.click(at.x + 40, at.y);
+  await page.waitForFunction(() => document.body.dataset.selection !== '', { timeout: TIMEOUT_MS });
+  await dragLine();
+  await waitForData(page, 'undo', 'Move selection');
+  assert.ok(await inkedNear(page, 70, 30 + DRAG_PIXELS), 'the line is drawn where it was dropped');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', drawn);
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', 'Add point');
+  await page.mouse.click(at.x, at.y);
+  await waitForData(page, 'selection', added);
+
   // Change point to… needs a selection; the point is free already, so making
   // it free is refused with the reason, and the box goes back to its caption
   assert.ok(!(await isDisabled(page, '#point-type')), 'a point to change');

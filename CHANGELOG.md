@@ -32,9 +32,17 @@ Changed, Fixed and Removed under each version.
 - Dragging with Ctrl held (Cmd on a Mac) moves a point, note or curve handle
   that formulas place: each formula is kept, with a number added at its end,
   in both Design apps (#220).
+- Dragging a selected line, or one of several selected objects, moves the
+  whole selection, keeping its shape, in both Design apps (#219).
+- In the web Design app the arrow keys move the selection 1 mm, or 10 mm with
+  Shift. In both apps they move selected lines too (#219, #222).
 
 ### Fixed
 
+- The arrow keys no longer move a point twice when the point it is offset from
+  is selected too (#219).
+- A click on the web Design app's canvas takes the keys from the list or tab
+  clicked before, so Delete and the arrows act on the canvas (#219).
 - A point along an edge dragged to the edge's end no longer rounds past it and
   becomes invalid (#238).
 - Ctrl+Plus zooms in the web Publish app on keyboards that type + with Shift.

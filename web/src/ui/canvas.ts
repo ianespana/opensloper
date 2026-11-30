@@ -1,6 +1,6 @@
 // The drawing canvas, as Sloper.UI.Canvas: shows the scene the engine gives,
 // keeps the view (zoom and pan), the selection and the gestures: clicking to
-// select, dragging a point, a note, a selected curve's handle or a callout's
+// select, dragging a point, a note, the selection, a selected curve's handle or a callout's
 // tip as one undo step, boxing a selection, panning with
 // the middle button and zooming with the wheel. Other tools get the clicks and
 // moves (Sloper.UI.CanvasTools). Every engine call is asynchronous; moves go
@@ -397,6 +397,23 @@ export class PatternCanvas implements CanvasToolHost {
       return;
     }
     this.applyEdit(await this.document.call('editor_delete', { selection: this.selectionParams() }));
+  }
+
+  // The arrow keys, in mm: the selection as one shape, or the one field whose
+  // formula suggestions are open
+  async nudge(dx: number, dy: number): Promise<void> {
+    if (this.selection.size === 0 || this.mode !== 'idle') {
+      return;
+    }
+    const locked = this.lockId !== '' && this.selection.size === 1 && this.selection.has(this.lockId);
+    this.applyEdit(
+      await this.document.call('editor_nudge', {
+        selection: this.selectionParams(),
+        dx,
+        dy,
+        ...(locked ? { field: this.lockField } : {}),
+      }),
+    );
   }
 
   // Tools > Points > Change To on the desktop: the first selected point,
@@ -990,6 +1007,15 @@ export class PatternCanvas implements CanvasToolHost {
     this.pointerId = event.pointerId;
     this.element.setPointerCapture(event.pointerId);
     event.preventDefault();
+    // Keys such as the arrows and Delete are the canvas's from here, not the
+    // list's or tab's clicked before; a field keeps its text open
+    const focused = document.activeElement;
+    if (
+      focused instanceof HTMLElement &&
+      !(focused instanceof HTMLInputElement || focused instanceof HTMLTextAreaElement)
+    ) {
+      focused.blur();
+    }
   };
 
   private readonly pointerMove = (event: PointerEvent): void => {
@@ -1172,7 +1198,8 @@ export class PatternCanvas implements CanvasToolHost {
     }
   }
 
-  // A press on a handle, a point or a note drags it; anywhere else draws a selection box
+  // A press on a handle, a point, a note or a selected edge drags it, with the
+  // rest of the selection; anywhere else draws a selection box
   private async startDragOrBox(): Promise<void> {
     const hits = await this.pressHits;
     if (this.mode !== 'starting') {
@@ -1196,6 +1223,12 @@ export class PatternCanvas implements CanvasToolHost {
         ? this.scene.points.find((each) => each.id === id)
         : { id: note.id, name: note.name, x: note.box.minX, y: note.box.minY };
     if (point === undefined) {
+      const edge = this.scene.edges.find((each) => each.id === id);
+      if (edge !== undefined && this.selection.has(edge.id)) {
+        // The engine says where the edge starts
+        await this.beginDrag(edge.id, { id: Number(edge.id), selection: this.selectionParams() });
+        return;
+      }
       this.mode = 'boxing';
       this.repaint();
       return;
@@ -1203,6 +1236,9 @@ export class PatternCanvas implements CanvasToolHost {
     const params: Record<string, unknown> = { ...targetParams(point) };
     if (point.id === this.lockId && note === undefined) {
       params.field = this.lockField;
+    } else if (this.selection.has(point.id)) {
+      // The engine moves all of it when there is more
+      params.selection = this.selectionParams();
     }
     await this.beginDrag(point.id, params, point);
   }
@@ -1216,12 +1252,14 @@ export class PatternCanvas implements CanvasToolHost {
     await this.beginDrag(handle.edge, { id: Number(handle.edge), handle: handle.field }, shown.at);
   }
 
-  // Opens the drag in the engine, keeping the press's offset from where the object is
-  private async beginDrag(id: string, params: object, from: Vec2): Promise<void> {
+  // Opens the drag in the engine, keeping the press's offset from where the
+  // object is, or where the engine says it is
+  private async beginDrag(id: string, params: object, shownAt?: Vec2): Promise<void> {
+    let from = shownAt;
     try {
-      this.fieldGuide = parseGuide(
-        await this.document.call('editor_drag_begin', { ...params, keepFormulas: this.pressKeep }),
-      );
+      const answer = await this.document.call('editor_drag_begin', { ...params, keepFormulas: this.pressKeep });
+      this.fieldGuide = parseGuide(answer);
+      from ??= { x: numberField(answer, 'x') ?? 0, y: numberField(answer, 'y') ?? 0 };
     } catch (error: unknown) {
       if (this.mode === 'starting') {
         this.mode = 'refused';

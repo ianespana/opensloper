@@ -133,6 +133,8 @@ type
     // While a drag is open, other changes wait
     procedure TestDragBlocksChanges;
     procedure TestDragRefusals;
+    procedure TestDragSelection;
+    procedure TestNudge;
     // The selected curves' handles, and the one under a place
     procedure TestHandles;
     procedure TestDragHandle;
@@ -2312,6 +2314,63 @@ begin
   Call('editor_drag_end');
   Call('add_point', '{"type": "freePoint", "name": "E", "x": 5, "y": 5}');
   Answer;
+end;
+
+procedure TTestEditorServer.TestDragSelection;
+begin
+  AddSquare;
+  // A line moves both its ends, as one step
+  Call('editor_drag_begin', '{"name": "Line_A_B", "selection": ["Line_A_B"]}');
+  AssertNear('where it starts', 0, Answer.Floats['x'], TOLERANCE);
+  Call('editor_drag_to', '{"x": 10, "y": -20}');
+  AssertTrue('moved', Answer.Booleans['moved']);
+  AssertNear('there', 10, Answer.Floats['x'], TOLERANCE);
+  Call('editor_drag_end');
+  AssertTrue('changed', Answer.Booleans['changed']);
+  Call('get_object', '{"name": "B"}');
+  AssertNear('the other end', 110, Answer.Floats['x'], TOLERANCE);
+  Call('editor_changes');
+  AssertEquals('its step', 'Move selection', Answer.Strings['undo']);
+  Call('undo');
+  Call('get_object', '{"name": "B"}');
+  AssertNear('undone at once', 100, Answer.Floats['x'], TOLERANCE);
+  // A point outside the selection moves alone
+  Call('editor_drag_begin', '{"name": "C", "selection": ["A", "B"]}');
+  Call('editor_drag_to', '{"x": 120, "y": 110}');
+  Call('editor_drag_cancel');
+  Call('get_object', '{"name": "C"}');
+  AssertNear('put back', 100, Answer.Floats['x'], TOLERANCE);
+  // Refused, with nothing left open
+  Call('set_locked', '{"name": "C", "locked": true}');
+  Call('editor_drag_begin', '{"name": "A", "selection": ["A", "C"]}');
+  AssertEquals('locked', RPC_REFUSED, ErrorCode);
+  Call('editor_drag_begin', '{"name": "Line_A_B", "selection": []}');
+  AssertEquals('an edge not selected', RPC_REFUSED, ErrorCode);
+  Call('editor_drag_begin', '{"name": "A", "selection": ["A", "B"]}');
+  Answer;
+  Call('editor_drag_cancel');
+  Answer;
+end;
+
+procedure TTestEditorServer.TestNudge;
+begin
+  AddSquare;
+  Call('editor_nudge', '{"selection": ["A", "Line_A_B"], "dx": 1, "dy": 0}');
+  AssertTrue('done', Answer.Booleans['done']);
+  Call('editor_nudge', '{"selection": ["A", "Line_A_B"], "dx": 10, "dy": 0}');
+  Call('get_object', '{"name": "B"}');
+  AssertNear('moved twice', 111, Answer.Floats['x'], TOLERANCE);
+  Call('undo');
+  Call('get_object', '{"name": "B"}');
+  AssertNear('one step', 100, Answer.Floats['x'], TOLERANCE);
+  Call('editor_nudge', '{"selection": ["C"], "dx": 1, "dy": 0, "field": "y"}');
+  AssertFalse('across the field''s direction', Answer.Booleans['done']);
+  Call('set_locked', '{"name": "C", "locked": true}');
+  Call('editor_nudge', '{"selection": ["A", "C"], "dx": 1, "dy": 0}');
+  AssertFalse('locked', Answer.Booleans['done']);
+  AssertTrue('says so', Pos('C ', Answer.Strings['message']) = 1);
+  Call('editor_nudge', '{"selection": [], "dx": 1, "dy": 0}');
+  AssertFalse('nothing selected', Answer.Booleans['done']);
 end;
 
 procedure TTestEditorServer.TestDragRefusals;

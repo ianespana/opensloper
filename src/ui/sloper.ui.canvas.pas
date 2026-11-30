@@ -32,7 +32,8 @@ uses
   Sloper.Core.Draft, Sloper.Core.Drag, Sloper.Core.Piece, Sloper.Core.Pattern, Sloper.Core.Transform, Sloper.Core.Settings,
   Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Note, Sloper.Core.TextFields, Sloper.Core.Fragment,
   Sloper.Core.PatternCheck, Sloper.Document.PatternDocument, Sloper.Editor.View, Sloper.Editor.Snap,
-  Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.UI.PatternPainter, Sloper.UI.CanvasTools,
+  Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.Editor.SelectionDrag, Sloper.Editor.PieceView,
+  Sloper.UI.PatternPainter, Sloper.UI.CanvasTools,
   Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Core.Stamp;
 
 type
@@ -60,6 +61,8 @@ type
     // Edges drawn in the same place as others, worked out for each paint
     FPickMenu: TPopupMenu;
     FDragOffset: TVec2;
+    // The whole selection being dragged; nil for one point, note or handle
+    FSelectionDrag: TSelectionDrag;
     // The press landed on a curve's handle, or the handle is being dragged
     FPressHandle, FDraggingHandle: boolean;
     FHandle: TCurveHandle;
@@ -150,6 +153,9 @@ type
     procedure DropMissingSelection;
     procedure StartDrag;
     procedure StartHandleDrag;
+    procedure StartSelectionDrag;
+    // A drag from what is pressed moves the whole selection
+    function PressDragsSelection: boolean;
     procedure DragTo(X, Y: integer);
     function UpdateHoverHandle(X, Y: integer): boolean;
     procedure CancelDrag;
@@ -418,6 +424,7 @@ end;
 destructor TPatternCanvas.Destroy;
 begin
   SetDocument(nil);
+  FreeAndNil(FSelectionDrag);
   FreeCanvasTools(FTools);
   FreeAndNil(FToolHost);
   FreeAndNil(FPainter);
@@ -745,6 +752,30 @@ begin
   FInput.Mode := cmDragging;
 end;
 
+// A locked field's point moves by that field alone
+function TPatternCanvas.PressDragsSelection: boolean;
+begin
+  Result := not DragLocked and DragsSelection(FDocument.Pattern, FSelection, FPressKey);
+end;
+
+procedure TPatternCanvas.StartSelectionDrag;
+var
+  Reason: string;
+begin
+  FDocument.BeginChange(rsSelectionMove);
+  FreeAndNil(FSelectionDrag);
+  FSelectionDrag := TSelectionDrag.Create(FDocument.Pattern);
+  if FSelectionDrag.Start(FSelection, FPressKey, FKeepFormulas, Reason) then
+  begin
+    FInput.Mode := cmDragging;
+    Exit;
+  end;
+  FreeAndNil(FSelectionDrag);
+  FDocument.CancelChange;
+  ShowMessageText(Reason);
+  FInput.Mode := cmRefused;
+end;
+
 procedure TPatternCanvas.StartHandleDrag;
 var
   Reason: string;
@@ -768,6 +799,15 @@ var
   Reason: string;
   Done: boolean;
 begin
+  if Assigned(FSelectionDrag) then
+  begin
+    if FSelectionDrag.MoveTo(ModelAt(X, Y) - ModelAt(FPressPos.X, FPressPos.Y), Reason) then
+      FDocument.LiveUpdate
+    else
+      ShowMessageText(Reason);
+    Invalidate;
+    Exit;
+  end;
   if FDraggingHandle then
   begin
     if DragHandle(FDocument.Pattern, TEdgeObject(FDocument.Pattern.FindNode(FHandle.EdgeKey)), FHandle, ModelAt(X, Y) + FDragOffset, Reason, FKeepFormulas) then
@@ -809,6 +849,11 @@ var
 begin
   if FDraggingHandle then
     Exit;
+  if Assigned(FSelectionDrag) then
+  begin
+    FPainter.DrawFieldGuide(FSelectionDrag.Guide);
+    Exit;
+  end;
   if DragLocked then
   begin
     Node := FDocument.Pattern.FindNode(FLockKey);
@@ -867,6 +912,7 @@ begin
     ActiveTool.Cancel;
   FInput.Mode := cmIdle;
   FDraggingHandle := False;
+  FreeAndNil(FSelectionDrag);
 end;
 
 // True when the cursor moved on or off a handle, or to another one
@@ -1456,6 +1502,12 @@ begin
           if FInput.Mode = cmDragging then
             DragTo(X, Y);
         end
+        else if PressDragsSelection then
+        begin
+          StartSelectionDrag;
+          if FInput.Mode = cmDragging then
+            DragTo(X, Y);
+        end
         else if (FPressKey <> '') and ((FDocument.Pattern.FindNode(FPressKey) is TPointObject) or (FDocument.Pattern.FindNode(FPressKey) is TNoteObject)) then
         begin
           StartDrag;
@@ -1515,6 +1567,7 @@ begin
       begin
         FDocument.EndChange;
         FDraggingHandle := False;
+        FreeAndNil(FSelectionDrag);
         if not IsSelected(FPressKey) then
           SetSelection([FPressKey]);
       end;

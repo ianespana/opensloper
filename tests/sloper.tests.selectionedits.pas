@@ -49,7 +49,8 @@ type
   published
     procedure TestNudgeMovesPointsAndKeepsSelection;
     procedure TestNudgesMerge;
-    procedure TestNudgeIgnoresEdges;
+    procedure TestNudgeMovesOffsetPointOnce;
+    procedure TestNudgeMovesEdges;
     procedure TestNudgeRefusedPointSaysWhy;
     procedure TestDeleteClearsSelection;
     procedure TestDeleteRefusedWhenUsed;
@@ -190,9 +191,29 @@ begin
   AssertNear('back at the start', 0, PointX(FA));
 end;
 
-procedure TTestSelectionEdits.TestNudgeIgnoresEdges;
+procedure TTestSelectionEdits.TestNudgeMovesOffsetPointOnce;
+var
+  Offset: string;
 begin
-  AssertRefused('only an edge', NudgeSelection(FDocument, [FAB], Vec2(1, 0)), '');
+  Offset := Pattern.AddOffsetPoint('F', FA, omCartesian, '20', '30').Key;
+  Pattern.Evaluate;
+  AssertTrue(NudgeSelection(FDocument, [FA, Offset], Vec2(1, 0)).Done);
+  AssertNear('A moved', 1, PointX(FA));
+  AssertNear('F moved with A, once', 21, PointX(Offset));
+  // Selected the other way round
+  AssertTrue(NudgeSelection(FDocument, [Offset, FA], Vec2(1, 0)).Done);
+  AssertNear('A moved again', 2, PointX(FA));
+  AssertNear('F moved once again', 22, PointX(Offset));
+end;
+
+procedure TTestSelectionEdits.TestNudgeMovesEdges;
+begin
+  AssertTrue('an edge', NudgeSelection(FDocument, [FAB], Vec2(1, 0)).Done);
+  AssertNear('its start', 1, PointX(FA));
+  AssertNear('its end', 101, PointX(FB));
+  AssertNear('not the others', 100, PointX(FC));
+  AssertTrue(FDocument.Undo);
+  AssertRefused('only a piece', NudgeSelection(FDocument, [FPiece], Vec2(1, 0)), '');
   AssertRefused('nothing', NudgeSelection(FDocument, [], Vec2(1, 0)), '');
 end;
 
@@ -206,7 +227,7 @@ begin
   Pattern.Evaluate;
   Edit := NudgeSelection(FDocument, [FA, Mid], Vec2(1, 0));
   AssertFalse(Edit.Done);
-  AssertTrue('says why', Edit.Message <> '');
+  AssertTrue('names it', Pos('M ', Edit.Message) = 1);
   AssertNear('A put back', 0, PointX(FA));
   AssertFalse(FDocument.ChangeOpen);
   AssertFalse(FDocument.CanUndo);

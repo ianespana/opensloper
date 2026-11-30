@@ -31,7 +31,7 @@ interface
 
 uses
   SysUtils, fpjson, Sloper.API.Methods, Sloper.API.Server, Sloper.Document.PatternDocument, Sloper.Core.TextFields,
-  Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.PanelEdits,
+  Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.SelectionDrag, Sloper.Editor.PanelEdits,
   Sloper.Editor.SuggestionGrade, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer;
 
 type
@@ -50,6 +50,9 @@ type
     FDragKeep: boolean;
     // For a curve, the length field of the handle being dragged
     FDragHandle: string;
+    // The whole selection being dragged, and where what was pressed began
+    FSelectionDrag: TSelectionDrag;
+    FDragStart: TVec2;
     // A callout's tip is being dragged: it changes nothing until dropped,
     // where it last snapped (FTipSnap, for a move to FTipClick), if it moved
     FDragTip, FTipMoved: boolean;
@@ -79,6 +82,7 @@ type
     // Where the dragged object is: a point's place, a note's top left or a handle's end
     function DragPosition: TJSONObject;
     function DoDragBegin(Params: TJSONObject): TJSONData;
+    function DoSelectionDragBegin(Node: TEvalNode; const Selection: TStringArray; Keep: boolean): TJSONData;
     function DoDragTo(Params: TJSONObject): TJSONData;
     function DoDragEnd(Cancel: boolean): TJSONData;
     procedure DocumentChanged(ADocument: TPatternDocument; Changes: TDocumentChanges);
@@ -115,6 +119,7 @@ type
     function DoSeamPick(Params: TJSONObject): TJSONData;
     function DoSeamMake(Params: TJSONObject): TJSONData;
     function DoDelete(Params: TJSONObject): TJSONData;
+    function DoNudge(Params: TJSONObject): TJSONData;
     function DoConvertPoint(Params: TJSONObject): TJSONData;
     function DoSelectionCommand(Params: TJSONObject): TJSONData;
     function DoShowAnnotations(Params: TJSONObject): TJSONData;
@@ -316,6 +321,13 @@ resourcestring
   rsEditorDeleteReturns = '`done`, true when they were deleted; `message`, why not; `select`, the selection ' +
     'afterwards, or null to leave it';
   rsEditorDeleteSelection = 'The selected objects, by ID, or by name for a repeat''s point';
+  rsEditorNudge = 'Moves the selected points, notes and edges as one shape, as the arrow keys on the canvas; a run of ' +
+    'moves of the same selection is one undo step. Refused, changing nothing, when one of them cannot move.';
+  rsEditorNudgeReturns = '`done`, true when something moved; `message`, why not; `select`, null';
+  rsEditorNudgeSelection = 'The selected objects, by ID, or by name for a repeat''s point';
+  rsEditorNudgeDX = 'How far across, in mm';
+  rsEditorNudgeDY = 'How far down, in mm';
+  rsEditorNudgeField = 'For one selected point, the one field to change, as while formula suggestions are open on it';
   rsEditorConvertPoint = 'Changes how the first selected point is placed, from the other selected points and edges in ' +
     'the order they were selected, as Tools > Points > Change To, as one undo step. It keeps its ID, name and users.';
   rsEditorConvertPointReturns = '`done`, true when it changed; `message`, what changed, how far the point moved and ' +
@@ -527,23 +539,26 @@ resourcestring
   rsEditorChangesReturns = '`changes`, any of pattern (definitions or results), objectsReplaced (every object is new, ' +
     'as after undo or open), measurements (another set), history, file and view; `generation`, which grows when ' +
     'another pattern is opened; `canUndo`, `canRedo`, `undo` and `redo`, the steps'' names; `modified`';
-  rsEditorDragBegin = 'Starts dragging a point, a note, a curve''s handle or a callout''s tip, as one undo step: editor_drag_to moves it, editor_drag_end ' +
+  rsEditorDragBegin = 'Starts dragging a point, a note, a curve''s handle, a callout''s tip or the selection, as one undo step: editor_drag_to moves it, editor_drag_end '
+    +
     'keeps the step and editor_drag_cancel puts everything back. Other changes are refused until it ends.';
-  rsEditorDragTarget = 'The point, note or curve, by ID or name';
+  rsEditorDragTarget = 'The point, note or curve, or a selected edge, by ID or name';
   rsEditorDragHandle = 'For a curve, the handle to drag, by its length field as editor_handles gives it';
   rsEditorDragTip = 'For a callout, drag its tip: each move snaps and changes nothing, and editor_drag_end hangs ' +
     'the callout from where it last snapped';
   rsEditorDragKeep = 'Also move what formulas place, adding a number at a formula''s end or changing the one there; by ' +
     'default a drag leaves formulas alone. With `field`, it is ignored';
+  rsEditorDragSelection = 'The selected objects. When the object is one of them, and an edge or one of several, they all move ' +
+    'as one shape: an edge by the points it is drawn through, with what follows other objects left to follow. Ignored with `field`';
   rsEditorDragRadius = 'For a callout''s tip, how far round the place to snap, in mm';
   rsEditorDragField = 'For a point, the one field to change, as while formula suggestions are open on it; by default ' +
     'every field a drag sets';
-  rsEditorDragBeginReturns = '`x` and `y`, where the point, the note''s top left or the handle''s end is now, in mm; ' +
-    'for a point dragged by one field, `guide`, the path it keeps to: `kind` line (through `x1`, `y1` and `x2`, ' +
+  rsEditorDragBeginReturns = '`x` and `y`, where the point, the note''s top left, the handle''s end or an edge''s start is now, in mm; ' +
+    'for a point dragged by one field, or a selection kept to one direction, `guide`, the path it keeps to: `kind` line (through `x1`, `y1` and `x2`, ' +
     '`y2`) or circle (`cx`, `cy`, `radius`), or null for a place along an edge';
   rsEditorDragTo = 'Moves the object being dragged as near the place as its operation allows; a point along an edge ' +
     'stays on the edge.';
-  rsEditorDragX = 'Where the point, the note''s top left, the handle''s end or the tip goes across, in mm';
+  rsEditorDragX = 'Where the point, the note''s top left, the handle''s end, the edge''s start or the tip goes across, in mm';
   rsEditorDragY = 'Where it goes down, in mm';
   rsEditorDragToReturns = '`x` and `y`, where it now is, and `moved`, false with the `reason` when it could not move; ' +
     'for a callout''s tip, where it snapped, with the snap''s `kind`, the `message` saying what it would point at and ' +
@@ -710,6 +725,11 @@ begin
     AddApiParam(Built, 'sideB', apList, True, rsEditorSideB);
     AddApiMethod(Built, 'editor_delete', rsEditorDelete, rsEditorDeleteReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
+    AddApiMethod(Built, 'editor_nudge', rsEditorNudge, rsEditorNudgeReturns);
+    AddApiParam(Built, 'selection', apReferences, True, rsEditorNudgeSelection);
+    AddApiParam(Built, 'dx', apNumber, True, rsEditorNudgeDX);
+    AddApiParam(Built, 'dy', apNumber, True, rsEditorNudgeDY);
+    AddApiParam(Built, 'field', apText, False, rsEditorNudgeField);
     AddApiMethod(Built, 'editor_convert_point', rsEditorConvertPoint, rsEditorConvertPointReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorConvertPointSelection);
     AddApiParam(Built, 'type', apChoice, True, rsEditorConvertPointType, string.Join(', ', POINT_CONVERSION_TYPES));
@@ -828,6 +848,7 @@ begin
     AddApiParam(Built, 'handle', apText, False, rsEditorDragHandle);
     AddApiParam(Built, 'tip', apFlag, False, rsEditorDragTip);
     AddApiParam(Built, 'keepFormulas', apFlag, False, rsEditorDragKeep);
+    AddApiParam(Built, 'selection', apReferences, False, rsEditorDragSelection);
     AddApiMethod(Built, 'editor_drag_to', rsEditorDragTo, rsEditorDragToReturns);
     AddApiParam(Built, 'x', apNumber, True, rsEditorDragX);
     AddApiParam(Built, 'y', apNumber, True, rsEditorDragY);
@@ -2437,6 +2458,7 @@ destructor TEditorApiServer.Destroy;
 begin
   if Assigned(Document) then
     Document.RemoveListener(@DocumentChanged);
+  FreeAndNil(FSelectionDrag);
   FreeAndNil(FPending);
   FreeAndNil(FGrade);
   FreeAndNil(FGarment);
@@ -2541,7 +2563,9 @@ var
   At: TVec2;
 begin
   Node := Document.Pattern.FindNode(FDragKey);
-  if FDragHandle <> '' then
+  if Assigned(FSelectionDrag) then
+    DragAnchor(Node, At)
+  else if FDragHandle <> '' then
     At := DraggedHandle.Position
   else if FDragTip then
     At := TNoteObject(Node).AnchorPosition
@@ -2550,7 +2574,12 @@ begin
   else
     At := TPointObject(Node).Position;
   Result := TJSONObject.Create(['x', ReportFloat(At.X), 'y', ReportFloat(At.Y)]);
-  if FDragField <> '' then
+  if Assigned(FSelectionDrag) then
+  begin
+    if FSelectionDrag.Guide.Kind <> fgNone then
+      Result.Add('guide', GuideToJSON(FSelectionDrag.Guide));
+  end
+  else if FDragField <> '' then
     Result.Add('guide', GuideToJSON(FieldGuide(Document.Pattern, TPointObject(Node), FDragField)))
   // A point with a formula field moves along its plain field only
   else if (FDragHandle = '') and not FDragTip and not FDragKeep and (Node is TPointObject) and (PartialDragField(TPointObject(Node)) <> '') then
@@ -2563,11 +2592,29 @@ begin
     raise EApiError.Create(RPC_REFUSED, rsEditorNoDrag);
 end;
 
+function TEditorApiServer.DoSelectionDragBegin(Node: TEvalNode; const Selection: TStringArray; Keep: boolean): TJSONData;
+var
+  Reason: string;
+begin
+  BeginChange(rsSelectionMove);
+  FSelectionDrag := TSelectionDrag.Create(Document.Pattern);
+  if not FSelectionDrag.Start(Selection, Node.Key, Keep, Reason) then
+  begin
+    FreeAndNil(FSelectionDrag);
+    Document.CancelChange;
+    raise EApiError.Create(RPC_REFUSED, Reason);
+  end;
+  DragAnchor(Node, FDragStart);
+  FDragKey := Node.Key;
+  Result := DragPosition;
+end;
+
 function TEditorApiServer.DoDragBegin(Params: TJSONObject): TJSONData;
 var
   Node: TEvalNode;
   FieldName, HandleField, Reason: string;
   Handle: TCurveHandle;
+  Selection: TStringArray;
   Allowed, Keep: boolean;
 begin
   if FDragKey <> '' then
@@ -2600,6 +2647,9 @@ begin
     FDragHandle := HandleField;
     Exit(DragPosition);
   end;
+  Selection := KeysParam(Params, 'selection');
+  if (FieldName = '') and DragsSelection(Document.Pattern, Selection, Node.Key) then
+    Exit(DoSelectionDragBegin(Node, Selection, Keep));
   if Node is TNoteObject then
     Allowed := CanDragNote(Document.Pattern, TNoteObject(Node), Reason, Keep)
   else if not (Node is TPointObject) then
@@ -2635,7 +2685,9 @@ begin
   Target := Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y'));
   Pattern := Document.Pattern;
   Node := Pattern.FindNode(FDragKey);
-  if FDragHandle <> '' then
+  if Assigned(FSelectionDrag) then
+    Moved := FSelectionDrag.MoveTo(Target - FDragStart, Reason)
+  else if FDragHandle <> '' then
     Moved := DragHandle(Pattern, TEdgeObject(Node), DraggedHandle, Target, Reason, FDragKeep)
   else if Node is TNoteObject then
     Moved := DragNote(Pattern, TNoteObject(Node), Target, Reason, FDragKeep)
@@ -2659,6 +2711,7 @@ begin
   RequireDrag;
   if FDragTip then
     Exit(DoTipEnd(Cancel));
+  FreeAndNil(FSelectionDrag);
   FDragKey := '';
   FDragField := '';
   FDragHandle := '';
@@ -2940,6 +2993,22 @@ begin
   Result := EditToJSON(DeleteSelection(Document, Selection, rsSelectionDelete));
 end;
 
+function TEditorApiServer.DoNudge(Params: TJSONObject): TJSONData;
+var
+  Selection: TStringArray;
+  Offset: TVec2;
+  FieldName: string;
+begin
+  Selection := KeysParam(Params, 'selection');
+  Offset := Vec2(RequireNumber(Params, 'dx'), RequireNumber(Params, 'dy'));
+  FieldName := OptionalString(Params, 'field');
+  if Document.ChangeOpen then
+    raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
+  if (FieldName <> '') and (Length(Selection) = 1) then
+    Exit(EditToJSON(NudgeField(Document, Selection[0], FieldName, Offset)));
+  Result := EditToJSON(NudgeSelection(Document, Selection, Offset));
+end;
+
 function TEditorApiServer.DoConvertPoint(Params: TJSONObject): TJSONData;
 var
   Selection: TStringArray;
@@ -3058,6 +3127,7 @@ begin
     'editor_seam_pick': Result := DoSeamPick(Params);
     'editor_seam_make': Result := DoSeamMake(Params);
     'editor_delete': Result := DoDelete(Params);
+    'editor_nudge': Result := DoNudge(Params);
     'editor_convert_point': Result := DoConvertPoint(Params);
     'editor_selection_command': Result := DoSelectionCommand(Params);
     'editor_show_annotations': Result := DoShowAnnotations(Params);

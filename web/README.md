@@ -27,7 +27,7 @@ Built into `out/design`.
 - **The canvas** draws pieces, edges, seams, notes, callouts, markers, points and labels.
   - The wheel zooms and the middle button pans. Rulers and a grid in the pattern's unit can be shown.
   - The Zoom tool zooms to a box. Zoom In, Zoom Out and True Size are on the toolbar.
-  - Click or box to select; Alt+click goes through what lies in one place. A drag of a point, note, curve handle or callout tip is one undo step.
+  - Click or box to select; Alt+click goes through what lies in one place. A drag of a point, note, curve handle, callout tip or the selection is one undo step. The arrow keys move the selection.
 - **Every drawing tool** of the desktop's: Point, Line, Curve, Circle, Rectangle, Piece, Notch, Seam, Text and Callout.
 - **The toolbar** has Open, Measurements, Save, Save as, Undo, Redo, Fit, Examples, Print, Export SVG, Import SVG Stamp, the role box, the labels mode, rulers and the _Change point to…_ box.
 - **Editing** has cut, copy, paste and Delete.

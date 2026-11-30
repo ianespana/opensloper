@@ -63,11 +63,32 @@ be straight.
 ## Moving points
 
 Drag a point with the Select tool, or nudge the selected points with the arrow
-keys: 1 mm a press, 10 mm with ++shift++. Only plain numbers change: a point
+keys: 1 mm a press, 10 mm with ++shift++. Dragging one point moves it by
+itself; see below for moving several. Only plain numbers change: a point
 with one formula moves along its other number only, so a point whose x is a
 formula moves up and down along a dashed guide. A point placed only by
 formulas, or by other objects, stays put and the status bar says why. Change
 its formulas in the Properties tab instead.
+
+### Moving a line or a selection
+
+Select a line, curve or circle and drag it to move it. Until it is selected, a
+drag from it draws a selection box. To move several objects, select them and
+drag any one of them, or use the arrow keys.
+
+- An edge moves by the points it is drawn through: both ends of a line, every
+  point of a curve path, the centre of a circle. Curves keep their shape, and
+  edges that share those points stretch.
+- The selection keeps its shape. What you drag lands on round numbers, and the
+  rest moves exactly as far.
+- A point that follows another selected point, such as an offset from it, moves
+  with it and keeps its numbers.
+- Crossings, midpoints and other points placed by objects follow what places
+  them. A point along an edge that stays put slides along the edge.
+- If one of them is locked, or placed by formulas, nothing moves and the status
+  bar names it. With one formula, everything moves in the other direction only,
+  along a dashed guide. ++ctrl++ (++cmd++ on a Mac) and drag adds to the
+  formulas, as below.
 
 ### Keeping a formula
 
@@ -79,7 +100,7 @@ Hold ++ctrl++ (++cmd++ on a Mac) and drag to move what a formula places:
   you typed there yourself, as in `@waist / 4 + 10`, is changed the same way.
 - A number with a unit, such as `+ 1cm`, stays in that unit.
 
-This works for points, for notes and for curve handles. Plain numbers move as
+This works for points, notes, curve handles and selections. Plain numbers move as
 in any drag. A point placed by other objects, such as a crossing, still stays
 put.
 

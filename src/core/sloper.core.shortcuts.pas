@@ -117,8 +117,8 @@ resourcestring
   rsKeyToolCallout = 'Callout tool';
   rsKeyCancel = 'Cancel a drag or what the tool is doing; then go back to the Select tool; then clear the selection';
   rsKeyDelete = 'Delete the selection; Backspace does the same';
-  rsKeyNudge = 'Move the selected points 1 mm';
-  rsKeyNudgeFar = 'Move the selected points 10 mm';
+  rsKeyNudge = 'Move the selection 1 mm';
+  rsKeyNudgeFar = 'Move the selection 10 mm';
   rsKeyShowLabels = 'Show every label while held';
   rsKeySeamNextSide = 'Seam tool: go on to the other side of the seam';
   rsKeySeamPreviousSide = 'Seam tool: go back to the first side';
@@ -135,7 +135,7 @@ resourcestring
   rsKeyPanMiddle = 'Pan';
   rsKeyPanSpace = 'Pan';
   rsKeyCycle = 'Select the next of several lines in the same place; clicking again at the same spot does the same';
-  rsKeyDragFormula = 'Move a point, note or curve handle that formulas place, adding to the formulas';
+  rsKeyDragFormula = 'Move a point, note, curve handle or selection that formulas place, adding to the formulas';
   rsKeyExtendCurve = 'With the Curve tool, carry the last curve on through the point, as one curve path';
   rsKeyPickList = 'With the Select tool, list everything under the pointer, to pick one; with a drawing tool, stop the ' +
     'line or curve';
