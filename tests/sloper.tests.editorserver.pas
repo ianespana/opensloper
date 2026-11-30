@@ -128,6 +128,7 @@ type
     procedure TestDragCancel;
     procedure TestDragOneField;
     procedure TestDragPartlyFormula;
+    procedure TestDragKeepsFormulas;
     procedure TestDragNote;
     // While a drag is open, other changes wait
     procedure TestDragBlocksChanges;
@@ -2258,6 +2259,27 @@ begin
   Call('editor_drag_end');
   Call('get_object', '{"name": "C"}');
   AssertEquals('x keeps its formula', 'B.x', Answer.Objects['formulas'].Strings['x']);
+end;
+
+procedure TTestEditorServer.TestDragKeepsFormulas;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "P", "x": "50 * 2", "y": 10}');
+  Call('editor_drag_begin', '{"name": "P", "keepFormulas": true}');
+  AssertFalse('it moves freely, so no guide', Assigned(Answer.Find('guide')));
+  Call('editor_drag_to', '{"x": 112, "y": 30}');
+  AssertTrue('moved', Answer.Booleans['moved']);
+  Call('editor_drag_to', '{"x": 115, "y": 40}');
+  AssertNear('both ways', 115, Answer.Floats['x'], TOLERANCE);
+  Call('editor_drag_end');
+  Call('get_object', '{"name": "P"}');
+  AssertTrue('the formula kept', Pos('50 * 2 + 15', Answer.AsJSON) > 0);
+  Call('undo');
+  Call('get_object', '{"name": "P"}');
+  AssertNear('one step', 100, Answer.Floats['x'], TOLERANCE);
+  // The next drag leaves formulas alone again
+  Call('editor_drag_begin', '{"name": "P"}');
+  AssertTrue('a guide', Assigned(Answer.Find('guide')));
+  Call('editor_drag_cancel');
 end;
 
 procedure TTestEditorServer.TestDragNote;

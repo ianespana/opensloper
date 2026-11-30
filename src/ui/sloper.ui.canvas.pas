@@ -51,6 +51,8 @@ type
     FInput: TCanvasInput;
     FPressPos, FLastPos: TPoint;
     FPressKey: string;
+    // A drag adds to formulas rather than leave them alone (kcDragFormula)
+    FKeepFormulas: boolean;
     // Where the last plain click selected something, for clicking again to
     // pick the next of the lines there
     FLastClickPos: TPoint;
@@ -719,7 +721,7 @@ begin
   Node := FDocument.Pattern.FindNode(FPressKey);
   if Node is TNoteObject then
   begin
-    if not CanDragNote(TNoteObject(Node), Reason) then
+    if not CanDragNote(FDocument.Pattern, TNoteObject(Node), Reason, FKeepFormulas) then
     begin
       ShowMessageText(Reason);
       FInput.Mode := cmRefused;
@@ -732,7 +734,7 @@ begin
   end;
   Point := TPointObject(Node);
   if (DragLocked and not CanDragField(FDocument.Pattern, Point, FLockField, Reason)) or
-    (not DragLocked and not CanDrag(FDocument.Pattern, Point, Reason)) then
+    (not DragLocked and not CanDrag(FDocument.Pattern, Point, Reason, FKeepFormulas)) then
   begin
     ShowMessageText(Reason);
     FInput.Mode := cmRefused;
@@ -747,7 +749,7 @@ procedure TPatternCanvas.StartHandleDrag;
 var
   Reason: string;
 begin
-  if not CanDragHandle(TEdgeObject(FDocument.Pattern.FindNode(FHandle.EdgeKey)), FHandle, Reason) then
+  if not CanDragHandle(FDocument.Pattern, TEdgeObject(FDocument.Pattern.FindNode(FHandle.EdgeKey)), FHandle, Reason, FKeepFormulas) then
   begin
     ShowMessageText(Reason);
     FInput.Mode := cmRefused;
@@ -768,7 +770,7 @@ var
 begin
   if FDraggingHandle then
   begin
-    if DragHandle(FDocument.Pattern, TEdgeObject(FDocument.Pattern.FindNode(FHandle.EdgeKey)), FHandle, ModelAt(X, Y) + FDragOffset, Reason) then
+    if DragHandle(FDocument.Pattern, TEdgeObject(FDocument.Pattern.FindNode(FHandle.EdgeKey)), FHandle, ModelAt(X, Y) + FDragOffset, Reason, FKeepFormulas) then
       FDocument.LiveUpdate
     else
       ShowMessageText(Reason);
@@ -777,7 +779,7 @@ begin
   Node := FDocument.Pattern.FindNode(FPressKey);
   if Node is TNoteObject then
   begin
-    if DragNote(FDocument.Pattern, TNoteObject(Node), ModelAt(X, Y) + FDragOffset, Reason) then
+    if DragNote(FDocument.Pattern, TNoteObject(Node), ModelAt(X, Y) + FDragOffset, Reason, FKeepFormulas) then
       FDocument.LiveUpdate
     else
       ShowMessageText(Reason);
@@ -787,12 +789,12 @@ begin
   if DragLocked then
     Done := DragPointField(FDocument.Pattern, Point, FLockField, ModelAt(X, Y) + FDragOffset, Reason)
   else
-    Done := DragPoint(FDocument.Pattern, Point, ModelAt(X, Y) + FDragOffset, Reason);
+    Done := DragPoint(FDocument.Pattern, Point, ModelAt(X, Y) + FDragOffset, Reason, FKeepFormulas);
   if Done then
   begin
     FDocument.LiveUpdate;
     // The guide follows the point
-    if DragLocked or (PartialDragField(Point) <> '') then
+    if DragLocked or (not FKeepFormulas and (PartialDragField(Point) <> '')) then
       Invalidate;
   end
   else
@@ -815,7 +817,7 @@ begin
     Exit;
   end;
   Node := FDocument.Pattern.FindNode(FPressKey);
-  if (Node is TPointObject) and (PartialDragField(TPointObject(Node)) <> '') then
+  if not FKeepFormulas and (Node is TPointObject) and (PartialDragField(TPointObject(Node)) <> '') then
     FPainter.DrawFieldGuide(FieldGuide(FDocument.Pattern, TPointObject(Node), PartialDragField(TPointObject(Node))));
 end;
 
@@ -1409,6 +1411,7 @@ begin
       FOnNoteEdit(Self);
     Exit;
   end;
+  FKeepFormulas := ssModifier in Shift;
   // A callout's tip or a curve's handle lies over whatever else is there
   FPressKey := CalloutTipAt(FDocument.Pattern, FSelection, ModelAt(X, Y), FView.PixelsToMM(POINT_HIT_RADIUS));
   FPressTip := FPressKey <> '';

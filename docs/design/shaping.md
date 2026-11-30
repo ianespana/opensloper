@@ -23,7 +23,8 @@ point's direction and that handle's length, or type them in its properties:
 **Point 2 angle**, **Point 2 handle in**, **Point 2 handle out** and so on,
 numbered from the start. Like any field they take formulas, such as
 `Back_shoulder.angle - 90` to leave the shoulder square, and once one is a
-formula its handle is changed only in the properties. In formulas elsewhere the
+formula its handle is changed only in the properties, or by dragging with
+++ctrl++ held ([Keeping a formula](drawing.md#keeping-a-formula)). In formulas elsewhere the
 same values are `node2.angle`, `node2.lengthIn` and `node2.lengthOut`.
 
 To draw one, use the Curve tool (++c++): click the start and the second point

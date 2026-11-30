@@ -53,6 +53,7 @@ import {
   type SnapMarker,
   type SuggestPreview,
 } from './patternPainter.ts';
+import { isMac } from './shortcuts.ts';
 
 // A press that moves further than this, in pixels, is a drag, not a click
 const DRAG_THRESHOLD = 4;
@@ -200,6 +201,8 @@ export class PatternCanvas implements CanvasToolHost {
   private pressAt: Vec2 = { x: 0, y: 0 };
   private lastAt: Vec2 = { x: 0, y: 0 };
   private pressShift = false;
+  // Pressed with the modifier that makes a drag add to formulas, as kcDragFormula
+  private pressKeep = false;
   // Where the last click was, so one in the same place goes on to the next edge there
   private lastClickAt: Vec2 | undefined;
   // The box a tool is dragging
@@ -975,6 +978,7 @@ export class PatternCanvas implements CanvasToolHost {
     } else if (event.button === LEFT_BUTTON) {
       this.mode = 'pressed';
       this.pressShift = event.shiftKey;
+      this.pressKeep = isMac() ? event.metaKey : event.ctrlKey;
       if (this.tool === SELECT_TOOL) {
         this.pressHits = this.objectsAt(at, this.clickKind(event, at));
         // Read again where it is used; a failure here is reported there
@@ -1215,7 +1219,9 @@ export class PatternCanvas implements CanvasToolHost {
   // Opens the drag in the engine, keeping the press's offset from where the object is
   private async beginDrag(id: string, params: object, from: Vec2): Promise<void> {
     try {
-      this.fieldGuide = parseGuide(await this.document.call('editor_drag_begin', params));
+      this.fieldGuide = parseGuide(
+        await this.document.call('editor_drag_begin', { ...params, keepFormulas: this.pressKeep }),
+      );
     } catch (error: unknown) {
       if (this.mode === 'starting') {
         this.mode = 'refused';

@@ -81,7 +81,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_piece_view` | The View menu's piece commands (`RunPieceView` in `Sloper.Editor.PieceView`): Hide, Show All, Isolate, Bring to Front, Send to Back. Kept in the pattern's view; not undo steps. Named and captioned in `editor_tables`' `pieceViews` |
 | `editor_show_annotations` | View > Annotations, kept in the pattern's view; not an undo step |
 | `editor_copy`, `editor_cut`, `editor_paste` | Edit > Copy, Cut and Paste (`CopySelection`, `CutSelection`, `PasteFragmentText`), with the fragment's text in and out |
-| `editor_drag_begin`, `editor_drag_to`, `editor_drag_end`, `editor_drag_cancel` | A drag: one undo step, worked out on every move, refusing other changes while it is open. It drags a point (free, or on one field, with the `guide` it keeps to), a note, a curve's handle (named by its length field) or a callout's tip. A tip snaps on each move and changes nothing until `editor_drag_end` hangs the callout from where it last snapped (`MoveCalloutTip`) |
+| `editor_drag_begin`, `editor_drag_to`, `editor_drag_end`, `editor_drag_cancel` | A drag: one undo step, worked out on every move, refusing other changes while it is open. It drags a point (free, or on one field, with the `guide` it keeps to), a note, a curve's handle (named by its length field) or a callout's tip. `keepFormulas` is the desktop's Ctrl+drag. A tip snaps on each move and changes nothing until `editor_drag_end` hangs the callout from where it last snapped (`MoveCalloutTip`) |
 
 **Panels**
 

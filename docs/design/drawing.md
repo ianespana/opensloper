@@ -69,6 +69,20 @@ formula moves up and down along a dashed guide. A point placed only by
 formulas, or by other objects, stays put and the status bar says why. Change
 its formulas in the Properties tab instead.
 
+### Keeping a formula
+
+Hold ++ctrl++ (++cmd++ on a Mac) and drag to move what a formula places:
+
+- The formula is kept, with a number added at its end. `@waist / 4` dragged
+  12 mm to the right becomes `@waist / 4 + 12`.
+- Dragging again changes that number, and it goes when it comes to 0. An ease
+  you typed there yourself, as in `@waist / 4 + 10`, is changed the same way.
+- A number with a unit, such as `+ 1cm`, stays in that unit.
+
+This works for points, for notes and for curve handles. Plain numbers move as
+in any drag. A point placed by other objects, such as a crossing, still stays
+put.
+
 ## Locking objects
 
 Lock a finished part of a pattern so it can't be changed by accident: select
