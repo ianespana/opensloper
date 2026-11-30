@@ -189,6 +189,31 @@ function isTextField(target: EventTarget | null): boolean {
   );
 }
 
+// How far the arrow keys move the selection, in mm, as NUDGE_STEP and
+// NUDGE_STEP_LARGE in Sloper.UI.Canvas
+const NUDGE_STEP = 1;
+const NUDGE_STEP_LARGE = 10;
+
+// The arrow key's move (mm, y down), or undefined for other keys
+function nudgeOf(event: KeyboardEvent): { x: number; y: number } | undefined {
+  if (event.ctrlKey || event.metaKey || event.altKey) {
+    return undefined;
+  }
+  const step = event.shiftKey ? NUDGE_STEP_LARGE : NUDGE_STEP;
+  switch (event.key) {
+    case 'ArrowLeft':
+      return { x: -step, y: 0 };
+    case 'ArrowRight':
+      return { x: step, y: 0 };
+    case 'ArrowUp':
+      return { x: 0, y: -step };
+    case 'ArrowDown':
+      return { x: 0, y: step };
+    default:
+      return undefined;
+  }
+}
+
 class DesignApp {
   private readonly document: PatternDocument;
   private readonly tables: Tables;
@@ -1367,6 +1392,9 @@ class DesignApp {
       return;
     }
     const matches = (command: string): boolean => this.matches(event, command);
+    // The side panel's tabs and lists keep the arrows for themselves
+    const inSide = event.target instanceof Node && this.side.element.contains(event.target);
+    const nudge = inSide ? undefined : nudgeOf(event);
     let handled = true;
     if (this.canvas.toolKeyDown(event)) {
       // The tool took it, as Tab and Enter for the Seam tool
@@ -1383,6 +1411,8 @@ class DesignApp {
     ) {
       // Plain only: Shift+Delete is Cut on the desktop
       this.run(this.canvas.deleteSelection());
+    } else if (nudge !== undefined) {
+      this.run(this.canvas.nudge(nudge.x, nudge.y));
     } else if (matches('undo')) {
       this.run(this.document.undo());
     } else if (matches('redo')) {

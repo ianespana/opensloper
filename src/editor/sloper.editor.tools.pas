@@ -58,7 +58,7 @@ function CanvasToolInfo(Tool: TCanvasTool): TCanvasToolInfo;
 
 resourcestring
   rsToolSelect = 'Select';
-  rsToolSelectHint = 'Select: click to select, drag a point to move it';
+  rsToolSelectHint = 'Select: click to select, drag a point or what is selected to move it';
   rsToolZoom = 'Zoom';
   rsToolZoomHint = 'Zoom: drag a box to zoom to it, click to zoom in, Shift+click to zoom out';
   rsToolPoint = 'Point';

@@ -54,8 +54,8 @@ const
     'offsetRight', 'offsetInside', 'offsetOutside', 'mergePoints', 'breakPoint', 'repeat', 'markHole', 'attachMarking',
     'stitchHoles', 'removeMarking', 'goToSource', 'lock', 'unlock');
 
-// Moves the selected points and notes by Offset (mm); a run of nudges to
-// the same objects is one undo step
+// Moves the selected points, notes and edges by Offset (mm) as one shape
+// (TSelectionDrag); a run of nudges to the same objects is one undo step
 function NudgeSelection(Document: TPatternDocument; const Selection: TStringArray; const Offset: TVec2): TSelectionEdit;
 // Nudges the point with Key by changing only FieldName, as a drag locked to
 // that field does: an arrow across the field's direction does nothing
@@ -198,7 +198,7 @@ implementation
 
 uses
   StrUtils, Sloper.Core.IconSet, Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.TypeChange, Sloper.Core.Drag,
-  Sloper.Core.Note, Sloper.Core.Transform, Sloper.Editor.Scene;
+  Sloper.Core.Note, Sloper.Core.Transform, Sloper.Editor.Scene, Sloper.Editor.SelectionDrag;
 
 const
   // A new arc's sweep, as a starting point for typing the real values; its
@@ -292,34 +292,24 @@ end;
 
 function NudgeSelection(Document: TPatternDocument; const Selection: TStringArray; const Offset: TVec2): TSelectionEdit;
 var
-  Selected, Reason, MergeKey: string;
-  Node: TEvalNode;
-  Moved, Done: boolean;
+  Drag: TSelectionDrag;
+  Reason: string;
 begin
   Result := Default(TSelectionEdit);
   if Length(Selection) = 0 then
     Exit;
   Document.BeginChange(rsSelectionNudge);
-  Moved := False;
-  MergeKey := 'nudge';
-  for Selected in Selection do
-  begin
-    Node := Document.Pattern.FindNode(Selected);
-    if not (Node is TPointObject) and not (Node is TNoteObject) then
-      Continue;
-    MergeKey := MergeKey + ':' + Selected;
-    if Node is TNoteObject then
-      Done := DragNote(Document.Pattern, TNoteObject(Node), TNoteObject(Node).Position + Offset, Reason)
-    else
-      Done := DragPoint(Document.Pattern, TPointObject(Node), TPointObject(Node).Position + Offset, Reason);
-    if not Done then
+  Drag := TSelectionDrag.Create(Document.Pattern);
+  try
+    if not Drag.Start(Selection, Selection[0], False, Reason) or not Drag.MoveTo(Offset, Reason) then
     begin
       Document.CancelChange;
       Exit(Refused(Reason));
     end;
-    Moved := True;
+  finally
+    FreeAndNil(Drag);
   end;
-  Result.Done := Document.Commit(Moved, MergeKey);
+  Result.Done := Document.EndChange('nudge:' + string.Join(':', Selection));
   if Document.ChangeRefused then
     Result.Message := Document.Pattern.LastError;
 end;

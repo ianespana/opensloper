@@ -32,7 +32,6 @@ Agreed, but not built.
   - **Deleting what is in use** (#216). Deleting an object that others use is refused outright. Offer to delete it with its dependents, or to detach them first. Line-tool chains need this most.
   - **Reconnecting a line's end to another point** (#217). Now the line has to be deleted and drawn again.
   - **Curve path nodes** (#218): inserting and removing a node, and corner nodes.
-  - **Dragging a selection or a whole line** (#219). A drag moves one point; only arrow-key nudges move the selection.
   - **Choosing the key** that makes a drag keep formulas (#220 has it as Ctrl, or Cmd), in Preferences, in both apps.
 - **The web editor's missing tools and commands** (#222): what the desktop Design app has and the web page lacks, listed in the issue. Drape stays desktop-only.
 - **Order of the editing work.** The CAD items first.
@@ -42,11 +41,10 @@ Agreed, but not built.
 
   | Step | Work | With it from #222 |
   | --- | --- | --- |
-  | 1 | #219 Dragging a selection or a whole line | Arrow-key nudge and far nudge |
-  | 2 | #216 Deleting what is in use | |
-  | 3 | #217 Reconnecting a line's end | |
-  | 4 | #218 Curve path nodes | |
-  | 5 | #49 Transform ghost | Move, Rotate and Mirror Copy |
+  | 1 | #216 Deleting what is in use | |
+  | 2 | #217 Reconnecting a line's end | |
+  | 3 | #218 Curve path nodes | |
+  | 4 | #49 Transform ghost | Move, Rotate and Mirror Copy |
 
 - **Preferences in the web editor**: the grid's step per unit, whether the rulers show (kept between visits; for now they show at each start) and printer calibration, kept in the browser.
 

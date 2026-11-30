@@ -76,12 +76,13 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_tool_snap`, `editor_tool_click` | A tool's snap and click (`ToolEdits`) |
 | `editor_seam_pick`, `editor_seam_make` | The Seam tool |
 | `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted |
+| `editor_nudge` | The arrow keys (`NudgeSelection`): the selection by `dx` and `dy`, a run of them one undo step; with `field`, that field of the one selected point |
 | `editor_convert_point` | Tools > Points > Change To (`ConvertPointSelection`): the first selected point, placed from the rest. The type comes from the toolbar's *Change point to…* box, filled from `editor_tables`' `pointTypes` |
 | `editor_selection_command` | The Tools menu's commands that need only the selection (`RunSelectionCommand`): Arc, Split Edge, Round Corner, Change to Line and Curve, the four Offsets, Merge and Break Point, Repeat Points, the Markings, Go to Source, and Edit > Lock and Unlock. Arc takes the role box's `role`. Named, captioned and grouped in `editor_tables`' `selectionCommands`, which fill the toolbar's *Tools…* box |
 | `editor_piece_view` | The View menu's piece commands (`RunPieceView` in `Sloper.Editor.PieceView`): Hide, Show All, Isolate, Bring to Front, Send to Back. Kept in the pattern's view; not undo steps. Named and captioned in `editor_tables`' `pieceViews` |
 | `editor_show_annotations` | View > Annotations, kept in the pattern's view; not an undo step |
 | `editor_copy`, `editor_cut`, `editor_paste` | Edit > Copy, Cut and Paste (`CopySelection`, `CutSelection`, `PasteFragmentText`), with the fragment's text in and out |
-| `editor_drag_begin`, `editor_drag_to`, `editor_drag_end`, `editor_drag_cancel` | A drag: one undo step, worked out on every move, refusing other changes while it is open. It drags a point (free, or on one field, with the `guide` it keeps to), a note, a curve's handle (named by its length field) or a callout's tip. `keepFormulas` is the desktop's Ctrl+drag. A tip snaps on each move and changes nothing until `editor_drag_end` hangs the callout from where it last snapped (`MoveCalloutTip`) |
+| `editor_drag_begin`, `editor_drag_to`, `editor_drag_end`, `editor_drag_cancel` | A drag: one undo step, worked out on every move, refusing other changes while it is open. It drags a point (free, or on one field, with the `guide` it keeps to), a note, a curve's handle (named by its length field) or a callout's tip. With `selection`, a selected edge or one of several selected objects moves them all (`TSelectionDrag`). `keepFormulas` is the desktop's Ctrl+drag. A tip snaps on each move and changes nothing until `editor_drag_end` hangs the callout from where it last snapped (`MoveCalloutTip`) |
 
 **Panels**
 
@@ -212,7 +213,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - Rulers along the top and left, as on the desktop (`CanvasRulers` in `ui/ruler.ts`): ticks and numbers in the pattern's unit, the unit named in the corner, the pointer marked on both. They show at first, and the Rulers button or key hides and shows them, for the session until the web has preferences.
 - A grid in the pattern's unit, at the desktop's default steps.
 - Click and box selection.
-- Point drags, through the drag methods.
+- Drags of points and of the selection, through the drag methods, and the arrow keys (`editor_nudge`). A press on the canvas takes the focus from the side panel's lists and tabs, so the keys are the canvas's.
 - The Point, Line, Curve (Shift+click carries it on), Circle, Rectangle, Piece, Notch, Seam, Text and Callout tools, with the role box.
 - Notes drawn and dragged. A note's text is typed in a field over the canvas, after Text or Callout or by double-clicking it.
 - Labels: contextual, all or none, and all while N is held.
@@ -286,7 +287,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - opens the skirt, chooses from the lists and searches them;
 - adds a variable, names it, has a formula refused and then taken, opens the completion list and deletes the variable;
 - has a measurement's value refused and then taken, saves the set and reads the downloaded file, adds and reverts a measurement, and tries a test size;
-- adds a point, drags it and undoes;
+- adds a point, drags it and undoes, nudges it, and drags a selected line;
 - draws a line, a curve whose handle it drags, a rectangle made a piece with a notch, a circle and a seam;
 - writes a note and a callout, and moves the note and the callout's tip;
 - labels everything;

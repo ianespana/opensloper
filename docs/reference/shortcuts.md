@@ -71,8 +71,8 @@ On macOS, Cmd takes the place of Ctrl, except in Ctrl+Tab and Ctrl+Shift+Tab, wh
 | --- | --- |
 | ++escape++ | Cancel a drag or what the tool is doing; then go back to the Select tool; then clear the selection |
 | ++delete++ | Delete the selection; Backspace does the same |
-| The arrow keys | Move the selected points 1 mm |
-| ++shift++ and the arrow keys | Move the selected points 10 mm |
+| The arrow keys | Move the selection 1 mm |
+| ++shift++ and the arrow keys | Move the selection 10 mm |
 | ++n++ | Show every label while held |
 | ++tab++ | Seam tool: go on to the other side of the seam |
 | ++shift+tab++ | Seam tool: go back to the first side |
@@ -96,7 +96,7 @@ On macOS, Cmd takes the place of Ctrl, except in Ctrl+Tab and Ctrl+Shift+Tab, wh
 | Drag with the middle button | Pan |
 | ++space++ and drag | Pan |
 | ++alt++ and click | Select the next of several lines in the same place; clicking again at the same spot does the same |
-| ++ctrl++ and drag | Move a point, note or curve handle that formulas place, adding to the formulas |
+| ++ctrl++ and drag | Move a point, note, curve handle or selection that formulas place, adding to the formulas |
 | ++shift++ and click | With the Curve tool, carry the last curve on through the point, as one curve path |
 | Right-click | With the Select tool, list everything under the pointer, to pick one; with a drawing tool, stop the line or curve |
 

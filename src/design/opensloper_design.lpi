@@ -237,6 +237,11 @@
         <UnitName Value="Sloper.Editor.SelectionEdits"/>
       </Unit>
       <Unit>
+        <Filename Value="../editor/sloper.editor.selectiondrag.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Editor.SelectionDrag"/>
+      </Unit>
+      <Unit>
         <Filename Value="../editor/sloper.editor.pieceview.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Editor.PieceView"/>

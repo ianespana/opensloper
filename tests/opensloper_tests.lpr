@@ -65,6 +65,7 @@ uses
   Sloper.Tests.RecentFiles,
   Sloper.Tests.RulerTicks,
   Sloper.Tests.CanvasInput,
+  Sloper.Tests.SelectionDrag,
   Sloper.Tests.SelectionEdits,
   Sloper.Tests.AppPaths,
   Sloper.Tests.Clipper,
