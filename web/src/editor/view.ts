@@ -23,6 +23,14 @@ function clamp(value: number, low: number, high: number): number {
   return Math.min(Math.max(value, low), high);
 }
 
+// The browser's pixels per inch, which it works out from the screen
+const PIXELS_PER_INCH = 96;
+
+// Pixels per mm for true size on a screen with this many pixels per inch
+export function trueScale(pixelsPerInch: number = PIXELS_PER_INCH): number {
+  return pixelsPerInch / 25.4;
+}
+
 export class ViewTransform {
   // Pixels per millimetre
   scale = 2;

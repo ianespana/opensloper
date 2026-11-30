@@ -189,8 +189,12 @@ resourcestring
     'then points nearest first, then edges nearest first, then pieces smallest first.';
   rsEditorPointRadius = 'How near a point must be, in mm';
   rsEditorEdgeRadius = 'How near an edge must be, in mm';
-  rsEditorObjectsReturns = '`objects`, their IDs; with a selection, `tip`, the selected callout whose tip is there, ' +
-    'or null, and `handle`, the handle of a selected curve there (`edge` and `field`, its length field), or null';
+  rsEditorObjectsReturns = '`objects`, their IDs';
+  rsEditorObjectsClick = 'For a click: `first`, `again` in the same place as the last click, which goes on to the next of ' +
+    'the edges there, or `all`, the next of everything there';
+  rsEditorObjectsAtReturns = '`objects`, their IDs; with a selection, `tip`, the selected callout whose tip is there, ' +
+    'or null, and `handle`, the handle of a selected curve there (`edge` and `field`, its length field), or null; for a ' +
+    'click, `clicked`, what it selects, or null, and `message`, which it is of several, or empty';
   rsEditorObjectsSelection = 'The selected objects'' IDs, whose callouts'' tips and curves'' handles lie over ' +
     'everything else; any gone since, as after an undo, are left out';
   rsEditorVariableAdd = 'Adds a variable as the Variables tab''s Add does: the next free name, with formula 0, as one ' +
@@ -583,6 +587,7 @@ const
   // The tools whose clicks snap, and every tool editor_tool_click takes
   SNAP_TOOL_NAMES: array[0..6] of string = ('point', 'line', 'curve', 'circle', 'rectangle', 'text', 'callout');
   CLICK_TOOL_NAMES: array[0..8] of string = ('point', 'line', 'curve', 'circle', 'rectangle', 'piece', 'notch', 'text', 'callout');
+  CLICK_KIND_NAMES: array[TClickKind] of string = ('first', 'again', 'all');
   SNAP_KIND_NAMES: array[TSnapKind] of string = ('free', 'point', 'crossing', 'edge', 'horizontal', 'vertical', 'offset');
   // The Variables tab's columns that can be edited, as TVariableColumn without the value
   VARIABLE_COLUMN_NAMES: array[0..2] of string = ('name', 'formula', 'description');
@@ -614,7 +619,7 @@ begin
     AddApiParam(Built, 'y', apNumber, True, rsEditorY);
     AddApiParam(Built, 'radius', apNumber, True, rsEditorRadius);
     AddApiParam(Built, 'anchor', apReference, False, rsEditorAnchor);
-    AddApiMethod(Built, 'editor_objects_at', rsEditorObjectsAt, rsEditorObjectsReturns, True);
+    AddApiMethod(Built, 'editor_objects_at', rsEditorObjectsAt, rsEditorObjectsAtReturns, True);
     AddApiParam(Built, 'x', apNumber, True, rsEditorX);
     AddApiParam(Built, 'y', apNumber, True, rsEditorY);
     AddApiParam(Built, 'pointRadius', apNumber, True, rsEditorPointRadius);
@@ -622,6 +627,7 @@ begin
     AddApiParam(Built, 'noteMargin', apNumber, False, rsEditorNoteMargin);
     AddApiParam(Built, 'fileName', apText, False, rsEditorFileName);
     AddApiParam(Built, 'selection', apReferences, False, rsEditorObjectsSelection);
+    AddApiParam(Built, 'click', apChoice, False, rsEditorObjectsClick, string.Join(', ', CLICK_KIND_NAMES));
     AddApiMethod(Built, 'editor_objects_in_box', rsEditorObjectsInBox, rsEditorObjectsReturns, True);
     AddApiParam(Built, 'minX', apNumber, True, rsEditorMinX);
     AddApiParam(Built, 'minY', apNumber, True, rsEditorMinY);
@@ -1203,8 +1209,8 @@ var
   PointRadius, EdgeRadius, NoteMargin: double;
   Handle: TCurveHandle;
   Answer: TJSONObject;
-  Selection: TStringArray;
-  TipKey: string;
+  Here, Selection: TStringArray;
+  TipKey, ClickKey, Message: string;
 begin
   At := Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y'));
   PointRadius := RequireNumber(Params, 'pointRadius');
@@ -1212,12 +1218,12 @@ begin
   NoteMargin := 0;
   OptionalNumber(Params, 'noteMargin', NoteMargin);
   // A note lies over whatever is under it
-  Answer := TJSONObject.Create(['objects', KeysToJSON(Concat(NotesAt(Document.Pattern, At, FieldValuesFor(Params), NoteMargin),
-    ObjectsAt(Document.Pattern, At, PointRadius, EdgeRadius)))]);
+  Here := Concat(NotesAt(Document.Pattern, At, FieldValuesFor(Params), NoteMargin), ObjectsAt(Document.Pattern, At, PointRadius, EdgeRadius));
+  Selection := ShownKeysParam(Params, 'selection');
+  Answer := TJSONObject.Create(['objects', KeysToJSON(Here)]);
   // A selected callout's tip or curve's handle lies over everything
   if Assigned(Params.Find('selection')) then
   begin
-    Selection := ShownKeysParam(Params, 'selection');
     TipKey := CalloutTipAt(Document.Pattern, Selection, At, PointRadius);
     if TipKey <> '' then
       Answer.Add('tip', KeyToJSON(TipKey))
@@ -1227,6 +1233,15 @@ begin
       Answer.Add('handle', TJSONObject.Create(['edge', KeyToJSON(Handle.EdgeKey), 'field', Handle.LengthField]))
     else
       Answer.Add('handle', TJSONNull.Create);
+  end;
+  if Assigned(Params.Find('click')) then
+  begin
+    ClickKey := ClickedKey(Document.Pattern, Here, Selection, TClickKind(ChoiceParam(Params, 'click', CLICK_KIND_NAMES)), Message);
+    if ClickKey <> '' then
+      Answer.Add('clicked', KeyToJSON(ClickKey))
+    else
+      Answer.Add('clicked', TJSONNull.Create);
+    Answer.Add('message', Message);
   end;
   Result := Answer;
 end;

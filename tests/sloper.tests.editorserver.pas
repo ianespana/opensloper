@@ -51,6 +51,7 @@ type
     procedure TestSnapToEdge;
     procedure TestSnapFree;
     procedure TestObjectsAt;
+    procedure TestObjectsAtClick;
     // An undo can take away what the canvas still has selected, for a
     // moment: what only shows things leaves it out rather than refusing (#133)
     procedure TestSelectionGoneByUndo;
@@ -399,6 +400,27 @@ begin
   Call('editor_objects_at', '{"x": 50, "y": 50, "pointRadius": 2, "edgeRadius": 2}');
   AssertEquals('inside, only the piece', 1, Answer.Arrays['objects'].Count);
   AssertEquals('the piece', IdFlap, Answer.Arrays['objects'].Integers[0]);
+end;
+
+procedure TTestEditorServer.TestObjectsAtClick;
+const
+  PLACE = '{"x": 50, "y": 0, "pointRadius": 2, "edgeRadius": 2, ';
+var
+  IdEdge, IdFlap: integer;
+begin
+  AddSquare;
+  IdFlap := IdOf('Flap');
+  Call('editor_objects_at', PLACE + '"selection": []}');
+  AssertFalse('no click, nothing clicked', Assigned(Answer.Find('clicked')));
+  IdEdge := Answer.Arrays['objects'].Integers[0];
+  Call('editor_objects_at', PLACE + '"selection": [], "click": "first"}');
+  AssertEquals('the edge', IdEdge, Answer.Integers['clicked']);
+  AssertEquals('the only edge, so none to go on to', '', Answer.Strings['message']);
+  Call('editor_objects_at', Format('%s"selection": [%d], "click": "all"}', [PLACE, IdEdge]));
+  AssertEquals('on to the piece', IdFlap, Answer.Integers['clicked']);
+  AssertTrue('in words', Pos('2 of 2', Answer.Strings['message']) > 0);
+  Call('editor_objects_at', '{"x": 500, "y": 500, "pointRadius": 2, "edgeRadius": 2, "click": "all"}');
+  AssertTrue('nothing there', Answer.Nulls['clicked']);
 end;
 
 procedure TTestEditorServer.TestSelectionGoneByUndo;

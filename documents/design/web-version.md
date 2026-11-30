@@ -60,7 +60,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_scene` | Everything to draw, in drawing order: the pattern's unit (which the rulers and grid count in); pieces with their grainline, fold, marking and notch strokes, label and chevrons; edges; seams with their sides; notes ready to draw; markers and points. Each with its state, lock, dimming and copies, and the slots of edges lying on others. A note comes with its lines (fields filled in), size, line height, font, box, frame and leader |
 | `editor_tables` | Tools, commands with icons and menus, shortcuts, roles and point types |
 | `editor_snap` | The snap for a place |
-| `editor_objects_at` | The objects at a place. Given the selection, also the selected callout's tip and curve's handle there, which lie over everything |
+| `editor_objects_at` | The objects at a place. Given the selection, also the selected callout's tip and curve's handle there, which lie over everything. For a `click` (first, again in the same place, or all), also what it selects, through the desktop's `ClickedKey` |
 | `editor_objects_in_box` | The objects in a box |
 | `editor_bounds` | The box round objects, to reveal or zoom to a selection |
 | `editor_handles` | The selected curves' handles: anchor, end, length field, and whether a formula or lock keeps it from a drag |
@@ -219,6 +219,8 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - Dependency arrows, as the desktop's: blue to what the hovered or selected objects read, and with the Dependents button on, purple to what reads them. `editor_label_keys` gives them with `links` (and `dependents`), from the shared `DependencyLinks`, since they follow the same selection and hover as the labels.
 - Selected seams, and pieces' direction.
 - Piece fills: tints and hatching of the piece's own colour or its material's, as the desktop's, from the look the scene gives each piece. The Piece Fills button hides and shows them, and Export SVG leaves them out while hidden.
+- The Zoom tool: a box, a click or a Shift+click. Zoom In, Zoom Out and True Size, by button and key. A browser tab may keep Ctrl+1, and True Size goes by the browser's 96 pixels an inch.
+- A click again in the same place goes on to the next edge there, and Alt+click to the next of everything there. The status bar says which it is of how many.
 - Problem halos: a faint red halo under each object the Problems tab lists, as the desktop's, under the hover and selection paint. The Problem Marks button hides and shows them.
 - The Annotations button hides and shows the notes. It is kept in the pattern's view, as on the desktop (`editor_show_annotations`), and follows the scene's `annotations`. The other two buttons last for the session until the web has preferences.
 - Notes are drawn in the browser's sans-serif, as the desktop canvas uses the system's font. Their boxes come from the engine, which in Wasm has no font files and estimates text widths, so a box may be a little wider or narrower than its text.
@@ -229,7 +231,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - The *Tools…* box on the toolbar runs the desktop's Arc and its Tools > Edge, Offset, Points and Markings commands on the selection, grouped as the menu is, with Go to Source, which brings what it selects into view (double-clicking a copy does it too), and Edit > Lock and Unlock. Like *Change point to…*, it is disabled while nothing is selected and goes back to its caption once a command is chosen.
 - The *Pieces…* box runs the View menu's piece commands on the selected pieces. It is marked while pieces are hidden or one is isolated, and its hint says how many or which (`hiddenPieces` and `isolated` in the scene). Escape with nothing selected leaves an isolated piece, as on the desktop.
 - Select Next and Previous, by button, or by the desktop's Ctrl+Tab where the browser passes it on: a browser tab keeps it, an installed app's window may not. They commit the field being typed in, stay on the object when it is refused, and put the cursor in the same row of the next object.
-- The toolbar's View toggles and these two show only their icons, so it keeps to two rows.
+- The toolbar's Edit buttons, zooms, View toggles and these two show only their icons, so it keeps to two rows.
 - Cut, Copy and Paste, by key and button. The fragment goes on the clipboard as text, so another tab or the desktop app (which takes a fragment from plain text) can paste it. The app keeps it too, for a browser that refuses the write. The paste key reads the clipboard from its paste event, the Paste button through the clipboard API, which the browser may ask about. In a text field they work on the text.
 - Open takes the pattern and measurement file together, matched by the name the pattern records. Then Measurements…, Save (in place or a download, as Files and storage says), Save as, Undo, Redo and Fit.
 - Examples opens the user guide's example patterns. They are copied from `docs/examples` into the site at build time and fetched with the measurement file each names beside it. They are our files, not users', so the site may hold them.

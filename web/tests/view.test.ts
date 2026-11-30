@@ -2,7 +2,15 @@
 // runs on Sloper.Editor.View, so the copy stays the same as the original
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { MAX_SCALE, MIN_SCALE, ViewTransform, ZOOM_STEP, type Rect2, type Vec2 } from '../src/editor/view.ts';
+import {
+  MAX_SCALE,
+  MIN_SCALE,
+  ViewTransform,
+  ZOOM_STEP,
+  trueScale,
+  type Rect2,
+  type Vec2,
+} from '../src/editor/view.ts';
 
 const TOLERANCE = 1e-6;
 
@@ -61,6 +69,11 @@ void test('zoom limits', () => {
   near('max', MAX_SCALE, transform.scale);
   transform.zoomAt(1e-12, { x: 0, y: 0 });
   near('min', MIN_SCALE, transform.scale);
+});
+
+void test('true scale', () => {
+  near('96 dpi', 96 / 25.4, trueScale(96));
+  near("the browser's", 96 / 25.4, trueScale());
 });
 
 void test('fit', () => {
