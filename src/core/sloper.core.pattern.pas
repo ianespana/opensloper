@@ -1220,7 +1220,7 @@ end;
 
 procedure TPattern.MakeCopies(Transform: TTransformObject; const Sources: TStringArray);
 var
-  Key, CopyKey: string;
+  Key, CopyKey, MarkerField: string;
   Node: TEvalNode;
   Edge: TEdgeObject;
   Point: TPointCopy;
@@ -1241,7 +1241,9 @@ begin
         if TPointObject(Node).Marker <> pmPlain then
         begin
           Point.SetMarker(TPointObject(Node).Marker);
-          Point.Field(MARKER_SIZE_FIELD).ParseStored(Node.Field(MARKER_SIZE_FIELD).StoredText);
+          for MarkerField in MARKER_FIELDS do
+            if Assigned(Point.Field(MarkerField)) then
+              Point.Field(MarkerField).ParseStored(Node.Field(MarkerField).StoredText);
         end;
         AddObjectNode(Point);
         PointCopies.Add(Key, Point);

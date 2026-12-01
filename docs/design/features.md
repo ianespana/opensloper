@@ -300,6 +300,10 @@ runs, and an **offset**, how far along that its middle is from the point.
 Set on a point by hand, it starts across and centred. Select the point or
 repeat to change them.
 
+A [copy](shaping.md#copies-that-follow-transforms) of the point has its own size, angle and offset, starting
+as the point's. Its slot turns with the copy, so its angle is the way it runs
+before that.
+
 ## In scripts and with Claude
 
 Each feature is a method of the [Automation API](../scripting/index.md),
