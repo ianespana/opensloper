@@ -84,6 +84,10 @@ type
     procedure TestRoundTripKeepsPosition;
     procedure TestRoundTripMirrorAndMove;
     procedure TestPieceFromOriginalAndCopy;
+    procedure TestCopiesButtonhole;
+    procedure TestButtonholeTurns;
+    procedure TestButtonholeMirrors;
+    procedure TestButtonholeCopiedTwice;
   end;
 
 implementation
@@ -743,6 +747,92 @@ begin
   AssertEquals('all four edges', 4, Length(Path));
   AssertNotNull('used by a piece', Transform);
   AssertTrue('the side stays', Side.State = esValid);
+end;
+
+// A point with a buttonhole at 30 degrees, 3 mm along, and its one copy
+function CopyButtonhole(Pattern: TPattern; const Source: string; Spec: TTransformSpec): TPointCopy;
+var
+  Transform: TTransformObject;
+begin
+  Spec.Sources := [Source];
+  Transform := Pattern.AddTransform(Spec);
+  Pattern.Evaluate;
+  Result := TPointCopy(Pattern.CopiesOf(Transform)[0]);
+end;
+
+function ButtonholeSource(Pattern: TPattern): string;
+begin
+  Result := Pattern.AddFreePoint('Hole', '10', '0').Key;
+  Pattern.SetMarker(Result, pmButtonhole, '20');
+  Pattern.SetFormula(Pattern.FindNode(Result), MARKER_ANGLE_FIELD, '30');
+  Pattern.SetFormula(Pattern.FindNode(Result), MARKER_OFFSET_FIELD, '3');
+end;
+
+procedure TTestTransform.TestCopiesButtonhole;
+var
+  Spec: TTransformSpec;
+  Item: TPointCopy;
+begin
+  Spec := Default(TTransformSpec);
+  Spec.Kind := tkMove;
+  Spec.DX := '50';
+  Spec.DY := '0';
+  Item := CopyButtonhole(FPattern, ButtonholeSource(FPattern), Spec);
+  AssertTrue(Item.Message, Item.State = esValid);
+  AssertEquals('30', FPattern.FormulaText(Item, MARKER_ANGLE_FIELD));
+  AssertEquals('3', FPattern.FormulaText(Item, MARKER_OFFSET_FIELD));
+  AssertNear('size', 20, Item.MarkerSize);
+  AssertNear('angle', 30, Item.MarkerAngle);
+  AssertNear('offset', 3, Item.MarkerOffset);
+end;
+
+// The slot turns with its copy, and goes on following the transform
+procedure TTestTransform.TestButtonholeTurns;
+var
+  Spec: TTransformSpec;
+  Item: TPointCopy;
+begin
+  Spec := Default(TTransformSpec);
+  Spec.Kind := tkRotate;
+  Spec.Pivot := FPattern.AddFreePoint('Pivot', '0', '0').Key;
+  Spec.Angle := '90';
+  Item := CopyButtonhole(FPattern, ButtonholeSource(FPattern), Spec);
+  AssertTrue(Item.Message, Item.State = esValid);
+  AssertNear('angle', 120, Item.MarkerAngle);
+  AssertTrue(FPattern.SetFormula(FPattern.FindNode(Item.TransformKey), 'angle', '40'));
+  FPattern.Evaluate;
+  AssertNear('follows', 70, Item.MarkerAngle);
+end;
+
+procedure TTestTransform.TestButtonholeMirrors;
+var
+  Spec: TTransformSpec;
+  Item: TPointCopy;
+begin
+  Spec := Default(TTransformSpec);
+  Spec.Kind := tkMirror;
+  Spec.AxisA := FPattern.AddFreePoint('Top', '0', '0').Key;
+  Spec.AxisB := FPattern.AddFreePoint('Bottom', '0', '100').Key;
+  Item := CopyButtonhole(FPattern, ButtonholeSource(FPattern), Spec);
+  AssertTrue(Item.Message, Item.State = esValid);
+  AssertNear('angle', 150, Item.MarkerAngle);
+  AssertNear('runs the same way from the point', 3, Item.MarkerOffset);
+end;
+
+procedure TTestTransform.TestButtonholeCopiedTwice;
+var
+  Spec: TTransformSpec;
+  First, Second: TPointCopy;
+begin
+  Spec := Default(TTransformSpec);
+  Spec.Kind := tkRotate;
+  Spec.Pivot := FPattern.AddFreePoint('Pivot', '0', '0').Key;
+  Spec.Angle := '90';
+  First := CopyButtonhole(FPattern, ButtonholeSource(FPattern), Spec);
+  Spec.Angle := '20';
+  Second := CopyButtonhole(FPattern, First.Key, Spec);
+  AssertTrue(Second.Message, Second.State = esValid);
+  AssertNear('angle', 140, Second.MarkerAngle);
 end;
 
 initialization

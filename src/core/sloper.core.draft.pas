@@ -121,8 +121,10 @@ type
   private
     FName: string;
     FMarker: TPointMarker;
-    FMarkerSize, FMarkerAngle, FMarkerOffset: double;
+    FMarkerSize, FMarkerOffset: double;
     FLocked: boolean;
+  protected
+    FMarkerAngle: double;
   public
     function DisplayName: string; override;
     // By the field's name, as points, edges and transforms use them

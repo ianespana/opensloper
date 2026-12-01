@@ -280,7 +280,7 @@ Preferences → Design → Line Styles sets the screen colour, line pattern and 
 | Match dot | Matching points between pieces | A small dot | 3 mm |
 | Buttonhole | Buttonholes | A slot its size long with a bar tack across each end; cut as a slit by machines; hidden under its button in the Garment tab | 18 mm |
 
-The marker and its size (`markerSize`, a formula) belong to the point, not its pieces. A buttonhole also has `markerAngle`, the way its slot runs, and `markerOffset`, how far along that its middle is from the point, so a horizontal hole can start just past the centre front; both are formulas, start at 0 (across, centred) and exist only while the marker is a buttonhole. Buttonholes are a marker rather than an edge role so that a repeat carries them, and the number of buttons stays a formula. A repeat's marker applies to all its points; a copy keeps its source's. A hole on a fold line makes the piece invalid.
+The marker and its size (`markerSize`, a formula) belong to the point, not its pieces. A buttonhole also has `markerAngle`, the way its slot runs, and `markerOffset`, how far along that its middle is from the point, so a horizontal hole can start just past the centre front; both are formulas, start at 0 (across, centred) and exist only while the marker is a buttonhole. Buttonholes are a marker rather than an edge role so that a repeat carries them, and the number of buttons stays a formula. A repeat's marker applies to all its points; a copy keeps its source's. A copied buttonhole has its own formulas, starting as its source's, and its slot turns with the transform: `markerAngle` is the way it runs before that. A hole on a fold line makes the piece invalid.
 
 ### Automatic piece assignment
 

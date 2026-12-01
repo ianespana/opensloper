@@ -43,6 +43,9 @@ Changed, Fixed and Removed under each version.
 
 ### Fixed
 
+- A rotated, mirrored or moved copy of a point with a buttonhole no longer
+  fails: it has the buttonhole's angle and offset, and its slot turns with the
+  copy (#75).
 - Changing the type of a point with a buttonhole keeps the buttonhole's angle
   and offset (#216).
 - The arrow keys no longer move a point twice when the point it is offset from

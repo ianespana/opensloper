@@ -86,6 +86,9 @@ type
     constructor Create(const AKey, ATransformKey, ASource: string);
     function InputKeys: TStringArray; override;
     function Compute(Context: TEvalContext): TEvalState; override;
+    // A buttonhole's slot turns with the copy: its angle's formula is the
+    // way it runs before the transform
+    function ComputeExtras(Context: TEvalContext): TEvalState; override;
     property TransformKey: string read FTransformKey;
     property Source: string read FSource;
   end;
@@ -335,6 +338,30 @@ begin
   SetLength(Result, 2);
   Result[0] := FTransformKey;
   Result[1] := FSource;
+end;
+
+// Angle as the copy's transform turns it, after those of the copies it copies
+function TurnedAngle(Context: TEvalContext; Copied: TPointCopy; Angle: double): double;
+var
+  Node: TEvalNode;
+  Map: TAffine2;
+begin
+  Result := Angle;
+  Node := Context.FindNode(Copied.Source);
+  if Node is TPointCopy then
+    Result := TurnedAngle(Context, TPointCopy(Node), Result);
+  Node := Context.FindNode(Copied.TransformKey);
+  if not (Node is TTransformObject) then
+    Exit;
+  Map := TTransformObject(Node).Map;
+  Result := NormalizeAngle(AngleBetween(Map.Apply(Vec2(0, 0)), Map.Apply(PolarPoint(Vec2(0, 0), 1, Result))));
+end;
+
+function TPointCopy.ComputeExtras(Context: TEvalContext): TEvalState;
+begin
+  Result := inherited ComputeExtras(Context);
+  if (Result = esValid) and (Marker = pmButtonhole) then
+    FMarkerAngle := TurnedAngle(Context, Self, FMarkerAngle);
 end;
 
 function TPointCopy.Compute(Context: TEvalContext): TEvalState;
