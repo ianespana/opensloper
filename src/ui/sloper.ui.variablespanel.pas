@@ -60,7 +60,8 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.Evaluator, Sloper.Core.Variables, Sloper.Editor.ObjectList, Sloper.Editor.PanelEdits, Sloper.UI.Spacing;
+  Forms, Sloper.Core.DeleteInUse, Sloper.Core.Evaluator, Sloper.Core.Variables, Sloper.Editor.ObjectList, Sloper.Editor.PanelEdits,
+  Sloper.UI.DeleteDialog, Sloper.UI.Spacing;
 
 constructor TVariablesPanel.Create(AOwner: TComponent);
 
@@ -153,10 +154,13 @@ end;
 procedure TVariablesPanel.DeleteRequested;
 var
   Reason: string;
+  InUse: TInUseChoice;
 begin
   if not Assigned(Document) or (Length(Selection) = 0) then
     Exit;
-  if DeleteVariableStep(Document, Selection[0], Reason) then
+  if not AskDelete(GetParentForm(Self), Document.Pattern, [Selection[0]], InUse) then
+    Exit;
+  if DeleteVariableStep(Document, Selection[0], Reason, InUse) then
     ChooseKeys(nil)
   else
     ShowMessageText(Reason);

@@ -62,6 +62,7 @@ const
   // the centre front
   MARKER_ANGLE_FIELD = 'markerAngle';
   MARKER_OFFSET_FIELD = 'markerOffset';
+  MARKER_FIELDS: array[0..2] of string = (MARKER_SIZE_FIELD, MARKER_ANGLE_FIELD, MARKER_OFFSET_FIELD);
   // The bar tack across each end of a buttonhole as drawn, in mm
   BUTTONHOLE_BAR = 3;
   // As written in pattern files and the Automation API

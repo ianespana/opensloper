@@ -628,6 +628,29 @@ try {
   await page.keyboard.press('s');
   await page.keyboard.press('Escape');
   await waitForData(page, 'selection', '');
+  // Deleting a point a line runs from asks first: Cancel leaves it, Detach
+  // keeps the line's other end, and Delete All takes it too
+  await page.mouse.click(at.x, at.y);
+  await waitForData(page, 'selection', added);
+  await page.keyboard.press('Delete');
+  await page.waitForSelector('.delete-dialog[open]', { timeout: TIMEOUT_MS });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('.delete-dialog') === null, { timeout: TIMEOUT_MS });
+  assert.equal(await bodyData(page, 'undo'), drawn, 'cancelled');
+  const deleteAs = async (choice: string): Promise<void> => {
+    await page.keyboard.press('Delete');
+    await page.waitForSelector('.delete-dialog[open]', { timeout: TIMEOUT_MS });
+    await page.click(`.delete-dialog button[data-choice="${choice}"]`);
+    await waitForData(page, 'undo', 'Delete');
+    await pressWithMod(page, 'z');
+    await waitForData(page, 'undo', drawn);
+    await page.mouse.click(at.x, at.y);
+    await waitForData(page, 'selection', added);
+  };
+  await deleteAs('detach');
+  await deleteAs('delete');
+  await page.keyboard.press('Escape');
+  await waitForData(page, 'selection', '');
   const dragLine = async (): Promise<void> => {
     await page.mouse.move(at.x + 40, at.y);
     await page.mouse.down();

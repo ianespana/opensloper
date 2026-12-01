@@ -43,6 +43,7 @@ import {
   type CanvasToolHandler,
   type CanvasToolHost,
 } from './canvasTools.ts';
+import { askDelete } from './deleteDialog.ts';
 import { LatestOnly } from './latestOnly.ts';
 import { NoteEditor } from './noteEditor.ts';
 import {
@@ -390,13 +391,17 @@ export class PatternCanvas implements CanvasToolHost {
     return { minX, minY, maxX, maxY };
   }
 
-  // The Delete key, as Edit > Delete on the desktop: refused with the reason
-  // while something uses what is selected
+  // The Delete key, as Edit > Delete on the desktop: asks what to do when
+  // something uses what is selected
   async deleteSelection(): Promise<void> {
     if (this.selection.size === 0 || this.mode !== 'idle') {
       return;
     }
-    this.applyEdit(await this.document.call('editor_delete', { selection: this.selectionParams() }));
+    const selection = this.selectionParams();
+    const inUse = await askDelete(this.document, selection);
+    if (inUse !== undefined) {
+      this.applyEdit(await this.document.call('editor_delete', { selection, inUse }));
+    }
   }
 
   // The arrow keys, in mm: the selection as one shape, or the one field whose

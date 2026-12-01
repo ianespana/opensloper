@@ -98,6 +98,7 @@ type
     procedure TestRenameKeepsReferences;
     procedure TestRenameRefused;
     procedure TestDeleteRefusedWhileUsed;
+    procedure TestDeleteInUse;
     procedure TestDelete;
     procedure TestUndoRedo;
     procedure TestNothingToUndo;
@@ -940,6 +941,27 @@ begin
   AssertEquals(RPC_REFUSED, ErrorCode);
   AssertTrue('says what uses it', Pos('B', ErrorText) > 0);
   AssertNotNull(ObjectNamed('A'));
+end;
+
+procedure TTestAPI.TestDeleteInUse;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "P", "x": 0, "y": 0}');
+  Call('add_point', '{"type": "offsetPoint", "name": "Q", "base": "P", "mode": "cartesian", "dx": 5, "dy": 0}');
+  Call('add_edge', '{"type": "line", "start": "P", "end": "Q"}');
+  Call('delete', '{"name": "P", "inUse": "detach"}');
+  AssertEquals('the point and its line', 2, Answer.Arrays['deleted'].Count);
+  AssertEquals('P', Answer.Arrays['deleted'].Objects[0].Strings['name']);
+  AssertEquals(1, Answer.Arrays['detached'].Count);
+  AssertEquals('Q', Answer.Arrays['detached'].Objects[0].Strings['name']);
+  Call('undo');
+  Call('delete', '{"name": "P", "inUse": "delete"}');
+  AssertEquals(3, Answer.Arrays['deleted'].Count);
+  Call('add_point', '{"type": "freePoint", "name": "R", "x": 0, "y": 0}');
+  Call('delete', '{"name": "R"}');
+  AssertEquals('R', Answer.Arrays['deleted'].Objects[0].Strings['name']);
+  Call('add_point', '{"type": "freePoint", "name": "S", "x": 0, "y": 0}');
+  Call('delete', '{"name": "S", "inUse": "maybe"}');
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
 end;
 
 procedure TTestAPI.TestSetLocked;

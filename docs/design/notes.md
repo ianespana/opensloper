@@ -49,8 +49,9 @@ from that instead.
 | Style | Bold, italic, or both |
 | Scale | A stamp only: how much bigger than its true size it is drawn; 1 unless you change it |
 
-A point, edge or piece cannot be deleted while a note hangs from it: make the
-note free first, or delete it.
+When a point, edge or piece a note hangs from is deleted, the box that
+[asks what to do](index.md#deleting-what-is-in-use) keeps the note: it becomes
+free, where it was.
 
 ## Fonts
 

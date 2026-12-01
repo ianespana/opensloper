@@ -142,7 +142,14 @@ resourcestring
   rsApiSetFormulaFormula = 'The new formula';
   rsApiRename = 'Renames an object or variable; formulas that use it follow.';
   rsApiRenameNewName = 'The new name';
-  rsApiDelete = 'Deletes an object or variable that nothing uses.';
+  rsApiDelete = 'Deletes an object or variable. When others use it, inUse says what to do.';
+  rsApiDeleteInUse = 'When others use it: refuse (the default); delete, which deletes all that reads it too, but keeps ' +
+    'notes, made free, and pieces whose outline stays whole; or detach, which keeps its users where they are: an offset point ' +
+    'becomes an offset from the base before it, any other point a free point, and a formula takes the value it read. What ' +
+    'cannot do without it, such as a line that ends there, is deleted. detach is refused for a piece''s outline and for ' +
+    'a seam''s piece.';
+  rsApiDeleteReturns = '`deleted` and `detached`, the objects deleted and those kept but changed, each an `id` and `name`, ' +
+    'with the members `open` gives';
   rsApiSetLocked = 'Locks or unlocks an object. A locked object cannot be moved, edited or deleted, but its formulas ' +
     'still run, so it follows what it uses; a change that would alter it is refused.';
   rsApiSetLockedLocked = 'true to lock, false to unlock';
@@ -466,7 +473,7 @@ implementation
 
 uses
   Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Note, Sloper.Core.Materials, Sloper.Core.Units, Sloper.Core.Features,
-  Sloper.Core.Pattern, Sloper.Core.TypeChange;
+  Sloper.Core.DeleteInUse, Sloper.Core.Pattern, Sloper.Core.TypeChange;
 
 var
   Table: TApiMethodArray;
@@ -613,8 +620,9 @@ begin
   Method('rename', agObjects, rsApiRename, rsApiReturnsObject);
   Target;
   P('newName', apText, True, rsApiRenameNewName);
-  Method('delete', agObjects, rsApiDelete, rsApiReturnsDocument);
+  Method('delete', agObjects, rsApiDelete, rsApiDeleteReturns);
   Target;
+  P('inUse', apChoice, False, rsApiDeleteInUse, string.Join(', ', IN_USE_CHOICE_NAMES));
   Method('set_locked', agObjects, rsApiSetLocked, rsApiReturnsObject);
   Target;
   P('locked', apFlag, True, rsApiSetLockedLocked);

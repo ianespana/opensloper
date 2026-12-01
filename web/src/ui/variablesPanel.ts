@@ -6,6 +6,7 @@
 import type { PatternDocument } from '../document/patternDocument.ts';
 import { booleanField, idField, recordsField, stringField } from '../engine/replies.ts';
 import { stateField } from '../editor/scene.ts';
+import { askDelete } from './deleteDialog.ts';
 import { ListPanel, type CellCommit, type ListPanelEvents, type ListPanelRow } from './listPanel.ts';
 
 export interface VariablesPanelEvents extends ListPanelEvents {
@@ -77,16 +78,19 @@ export class VariablesPanel extends ListPanel {
     if (key === undefined) {
       return;
     }
-    this.document
-      .call('editor_variable_delete', { id: Number(key) })
-      .then(() => {
-        this.showSelection([]);
-        this.events.select([]);
-        return undefined;
-      })
-      .catch((error: unknown) => {
-        this.report(error);
-      });
+    this.deleteVariable(Number(key)).catch((error: unknown) => {
+      this.report(error);
+    });
+  }
+
+  private async deleteVariable(id: number): Promise<void> {
+    const inUse = await askDelete(this.document, [id]);
+    if (inUse === undefined) {
+      return;
+    }
+    await this.document.call('editor_variable_delete', { id, inUse });
+    this.showSelection([]);
+    this.events.select([]);
   }
 
   // The new row is there once the rows come back after the change, and its name is opened to type

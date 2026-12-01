@@ -157,6 +157,11 @@
         <UnitName Value="Sloper.UI.SuggestSeams"/>
       </Unit>
       <Unit>
+        <Filename Value="../ui/sloper.ui.deletedialog.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.UI.DeleteDialog"/>
+      </Unit>
+      <Unit>
         <Filename Value="../core/sloper.core.transform.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Core.Transform"/>
@@ -395,6 +400,11 @@
         <Filename Value="../editor/sloper.editor.paneledits.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Editor.PanelEdits"/>
+      </Unit>
+      <Unit>
+        <Filename Value="../editor/sloper.editor.deletechoice.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Editor.DeleteChoice"/>
       </Unit>
       <Unit>
         <Filename Value="../editor/sloper.editor.propertyrows.pas"/>

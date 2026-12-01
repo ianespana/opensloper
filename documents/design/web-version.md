@@ -75,7 +75,8 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | --- | --- |
 | `editor_tool_snap`, `editor_tool_click` | A tool's snap and click (`ToolEdits`) |
 | `editor_seam_pick`, `editor_seam_make` | The Seam tool |
-| `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted |
+| `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted, unless `inUse` says what to do |
+| `editor_delete_plan` | What the delete box says (`DeleteChoice`), for objects or a variable; changes nothing |
 | `editor_nudge` | The arrow keys (`NudgeSelection`): the selection by `dx` and `dy`, a run of them one undo step; with `field`, that field of the one selected point |
 | `editor_convert_point` | Tools > Points > Change To (`ConvertPointSelection`): the first selected point, placed from the rest. The type comes from the toolbar's *Change point to…* box, filled from `editor_tables`' `pointTypes` |
 | `editor_selection_command` | The Tools menu's commands that need only the selection (`RunSelectionCommand`): Arc, Split Edge, Round Corner, Change to Line and Curve, the four Offsets, Merge and Break Point, Repeat Points, the Markings, Go to Source, and Edit > Lock and Unlock. Arc takes the role box's `role`. Named, captioned and grouped in `editor_tables`' `selectionCommands`, which fill the toolbar's *Tools…* box |
@@ -228,7 +229,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 
 **Commands:**
 
-- Delete or Backspace deletes the selection, as do the Objects tab and the Delete button, disabled while nothing is selected.
+- Delete or Backspace deletes the selection, as do the Objects tab and the Delete button, disabled while nothing is selected. What is in use is asked about in a box (`ui/deleteDialog.ts`), as on the desktop; the Variables tab's Delete asks too.
 - The *Tools…* box on the toolbar runs the desktop's Arc and its Tools > Edge, Offset, Points and Markings commands on the selection, grouped as the menu is, with Go to Source, which brings what it selects into view (double-clicking a copy does it too), and Edit > Lock and Unlock. Like *Change point to…*, it is disabled while nothing is selected and goes back to its caption once a command is chosen.
 - The *Pieces…* box runs the View menu's piece commands on the selected pieces. It is marked while pieces are hidden or one is isolated, and its hint says how many or which (`hiddenPieces` and `isolated` in the scene). Escape with nothing selected leaves an isolated piece, as on the desktop.
 - Select Next and Previous, by button, or by the desktop's Ctrl+Tab where the browser passes it on: a browser tab keeps it, an installed app's window may not. They commit the field being typed in, stay on the object when it is refused, and put the cursor in the same row of the next object.
