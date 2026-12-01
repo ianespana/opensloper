@@ -22,6 +22,7 @@ import type {
   Tables,
 } from '../editor/scene.ts';
 import { DEFAULT_GRID_STEPS, gridSpacing, MILLIMETRES_PER_UNIT, type MeasureUnit } from '../editor/rulerTicks.ts';
+import type { EndGrip } from '../editor/endGrips.ts';
 import type { Rect2, Vec2, ViewTransform } from '../editor/view.ts';
 
 // Screen pixels
@@ -31,6 +32,8 @@ const COINCIDENT_GAP = 3;
 const SNAP_MARKER_SIZE = 6;
 // A curve's handle, and how much larger the one under the cursor is
 const HANDLE_RADIUS = 4;
+// Half an end grip's side
+const GRIP_SIZE = 4;
 const HANDLE_HOVER_GROWTH = 1.5;
 // A copied point's diamond reaches this many dot radii from its centre
 const DIAMOND_SCALE = 1.6;
@@ -194,6 +197,9 @@ export interface PaintState {
   // The selected curves' handles, and the one under the cursor
   handles: readonly CurveHandle[];
   hoverHandle: HandleRef | undefined;
+  // The grips of the selected edge's ends, and the edge as it would be while one is dragged
+  endGrips: readonly EndGrip[];
+  reconnect: readonly Vec2[];
   // A selected callout shows a handle on its tip, for dragging it
   tipHandles: boolean;
   // The callout whose tip is being dragged, where it snapped and its leader there
@@ -499,6 +505,36 @@ export class PatternPainter {
         break;
     }
     context.stroke();
+  }
+
+  // The squares just inside a selected edge's ends, and the edge as it would
+  // be with its end where it is dragged
+  drawEndGrips(): void {
+    const { endGrips, reconnect, view } = this.paintState();
+    const context = this.context;
+    context.strokeStyle = css(SELECTED_INK);
+    context.lineWidth = 1.5;
+    context.setLineDash([]);
+    context.fillStyle = css(PAPER);
+    for (const grip of endGrips) {
+      const at = view.toScreen(grip.at);
+      context.beginPath();
+      context.rect(at.x - GRIP_SIZE, at.y - GRIP_SIZE, 2 * GRIP_SIZE, 2 * GRIP_SIZE);
+      context.fill();
+      context.stroke();
+    }
+    context.setLineDash(CONSTRUCTION_DASH.map((length) => length * context.lineWidth));
+    context.beginPath();
+    for (const [index, place] of reconnect.entries()) {
+      const at = view.toScreen(place);
+      if (index === 0) {
+        context.moveTo(at.x, at.y);
+      } else {
+        context.lineTo(at.x, at.y);
+      }
+    }
+    context.stroke();
+    context.setLineDash([]);
   }
 
   // Each selected curve's tangent lines. A handle set by a formula is hollow,

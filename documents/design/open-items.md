@@ -29,7 +29,6 @@ Agreed, but not built.
 
 - **Transforms** (#49): a live ghost while dragging, and snapping to existing angles.
 - **Editing as in professional CAD.** Editing a drawn draft should be as direct as in a CAD program.
-  - **Reconnecting a line's end to another point** (#217). Now the line has to be deleted and drawn again.
   - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
     - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.
     - `TPattern.ReplaceInPath`, which the Dart feature uses, does most of it.
@@ -43,9 +42,8 @@ Agreed, but not built.
 
   | Step | Work | With it from #222 |
   | --- | --- | --- |
-  | 1 | #217 Reconnecting a line's end | |
-  | 2 | #218 Curve path nodes | |
-  | 3 | #49 Transform ghost | Move, Rotate and Mirror Copy |
+  | 1 | #218 Curve path nodes | |
+  | 2 | #49 Transform ghost | Move, Rotate and Mirror Copy |
 
 - **Preferences in the web editor**: the grid's step per unit, whether the rulers show (for now they show at each start) and printer calibration.
   - They wait for web accounts (see Roadmap), as they are saved in the user's account. Until then the web apps have no preferences.

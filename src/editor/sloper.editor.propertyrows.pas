@@ -84,6 +84,8 @@ const
   PROPERTY_ROW_NAME = 'name';
   PROPERTY_ROW_LOCKED = 'locked';
   PROPERTY_ROW_ROLE = 'role';
+  PROPERTY_ROW_START_POINT = 'startPoint';
+  PROPERTY_ROW_END_POINT = 'endPoint';
   PROPERTY_ROW_MARKED_ON = 'markedOn';
   PROPERTY_ROW_MARKER = 'marker';
   PROPERTY_ROW_FROM = 'from';
@@ -215,6 +217,14 @@ function PointMeasureChoices: TStringArray;
 // The Measured from row's items: the edge's start, then its end, each with
 // its point's name, or none when the edge is not found
 function PointMeasureEndChoices(Pattern: TPattern; Point: TAlongEdgePoint): TStringArray;
+// The points an edge's end can be given, the one it has among them, and their names
+function EdgeEndKeys(Pattern: TPattern): TStringArray;
+function EdgeEndChoices(Pattern: TPattern): TStringArray;
+// Whether the edge has a row for that end, and the end's place in EdgeEndKeys
+function HasEndRow(Pattern: TPattern; Edge: TEdgeObject; AtStart: boolean): boolean;
+function EdgeEndIndex(Pattern: TPattern; Edge: TEdgeObject; AtStart: boolean): integer;
+// Moves the edge's end to the point at Choice in EdgeEndKeys
+function SetEdgeEndStep(Document: TPatternDocument; Node: TEvalNode; AtStart: boolean; Choice: integer; out Reason: string): boolean;
 function SetEdgeRoleStep(Document: TPatternDocument; Node: TEvalNode; Role: TEdgeRole; out Reason: string): boolean;
 function SetMarkerStep(Document: TPatternDocument; Node: TEvalNode; Marker: TPointMarker; out Reason: string): boolean;
 function SetRepeatEndsStep(Document: TPatternDocument; Node: TEvalNode; Include: boolean; out Reason: string): boolean;
@@ -274,6 +284,8 @@ resourcestring
   rsPropType = 'Type';
   rsPropName = 'Name';
   rsPropRole = 'Role';
+  rsPropStartPoint = 'Start';
+  rsPropEndPoint = 'End';
   rsPropRepeatFrom = 'From';
   rsPropRepeatTo = 'To';
   rsPropRepeatEdge = 'Along';
@@ -422,7 +434,7 @@ implementation
 
 uses
   Math, Sloper.Core.EvalTypes, Sloper.Core.Transform, Sloper.Core.PatternMaterials, Sloper.Editor.ObjectList,
-  Sloper.Editor.PropertyText, Sloper.Core.Stamp;
+  Sloper.Editor.EndGrips, Sloper.Editor.PropertyText, Sloper.Editor.SelectionEdits, Sloper.Core.Stamp;
 
 function PropertyKey(Pattern: TPattern; const Key: string): string;
 var
@@ -724,6 +736,10 @@ begin
       end;
     spRows:
     begin
+      if HasEndRow(Pattern, Edge, True) then
+        Builder.AddChoice(PROPERTY_ROW_START_POINT, rsPropStartPoint, EdgeEndChoices(Pattern), EdgeEndIndex(Pattern, Edge, True));
+      if HasEndRow(Pattern, Edge, False) then
+        Builder.AddChoice(PROPERTY_ROW_END_POINT, rsPropEndPoint, EdgeEndChoices(Pattern), EdgeEndIndex(Pattern, Edge, False));
       Builder.AddChoice(PROPERTY_ROW_ROLE, rsPropRole, RoleChoices, Ord(Edge.Role));
       Builder.Add(PROPERTY_ROW_MARKED_ON, prkText, rsPropMarkedOn, MarkedOnText(Pattern, Edge));
     end;
@@ -873,6 +889,47 @@ begin
   for Index := 0 to High(Piece.Path) do
     if Piece.Path[Index].AllowanceEnd = Value then
       Insert(Index, Result, Length(Result));
+end;
+
+// A choice's index outside the choices
+function BadChoice(Value, Count: integer; out Reason: string): boolean;
+begin
+  Result := (Value < 0) or (Value >= Count);
+  if Result then
+    Reason := rsPropNoChoice
+  else
+    Reason := '';
+end;
+
+function EdgeEndKeys(Pattern: TPattern): TStringArray;
+var
+  Point: TPointObject;
+begin
+  Result := nil;
+  for Point in Pattern.AllPoints do
+    Insert(Point.Key, Result, Length(Result));
+end;
+
+function EdgeEndChoices(Pattern: TPattern): TStringArray;
+var
+  Point: TPointObject;
+begin
+  Result := nil;
+  for Point in Pattern.AllPoints do
+    Insert(Point.DisplayName, Result, Length(Result));
+end;
+
+function HasEndRow(Pattern: TPattern; Edge: TEdgeObject; AtStart: boolean): boolean;
+begin
+  Result := HasGrip(Pattern, Edge, AtStart);
+end;
+
+function EdgeEndIndex(Pattern: TPattern; Edge: TEdgeObject; AtStart: boolean): integer;
+begin
+  if AtStart then
+    Result := IndexOfText(EdgeEndKeys(Pattern), Edge.StartKey)
+  else
+    Result := IndexOfText(EdgeEndKeys(Pattern), Edge.EndKey);
 end;
 
 function GrainPointKeys(Pattern: TPattern): TStringArray;
@@ -1252,6 +1309,25 @@ begin
     [TOffsetPoint(Node).Base], Mode)), Reason);
 end;
 
+function SetEdgeEndStep(Document: TPatternDocument; Node: TEvalNode; AtStart: boolean; Choice: integer; out Reason: string): boolean;
+var
+  Keys: TStringArray;
+  Edit: TSelectionEdit;
+begin
+  Reason := '';
+  Keys := EdgeEndKeys(Document.Pattern);
+  if not (Node is TEdgeObject) then
+    Exit(Refuse(Reason));
+  if BadChoice(Choice, Length(Keys), Reason) then
+    Exit(False);
+  if Choice = EdgeEndIndex(Document.Pattern, TEdgeObject(Node), AtStart) then
+    Exit(True);
+  Edit := ReconnectPointStep(Document, Node.Key, AtStart, Keys[Choice]);
+  // A gap it opened in a piece is said too, though the step is made
+  Reason := Edit.Message;
+  Result := Edit.Done;
+end;
+
 function SetEdgeRoleStep(Document: TPatternDocument; Node: TEvalNode; Role: TEdgeRole; out Reason: string): boolean;
 begin
   Reason := '';
@@ -1294,16 +1370,6 @@ begin
   Document.BeginChange(rsPropFlipSeam);
   TSeamObject(Node).Reversed := not TSeamObject(Node).Reversed;
   Result := FinishStep(Document, True, Reason);
-end;
-
-// A choice's index outside the choices
-function BadChoice(Value, Count: integer; out Reason: string): boolean;
-begin
-  Result := (Value < 0) or (Value >= Count);
-  if Result then
-    Reason := rsPropNoChoice
-  else
-    Reason := '';
 end;
 
 function SetCutStep(Document: TPatternDocument; Node: TEvalNode; Count: integer; Mirrored: boolean; out Reason: string;
@@ -1795,6 +1861,8 @@ begin
     if not BadChoice(Value, Ord(High(TEdgeRole)) + 1, Reason) then
       Result := SetEdgeRoleStep(Document, Node, TEdgeRole(Value), Reason);
   end
+  else if (RowId = PROPERTY_ROW_START_POINT) or (RowId = PROPERTY_ROW_END_POINT) then
+    Result := SetEdgeEndStep(Document, Node, RowId = PROPERTY_ROW_START_POINT, Value, Reason)
   else if RowId = PROPERTY_ROW_MARKER then
   begin
     if not BadChoice(Value, Ord(High(TPointMarker)) + 1, Reason) then

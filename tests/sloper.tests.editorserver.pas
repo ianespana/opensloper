@@ -83,6 +83,8 @@ type
     procedure TestSeamTool;
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
+    procedure TestReconnectDrag;
+    procedure TestReconnectRow;
     procedure TestDeleteSelection;
     procedure TestDeleteInUse;
     procedure TestDeleteVariableInUse;
@@ -1338,6 +1340,59 @@ begin
   Call('editor_label_keys', '{"selection":["A"],"links":true,"dependents":true}');
   AssertEquals('only the offset, not the lines ending at A', 1, Answer.Arrays['links'].Count);
   AssertTrue(Answer.Arrays['links'].Objects[0].Booleans['dependent']);
+end;
+
+procedure TTestEditorServer.TestReconnectDrag;
+var
+  Line: string;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "A", "x": 0, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "B", "x": 100, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "C", "x": 30, "y": 60}');
+  Call('add_edge', '{"type": "line", "start": "A", "end": "B"}');
+  Line := IntToStr(IdOf('Line_A_B'));
+  Call('editor_handles', '{"selection": [' + Line + ']}');
+  AssertEquals(2, Answer.Arrays['ends'].Count);
+  AssertEquals('end', Answer.Arrays['ends'].Objects[1].Strings['end']);
+  AssertEquals('inwards from the end', 100.0, Answer.Arrays['ends'].Objects[1].Arrays['line'].Floats[0], 0.001);
+  Call('editor_drag_begin', '{"id": ' + Line + ', "end": "end"}');
+  AssertEquals(100.0, Answer.Floats['x'], 0.001);
+  Call('editor_drag_to', '{"x": 31, "y": 60, "radius": 5}');
+  AssertEquals('point', Answer.Strings['kind']);
+  AssertTrue(Answer.Strings['message'] <> '');
+  AssertEquals(4, Answer.Arrays['preview'].Count);
+  Call('editor_drag_cancel');
+  AssertFalse(Answer.Booleans['changed']);
+  Call('editor_drag_begin', '{"id": ' + Line + ', "end": "end"}');
+  Call('editor_drag_end');
+  AssertFalse('never moved', Answer.Booleans['changed']);
+  Call('editor_drag_begin', '{"id": ' + Line + ', "end": "end"}');
+  Call('editor_drag_to', '{"x": 0, "y": 0, "radius": 5}');
+  Call('editor_drag_end');
+  AssertEquals('its other end', RPC_REFUSED, ErrorCode);
+  Call('editor_drag_begin', '{"id": ' + Line + ', "end": "end"}');
+  Call('editor_drag_to', '{"x": 31, "y": 60, "radius": 5}');
+  Call('editor_drag_end');
+  AssertTrue(Answer.Booleans['changed']);
+  AssertEquals(StrToInt(Line), IdOf('Line_A_C'));
+  Call('undo');
+  AssertEquals(StrToInt(Line), IdOf('Line_A_B'));
+end;
+
+procedure TTestEditorServer.TestReconnectRow;
+var
+  Line: string;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "A", "x": 0, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "B", "x": 100, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "C", "x": 30, "y": 60}');
+  Call('add_edge', '{"type": "line", "start": "A", "end": "B"}');
+  Line := IntToStr(IdOf('Line_A_B'));
+  Call('editor_property_set', '{"id": ' + Line + ', "row": "startPoint", "value": 2}');
+  AssertTrue(Answer.Booleans['done']);
+  AssertEquals(StrToInt(Line), IdOf('Line_C_B'));
+  Call('editor_property_set', '{"id": ' + Line + ', "row": "startPoint", "value": 1}');
+  AssertFalse('its other end', Answer.Booleans['done']);
 end;
 
 procedure TTestEditorServer.TestDeleteSelection;

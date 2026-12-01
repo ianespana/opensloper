@@ -31,6 +31,17 @@ import {
   type SceneNote,
   type Tables,
 } from '../editor/scene.ts';
+import {
+  endGrips,
+  GRIP_GAP,
+  GRIP_HIT_RADIUS,
+  gripAt,
+  parseEnds,
+  parsePoints,
+  type EdgeEnd,
+  type EndGrip,
+  type EndRef,
+} from '../editor/endGrips.ts';
 import type { MeasureUnit } from '../editor/rulerTicks.ts';
 import { trueScale, ViewTransform, ZOOM_STEP, type Rect2, type Vec2 } from '../editor/view.ts';
 import {
@@ -215,6 +226,12 @@ export class PatternCanvas implements CanvasToolHost {
   // A callout's tip is being dragged: it snaps, and changes nothing until dropped
   private dragTip = false;
   private draggedTip: DraggedTip | undefined;
+  // The selected edge's ends that can go to another point; the one pressed,
+  // the one being dragged, and the edge as it would be
+  private ends: EdgeEnd[] = [];
+  private pressGrip: EndGrip | undefined;
+  private draggedEnd: EndRef | undefined;
+  private reconnect: readonly Vec2[] = [];
   private dragOffset: Vec2 = { x: 0, y: 0 };
   // While a field's formula suggestions are open, dragging its point changes
   // only that field, along the guide drawn while it is dragged
@@ -766,6 +783,7 @@ export class PatternCanvas implements CanvasToolHost {
   private async loadHandles(): Promise<void> {
     const answer = await this.document.read('editor_handles', { selection: numericIds(this.selection) });
     this.handles = parseHandles(answer);
+    this.ends = parseEnds(answer);
     this.repaint();
   }
 
@@ -795,6 +813,11 @@ export class PatternCanvas implements CanvasToolHost {
       seamB: this.seamB,
       handles: this.handles,
       hoverHandle: this.hoverHandle,
+      endGrips:
+        this.tool === SELECT_TOOL && this.draggedEnd === undefined
+          ? endGrips(this.ends, this.view.pixelsToMM(GRIP_GAP))
+          : [],
+      reconnect: this.reconnect,
       tipHandles: this.tool === SELECT_TOOL,
       draggedTip: this.draggedTip,
       fieldGuide: this.mode === 'dragging' ? this.fieldGuide : undefined,
@@ -811,6 +834,7 @@ export class PatternCanvas implements CanvasToolHost {
     );
     if (this.tool === SELECT_TOOL) {
       this.painter.drawHandles();
+      this.painter.drawEndGrips();
     }
     this.painter.drawLabels(this.scene);
     this.painter.drawSnap();
@@ -1001,7 +1025,14 @@ export class PatternCanvas implements CanvasToolHost {
       this.mode = 'pressed';
       this.pressShift = event.shiftKey;
       this.pressKeep = isMac() ? event.metaKey : event.ctrlKey;
+      this.pressGrip = undefined;
       if (this.tool === SELECT_TOOL) {
+        this.pressGrip = gripAt(
+          this.ends,
+          this.view.toModel(at),
+          this.view.pixelsToMM(GRIP_HIT_RADIUS),
+          this.view.pixelsToMM(GRIP_GAP),
+        );
         this.pressHits = this.objectsAt(at, this.clickKind(event, at));
         // Read again where it is used; a failure here is reported there
         this.pressHits.catch(() => undefined);
@@ -1178,8 +1209,8 @@ export class PatternCanvas implements CanvasToolHost {
 
   private async clickSelect(at: Vec2, toggle: boolean): Promise<void> {
     const hits = await this.pressHits;
-    // A click on a handle or a callout's tip leaves the selection as it is
-    if (hits.tip !== undefined || hits.handle !== undefined) {
+    // A click on a handle, a callout's tip or an end's grip leaves the selection as it is
+    if (hits.tip !== undefined || hits.handle !== undefined || this.pressGrip !== undefined) {
       return;
     }
     // As on the desktop, a Shift+click takes the first there
@@ -1218,6 +1249,13 @@ export class PatternCanvas implements CanvasToolHost {
     }
     if (hits.handle !== undefined) {
       await this.startHandleDrag(hits.handle);
+      return;
+    }
+    const grip = this.pressGrip;
+    if (grip !== undefined) {
+      // The end goes where the pointer is, snapped
+      this.draggedEnd = grip;
+      await this.beginDrag(grip.edge, { id: Number(grip.edge), end: grip.end }, this.view.toModel(this.pressAt));
       return;
     }
     const id = hits.ids[0];
@@ -1270,6 +1308,7 @@ export class PatternCanvas implements CanvasToolHost {
         this.mode = 'refused';
       }
       this.dragTip = false;
+      this.draggedEnd = undefined;
       throw error;
     }
     this.dragId = id;
@@ -1291,6 +1330,10 @@ export class PatternCanvas implements CanvasToolHost {
     const model = this.view.toModel(at);
     if (this.dragTip) {
       await this.tipTo(model);
+      return;
+    }
+    if (this.draggedEnd !== undefined) {
+      await this.endTo(model);
       return;
     }
     const answer = await this.document.call('editor_drag_to', {
@@ -1318,6 +1361,24 @@ export class PatternCanvas implements CanvasToolHost {
     this.events.message(stringField(answer, 'message') ?? '');
   }
 
+  // Shows where the end snaps and the edge to it, and says what dropping it would do
+  private async endTo(model: Vec2): Promise<void> {
+    const answer = await this.document.read('editor_drag_to', {
+      x: model.x,
+      y: model.y,
+      radius: this.view.pixelsToMM(SNAP_RADIUS),
+    });
+    const kind = SNAP_KINDS.find((each) => each === stringField(answer, 'kind')) ?? 'free';
+    const lined = kind === 'horizontal' || kind === 'vertical' ? idsField(answer, 'objects')[0] : undefined;
+    this.reconnect = parsePoints(numbersField(answer, 'preview') ?? []);
+    this.showSnap({
+      kind,
+      at: { x: numberField(answer, 'x') ?? model.x, y: numberField(answer, 'y') ?? model.y },
+      guideFrom: lined === undefined ? undefined : this.pointAt(lined),
+    });
+    this.events.message(stringField(answer, 'message') ?? '');
+  }
+
   // Ends the drag once its last move has run; a cancel drops moves still waiting
   private async endDrag(cancel: boolean): Promise<void> {
     if (cancel) {
@@ -1328,13 +1389,22 @@ export class PatternCanvas implements CanvasToolHost {
     this.dragId = '';
     const tip = this.dragTip;
     this.dragTip = false;
+    const end = this.draggedEnd;
+    this.draggedEnd = undefined;
     this.fieldGuide = undefined;
     if (id === '') {
       return;
     }
     try {
-      await this.document.call(cancel ? 'editor_drag_cancel' : 'editor_drag_end');
+      const answer = await this.document.call(cancel ? 'editor_drag_cancel' : 'editor_drag_end');
+      if (end !== undefined) {
+        this.events.message(stringField(answer, 'message') ?? '');
+      }
     } finally {
+      if (end !== undefined) {
+        this.reconnect = [];
+        this.showSnap(undefined);
+      }
       // The scene shows the tip where it was dropped, or where it was
       if (tip) {
         this.draggedTip = undefined;

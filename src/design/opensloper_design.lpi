@@ -407,6 +407,11 @@
         <UnitName Value="Sloper.Editor.DeleteChoice"/>
       </Unit>
       <Unit>
+        <Filename Value="../editor/sloper.editor.endgrips.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Editor.EndGrips"/>
+      </Unit>
+      <Unit>
         <Filename Value="../editor/sloper.editor.propertyrows.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Editor.PropertyRows"/>

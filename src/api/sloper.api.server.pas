@@ -137,6 +137,7 @@ type
     function DoSetMarker(Params: TJSONObject): TJSONData;
     function DoMergePoints(Params: TJSONObject): TJSONData;
     function DoBreakPoint(Params: TJSONObject): TJSONData;
+    function DoReconnectEdge(Params: TJSONObject): TJSONData;
     function DoCopyObjects(Params: TJSONObject): TJSONData;
     function DoPasteObjects(Params: TJSONObject): TJSONData;
     function FindMaterialParam(Params: TJSONObject; const AName: string): TPatternMaterial;
@@ -273,6 +274,7 @@ resourcestring
   rsApiConvertPoint = 'Change point type';
   rsApiMergePoints = 'Merge points';
   rsApiBreakPoint = 'Break point';
+  rsApiReconnectEdge = 'Reconnect end';
   rsApiPaste = 'Paste';
   rsApiCannotCopy = 'Nothing to copy: %s cannot be copied; only points and edges can';
   rsApiNotAPoint = '%s is not a point';
@@ -2797,6 +2799,26 @@ begin
   Result := AddedNode(FDocument.Pattern.MergePoints(Points));
 end;
 
+function TApiServer.DoReconnectEdge(Params: TJSONObject): TJSONData;
+var
+  Target: TEvalNode;
+  AtStart: boolean;
+  PointKey: string;
+begin
+  Target := FindTarget(Params);
+  if not (Target is TEdgeObject) then
+    raise EApiError.Create(RPC_REFUSED, Format(rsApiNotAnEdge, [Target.DisplayName]));
+  if not Assigned(Params.Find('end')) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['end']));
+  AtStart := ChoiceParam(Params, 'end', ['start', 'end']) = 0;
+  // A repeat's point is given its ID by the edit, in the change
+  PointKey := Reference(Params, 'point', False);
+  BeginChange(rsApiReconnectEdge);
+  if not FDocument.Pattern.ReconnectEdge(TEdgeObject(Target), AtStart, PointKey) then
+    RefuseChange;
+  Result := AddedNode(Target);
+end;
+
 // The points it became, as points[], the point itself first
 function TApiServer.DoBreakPoint(Params: TJSONObject): TJSONData;
 var
@@ -3289,6 +3311,7 @@ begin
     'set_marker': Result := DoSetMarker(Params);
     'merge_points': Result := DoMergePoints(Params);
     'break_point': Result := DoBreakPoint(Params);
+    'reconnect_edge': Result := DoReconnectEdge(Params);
     'copy_objects': Result := DoCopyObjects(Params);
     'paste_objects': Result := DoPasteObjects(Params);
     'list_materials': Result := MaterialsToJSON;
