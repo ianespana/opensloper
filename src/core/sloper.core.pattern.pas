@@ -646,7 +646,8 @@ resourcestring
 implementation
 
 uses
-  Math, StrUtils, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.TypeChange, Sloper.Core.PointMerge, Sloper.Core.Reconnect, Sloper.Core.UnitCheck;
+  Math, StrUtils, Sloper.Core.FormulaLexer, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.TypeChange, Sloper.Core.PointMerge,
+  Sloper.Core.Reconnect, Sloper.Core.UnitCheck;
 
 const
   CHAIN_TOLERANCE = 0.01;
@@ -785,7 +786,7 @@ function TPatternResolver.ResolveProperty(const ObjectId, Prop: string;
 var
   Node: TEvalNode;
 begin
-  CanonicalProp := LowerCase(Prop);
+  CanonicalProp := CanonicalProperty(Prop);
   Node := FPattern.FindNode(ObjectId);
   Result := (Node is TDraftObject) and TDraftObject(Node).HasProperty(CanonicalProp);
 end;

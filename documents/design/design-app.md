@@ -65,7 +65,7 @@ Nine point operations and the edge types cover bodice, skirt and trouser blocks;
 
 - Geometry in mm, formula numbers in the pattern unit.
 - x right and y down, as on screen and in Valentina and Seamly2D. Angles in degrees, 0° right, positive anticlockwise on screen, so 90° points up. PDF and DXF, which are y up, flip on export.
-- Points read `.x`, `.y`; every edge `.length`, `.angle1` (start handle) and `.angle2` (end handle, pointing back); straight edges also `.angle`.
+- Points read `.x`, `.y`; every edge `.length`, `.angle1` (start handle) and `.angle2` (end handle, pointing back); straight edges also `.angle`. A curve path's nodes have `.node2.angle`, `.node2.lengthIn` and `.node2.lengthOut`, numbered from 1, those its node has as fields (#245). An angle is read from 0 up to 360.
 - Curve handles are formulas (`length1 = @neck/6`). A curve path shares one tangent per node, keeping joins smooth. Shift+click with the Curve tool carries the curve on through the next point (`TPattern.ExtendCurve`), keeping the edge's ID.
 
 **Crossings.** `extend` runs an edge on past its ends, so construction lines are not needed just to find a crossing. `pick` stores which crossing, counted along the first edge, so the result stays the same crossing when measurements change.

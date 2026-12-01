@@ -213,9 +213,9 @@ Formulas can read: `.length`, `.angle1`, `.angle2`.
 
 ### Curve path (`curvePath`)
 
-A smooth curve through several points: armholes, necklines, crotch curves. Each point has one direction, so the joins stay smooth. In formulas a node's fields are named node2.angle, node2.lengthIn and so on.
+A smooth curve through several points: armholes, necklines, crotch curves. Each point has one direction, so the joins stay smooth. Formulas read a node's fields as node2.angle, node2.lengthIn and node2.lengthOut, numbered from the start.
 
-Formulas can read: `.length`, `.angle1`, `.angle2`.
+Formulas can read: `.length`, `.angle1`, `.angle2`, `.node1.angle`, `.node1.lengthOut`, `.node2.lengthIn`.
 
 | Member | Value | Description |
 | --- | --- | --- |

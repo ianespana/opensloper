@@ -51,7 +51,9 @@ patterns must be in the same unit; convert one first if they are not.
 
 A formula can read a point's place or an edge's length and angle, by the
 object's name and a property: `B.x`, `Waist_line.length`, `Line_A_B.angle`.
-Square to a line is its angle plus 90: `Line_A_B.angle + 90`. Each object's
+Square to a line is its angle plus 90: `Line_A_B.angle + 90`. A
+[curve path's](shaping.md#curve-paths) points have values of their own, as
+`Armhole.node2.angle`. Each object's
 properties are listed in [Operations and objects](../reference/operations.md).
 
 ### What reads what
