@@ -78,6 +78,8 @@ type
     FPressTip, FTipDragging: boolean;
     // Where a dragged tip snaps, and where the cursor was when it did
     FTipSnap: TSnap;
+    // What was selected alone before the last press that began a click, or ''
+    FSelectedBefore: string;
     // A grip of the selected edge is pressed, or dragged, and where it snaps
     FPressGrip, FGripDragging: boolean;
     FGrip: TEndGrip;
@@ -227,6 +229,8 @@ type
     procedure OffsetSelectionInPiece(Inside: boolean);
     // Changes the selected edges to lines or curves in place, as one undo step
     procedure ConvertSelection(ToCurve: boolean);
+    procedure InsertNodeSelection;
+    procedure RemoveNodeSelection;
     // Merges the selected points into one, as one undo step, and selects it
     // The first selected point to Conversion, from the other selected objects
     procedure ConvertPointSelection(Conversion: TPointConversion);
@@ -1040,6 +1044,18 @@ begin
     ApplyEdit(Sloper.Editor.SelectionEdits.ConvertSelection(FDocument, FSelection, ToCurve));
 end;
 
+procedure TPatternCanvas.InsertNodeSelection;
+begin
+  if Assigned(FDocument) then
+    ApplyEdit(Sloper.Editor.SelectionEdits.InsertNodeSelection(FDocument, FSelection));
+end;
+
+procedure TPatternCanvas.RemoveNodeSelection;
+begin
+  if Assigned(FDocument) then
+    ApplyEdit(Sloper.Editor.SelectionEdits.RemoveNodeSelection(FDocument, FSelection));
+end;
+
 procedure TPatternCanvas.ConvertPointSelection(Conversion: TPointConversion);
 begin
   if Assigned(FDocument) then
@@ -1486,6 +1502,20 @@ begin
     if Assigned(FOnNoteEdit) then
       FOnNoteEdit(Self);
     Exit;
+  end;
+  // Double-clicking a curve that was selected already adds a node there; its
+  // first click may have gone on to another edge lying there
+  if (ssDouble in Shift) and (FSelectedBefore <> '') and (Length(FSelection) = 1) and (FSelection[0] = FSelectedBefore) and
+    (ObjectKeyAt(X, Y) = FSelectedBefore) and HasNodes(FDocument.Pattern, FSelectedBefore) then
+  begin
+    ApplyEdit(InsertNodeAtPlace(FDocument, FSelectedBefore, ModelAt(X, Y)));
+    Exit;
+  end;
+  if not (ssDouble in Shift) then
+  begin
+    FSelectedBefore := '';
+    if Length(FSelection) = 1 then
+      FSelectedBefore := FSelection[0];
   end;
   FKeepFormulas := ssModifier in Shift;
   // A callout's tip, a curve's handle or an end's grip lies over whatever else is there

@@ -1,0 +1,593 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// Inserting and removing a curve's nodes.
+unit Sloper.Tests.CurveNodes;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  fpcunit, testregistry, Sloper.Tests.TestCase, Sloper.Core.Draft, Sloper.Core.Geometry, Sloper.Core.Pattern;
+
+type
+  TTestCurveNodes = class(TOSTestCase)
+  private
+    FPattern: TPattern;
+    FA, FB, FC, FCurve: string;
+    function Pt(const AName: string; X, Y: double): string;
+    function Edge: TEdgeObject;
+    function Path: TCurvePathObject;
+    procedure UsePath;
+    procedure Insert(Position: double);
+    function Shape: TVec2Array;
+    procedure AssertShape(const Before: TVec2Array; Tolerance: double = 0.001);
+    procedure AssertRefused(const Message: string; Done: TCurvePathObject);
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestInsertInCurveKeepsShape;
+    procedure TestInsertInPathKeepsShape;
+    procedure TestInsertInInchesKeepsShape;
+    procedure TestInsertNamesAndId;
+    procedure TestInsertedPointIsOffset;
+    procedure TestInsertKeepsFormulas;
+    procedure TestCurveEndFormulaTurns;
+    procedure TestInsertKeepsPieceAndPoints;
+    procedure TestInsertTooNear;
+    procedure TestInsertThroughPoint;
+    procedure TestInsertThroughNode;
+    procedure TestInsertThroughReader;
+    procedure TestInsertPastEnd;
+    procedure TestInsertRepeatPoint;
+    procedure TestInsertNotACurve;
+    procedure TestInsertLocked;
+    procedure TestInsertCopy;
+    procedure TestRemoveUndoesInsert;
+    procedure TestRemoveUndoesInsertOfFormulas;
+    procedure TestRemoveKeepsPointAndAngles;
+    procedure TestRemoveSeveral;
+    procedure TestRemoveEndRefused;
+    procedure TestRemoveLeavesPairRefused;
+    procedure TestRemoveFromCurveRefused;
+    procedure TestRemoveZeroHandles;
+    procedure TestDetachKeepsPath;
+    procedure TestDetachEndTakesPath;
+    procedure TestDetachFreezesFormulas;
+    procedure TestDeleteAllTakesPath;
+    procedure TestFormulasFollowInsert;
+    procedure TestFormulasFollowRemove;
+    procedure TestManyNodesRenumber;
+    procedure TestDetachKeepsReadValue;
+    procedure TestSavesAndLoads;
+  end;
+
+implementation
+
+uses
+  SysUtils, Sloper.Core.CurveNodes, Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.PatternFile, Sloper.Core.Piece,
+  Sloper.Core.PieceDetect, Sloper.Core.Transform, Sloper.Core.Units;
+
+procedure TTestCurveNodes.SetUp;
+begin
+  FPattern := TPattern.Create;
+  FA := Pt('A', 0, 0);
+  FB := Pt('B', 100, 20);
+  FC := Pt('C', 160, 90);
+  FCurve := FPattern.AddCurve(FA, FB, '50', '40', '200', '35', erOutline).Key;
+  FPattern.Evaluate;
+end;
+
+procedure TTestCurveNodes.TearDown;
+begin
+  FreeAndNil(FPattern);
+end;
+
+function TTestCurveNodes.Pt(const AName: string; X, Y: double): string;
+begin
+  Result := FPattern.AddFreePoint(AName, FloatToStr(X), FloatToStr(Y)).Key;
+end;
+
+function TTestCurveNodes.Edge: TEdgeObject;
+begin
+  Result := TEdgeObject(FPattern.FindNode(FCurve));
+end;
+
+function TTestCurveNodes.Path: TCurvePathObject;
+begin
+  AssertTrue('a path', Edge is TCurvePathObject);
+  Result := TCurvePathObject(Edge);
+end;
+
+// A to B to C
+procedure TTestCurveNodes.UsePath;
+var
+  Made: TCurvePathObject;
+begin
+  Made := FPattern.AddCurvePath([FA, FB, FC], ['50', '330', '260'], ['', '30', '25'], ['40', '20', '']);
+  AssertNotNull(FPattern.LastError, Made);
+  FCurve := Made.Key;
+  FPattern.Evaluate;
+end;
+
+procedure TTestCurveNodes.Insert(Position: double);
+begin
+  AssertNotNull(FPattern.LastError, FPattern.InsertNodeAt(Edge, Position));
+  FPattern.Evaluate;
+  AssertTrue(Edge.Message, Edge.State = esValid);
+end;
+
+// Places along the curve, for telling whether it moved
+function TTestCurveNodes.Shape: TVec2Array;
+var
+  Index: integer;
+begin
+  Result := nil;
+  SetLength(Result, 41);
+  for Index := 0 to 40 do
+    Result[Index] := Edge.PointAtLength(Edge.Length * Index / 40);
+end;
+
+procedure TTestCurveNodes.AssertShape(const Before: TVec2Array; Tolerance: double);
+var
+  After: TVec2Array;
+  Index: integer;
+begin
+  After := Shape;
+  for Index := 0 to High(Before) do
+    AssertPointsNear('place ' + IntToStr(Index), Before[Index], After[Index], Tolerance);
+end;
+
+procedure TTestCurveNodes.AssertRefused(const Message: string; Done: TCurvePathObject);
+begin
+  AssertNull('refused', Done);
+  AssertEquals(Message, FPattern.LastError);
+end;
+
+procedure TTestCurveNodes.TestInsertInCurveKeepsShape;
+var
+  Before: TVec2Array;
+  Position: integer;
+begin
+  Before := Shape;
+  for Position in [40, 70, 20] do
+    Insert(Position);
+  AssertEquals(5, Length(Path.NodeKeys));
+  AssertShape(Before);
+end;
+
+procedure TTestCurveNodes.TestInsertInPathKeepsShape;
+var
+  Before: TVec2Array;
+begin
+  UsePath;
+  Before := Shape;
+  Insert(Edge.Length * 0.8);
+  AssertEquals(FC, Path.NodeKeys[3]);
+  Insert(30);
+  AssertEquals(FB, Path.NodeKeys[2]);
+  AssertShape(Before);
+end;
+
+procedure TTestCurveNodes.TestInsertInInchesKeepsShape;
+var
+  Before: TVec2Array;
+begin
+  FPattern.Units := muInch;
+  FPattern.Evaluate;
+  Before := Shape;
+  Insert(Edge.Length / 3);
+  AssertShape(Before, 0.01);
+end;
+
+procedure TTestCurveNodes.TestInsertNamesAndId;
+var
+  Key: string;
+begin
+  Key := FCurve;
+  Insert(40);
+  AssertEquals(Key, Edge.Key);
+  AssertTrue(Edge.Role = erOutline);
+  AssertEquals('Path_A_B', Edge.DisplayName);
+  AssertTrue(FPattern.Rename(Edge, 'Armhole'));
+  Insert(20);
+  AssertEquals('Armhole', Edge.DisplayName);
+end;
+
+procedure TTestCurveNodes.TestInsertedPointIsOffset;
+var
+  Place: TVec2;
+  Point: TPointObject;
+begin
+  Place := Edge.PointAtLength(40);
+  Insert(40);
+  Point := TPointObject(FPattern.FindNode(Path.NodeKeys[1]));
+  AssertTrue(Point is TOffsetPoint);
+  AssertEquals(FA, TOffsetPoint(Point).Base);
+  AssertPointsNear('on the curve', Place, Point.Position, 0.001);
+end;
+
+procedure TTestCurveNodes.TestInsertKeepsFormulas;
+var
+  Before: TVec2Array;
+  Text: string;
+begin
+  FPattern.AddVariable('w', '80');
+  AssertTrue(FPattern.SetFormula(Edge, 'length1', '#w / 2'));
+  AssertTrue(FPattern.SetFormula(Edge, 'angle1', '#w - 30'));
+  FPattern.Evaluate;
+  Before := Shape;
+  Insert(40);
+  Text := FPattern.FormulaText(Path, 'node1.lengthOut');
+  AssertTrue(Text, Pos('(#w / 2) * 0.', Text) = 1);
+  AssertEquals('#w - 30', FPattern.FormulaText(Path, 'node1.angle'));
+  AssertShape(Before);
+  Insert(20);
+  Text := FPattern.FormulaText(Path, 'node1.lengthOut');
+  AssertTrue('multiplied once: ' + Text, Pos('(#w / 2) * 0.', Text) = 1);
+  AssertShape(Before);
+end;
+
+procedure TTestCurveNodes.TestCurveEndFormulaTurns;
+var
+  Before: TVec2Array;
+begin
+  FPattern.AddVariable('turn', '200');
+  AssertTrue(FPattern.SetFormula(Edge, 'angle2', '#turn'));
+  FPattern.Evaluate;
+  Before := Shape;
+  Insert(40);
+  AssertEquals('(#turn) + 180', FPattern.FormulaText(Path, 'node3.angle'));
+  AssertShape(Before);
+end;
+
+procedure TTestCurveNodes.TestInsertKeepsPieceAndPoints;
+var
+  Pieces: TPiecePath;
+  Err, Along: string;
+  Piece: TPieceObject;
+  Place: TVec2;
+begin
+  FPattern.AddLine(FB, FC, erOutline);
+  FPattern.AddLine(FC, FA, erOutline);
+  Along := FPattern.AddAlongEdgePoint('P', FCurve, False, amLength, '60').Key;
+  FPattern.Evaluate;
+  AssertTrue(Err, DetectPiecePath(FPattern, Vec2(80, 25), Pieces, Err));
+  Piece := FPattern.AddPiece('Front', Pieces, '10');
+  AssertTrue(FPattern.AddEdgeNotch(Piece, FCurve, '30'));
+  FPattern.Evaluate;
+  Place := TPointObject(FPattern.FindNode(Along)).Position;
+  Insert(40);
+  AssertTrue(Piece.Message, Piece.State = esValid);
+  AssertEquals(1, Length(Piece.Notches));
+  AssertPointsNear('the point stays', Place, TPointObject(FPattern.FindNode(Along)).Position, 0.001);
+end;
+
+procedure TTestCurveNodes.TestInsertTooNear;
+begin
+  AssertRefused(Format(rsNodeTooNear, [Edge.DisplayName]), FPattern.InsertNodeAt(Edge, 0.2));
+  AssertRefused(Format(rsNodeTooNear, [Edge.DisplayName]), FPattern.InsertNodeAt(Edge, Edge.Length));
+end;
+
+procedure TTestCurveNodes.TestInsertThroughPoint;
+var
+  Off, Reader: string;
+begin
+  Off := Pt('D', 50, -40);
+  FPattern.Evaluate;
+  Reader := FPattern.AddAlongEdgePoint('P', FCurve, False, amRatio, '0.5').Key;
+  AssertNotNull(FPattern.LastError, FPattern.InsertNode(Edge, Off));
+  FPattern.Evaluate;
+  AssertTrue(Path.Message, Path.State = esValid);
+  AssertEquals(Off, Path.NodeKeys[1]);
+  AssertEquals(3, Length(Path.NodeKeys));
+  AssertPointsNear('runs through it', Vec2(50, -40), Path.Segments[0].Curve.P3);
+  AssertTrue('its users follow', FPattern.FindNode(Reader).State = esValid);
+end;
+
+procedure TTestCurveNodes.TestInsertThroughNode;
+begin
+  AssertRefused(Format(rsNodeAlready, [Edge.DisplayName, 'B']), FPattern.InsertNode(Edge, FB));
+end;
+
+procedure TTestCurveNodes.TestInsertThroughReader;
+var
+  Along: string;
+begin
+  Along := FPattern.AddAlongEdgePoint('P', FCurve, False, amRatio, '0.5').Key;
+  FPattern.Evaluate;
+  AssertRefused(Format(rsNodeReads, ['P', Edge.DisplayName, Edge.DisplayName]), FPattern.InsertNode(Edge, Along));
+end;
+
+procedure TTestCurveNodes.TestInsertPastEnd;
+var
+  Far: string;
+begin
+  Far := Pt('Far', -60, 60);
+  AssertRefused(Format(rsNodeNoPlace, ['Far']), FPattern.InsertNode(Edge, Far));
+  FPattern.Evaluate;
+  AssertRefused(Format(rsNodeAtEnd, ['Far', Edge.DisplayName]), FPattern.InsertNode(Edge, Far));
+end;
+
+procedure TTestCurveNodes.TestInsertRepeatPoint;
+var
+  Made: TRepeatObject;
+begin
+  Made := FPattern.AddRepeatBetween('R', Pt('D', 20, -50), Pt('E', 80, -50), '3', False);
+  FPattern.Evaluate;
+  AssertNotNull(FPattern.LastError, FPattern.InsertNode(Edge, Made.Item(2).Key));
+  FPattern.Evaluate;
+  AssertTrue(Path.Message, Path.State = esValid);
+end;
+
+procedure TTestCurveNodes.TestInsertNotACurve;
+var
+  Line: TLineObject;
+begin
+  Line := FPattern.AddLine(FA, FC);
+  FPattern.Evaluate;
+  AssertRefused(Format(rsNodeNotACurve, [Line.DisplayName]), FPattern.InsertNodeAt(Line, 20));
+end;
+
+procedure TTestCurveNodes.TestInsertLocked;
+begin
+  AssertTrue(FPattern.SetLocked(Edge, True));
+  AssertRefused(Format(rsPatternLocked, [Edge.DisplayName]), FPattern.InsertNodeAt(Edge, 40));
+end;
+
+procedure TTestCurveNodes.TestInsertCopy;
+var
+  Spec: TTransformSpec;
+  Transform: TTransformObject;
+  Item: TDraftObject;
+  Copied: TEdgeCopy;
+begin
+  Spec := Default(TTransformSpec);
+  Spec.Kind := tkMove;
+  Spec.Sources := [FCurve];
+  Spec.DX := '0';
+  Spec.DY := '200';
+  Transform := FPattern.AddTransform(Spec);
+  FPattern.Evaluate;
+  Copied := nil;
+  for Item in FPattern.CopiesOf(Transform) do
+    if Item is TEdgeCopy then
+      Copied := TEdgeCopy(Item);
+  AssertRefused(Format(rsPatternCopyOfTransform, [Copied.DisplayName, Transform.DisplayName]), FPattern.InsertNodeAt(Copied, 40));
+  Insert(40);
+  AssertTrue('the copy follows', Copied.State = esValid);
+  AssertPointsNear('with its shape', Edge.PointAtLength(30) + Vec2(0, 200), Copied.PointAtLength(30), 0.001);
+end;
+
+procedure TTestCurveNodes.TestRemoveUndoesInsert;
+var
+  Before: TVec2Array;
+begin
+  UsePath;
+  Before := Shape;
+  Insert(50);
+  AssertNotNull(FPattern.LastError, FPattern.RemoveNodes(Edge, [Path.NodeKeys[1]]));
+  FPattern.Evaluate;
+  AssertEquals(3, Length(Path.NodeKeys));
+  AssertShape(Before, 0.005);
+end;
+
+procedure TTestCurveNodes.TestRemoveUndoesInsertOfFormulas;
+begin
+  FPattern.AddVariable('w', '80');
+  AssertTrue(FPattern.SetFormula(Edge, 'length1', '#w / 2'));
+  AssertTrue(FPattern.SetFormula(Edge, 'length2', '(#w + 1) * (3 / 8)'));
+  FPattern.Evaluate;
+  Insert(40);
+  AssertNotNull(FPattern.LastError, FPattern.RemoveNodes(Edge, [Path.NodeKeys[1]]));
+  AssertEquals('#w / 2', FPattern.FormulaText(Path, 'node1.lengthOut'));
+  AssertEquals('(#w + 1) * (3 / 8)', FPattern.FormulaText(Path, 'node2.lengthIn'));
+end;
+
+procedure TTestCurveNodes.TestRemoveKeepsPointAndAngles;
+begin
+  UsePath;
+  AssertNotNull(FPattern.LastError, FPattern.RemoveNodes(Edge, [FB]));
+  FPattern.Evaluate;
+  AssertEquals(2, Length(Path.NodeKeys));
+  AssertEquals('50', FPattern.FormulaText(Path, 'node1.angle'));
+  AssertEquals('260', FPattern.FormulaText(Path, 'node2.angle'));
+  AssertNear('longer, by 30 in and 20 out', 40 / 0.6, StrToFloat(FPattern.FormulaText(Path, 'node1.lengthOut')), 0.001);
+  AssertNear('and the next', 25 / 0.4, StrToFloat(FPattern.FormulaText(Path, 'node2.lengthIn')), 0.001);
+  AssertNotNull('the point stays', FPattern.FindNode(FB));
+end;
+
+procedure TTestCurveNodes.TestRemoveSeveral;
+var
+  Before: TVec2Array;
+begin
+  Before := Shape;
+  Insert(30);
+  Insert(60);
+  AssertNotNull(FPattern.LastError, FPattern.RemoveNodes(Edge, [Path.NodeKeys[1], Path.NodeKeys[2]]));
+  FPattern.Evaluate;
+  AssertEquals(2, Length(Path.NodeKeys));
+  AssertShape(Before, 0.01);
+end;
+
+procedure TTestCurveNodes.TestRemoveEndRefused;
+begin
+  UsePath;
+  AssertRefused(Format(rsNodeNotInner, ['A', Edge.DisplayName]), FPattern.RemoveNodes(Edge, [FA]));
+  AssertRefused(Format(rsNodeNotInner, ['C', Edge.DisplayName]), FPattern.RemoveNodes(Edge, [FC]));
+end;
+
+procedure TTestCurveNodes.TestRemoveLeavesPairRefused;
+begin
+  FCurve := FPattern.AddCurvePath([FA, FB, FA], ['0', '90', '180'], ['', '30', '30'], ['30', '30', '']).Key;
+  FPattern.Evaluate;
+  AssertRefused(Format(rsNodeLeavesPair, [Edge.DisplayName, 'A']), FPattern.RemoveNodes(Edge, [FB]));
+end;
+
+procedure TTestCurveNodes.TestRemoveFromCurveRefused;
+begin
+  AssertRefused(Format(rsNodeNotInner, ['A', Edge.DisplayName]), FPattern.RemoveNodes(Edge, [FA]));
+end;
+
+procedure TTestCurveNodes.TestRemoveZeroHandles;
+begin
+  FCurve := FPattern.AddCurvePath([FA, FB, FC], ['50', '330', '260'], ['', '0', '25'], ['40', '0', '']).Key;
+  FPattern.Evaluate;
+  AssertNotNull(FPattern.LastError, FPattern.RemoveNodes(Edge, [FB]));
+  FPattern.Evaluate;
+  AssertTrue(Path.Message, Path.State = esValid);
+end;
+
+procedure TTestCurveNodes.TestDetachKeepsPath;
+var
+  Plan: TDeletePlan;
+  Middle: string;
+  Before: TVec2Array;
+begin
+  Before := Shape;
+  Insert(40);
+  Middle := Path.NodeKeys[1];
+  Plan := PlanDelete(FPattern, [Middle], iuDetach);
+  AssertEquals('', Plan.Refusal);
+  AssertEquals(0, Length(Plan.AlsoDeleted));
+  AssertEquals(FCurve, Plan.Detached[0]);
+  AssertTrue(FPattern.LastError, ApplyDelete(FPattern, Plan));
+  FPattern.Evaluate;
+  AssertNull(FPattern.FindNode(Middle));
+  AssertEquals(2, Length(Path.NodeKeys));
+  AssertShape(Before, 0.005);
+end;
+
+procedure TTestCurveNodes.TestDetachEndTakesPath;
+var
+  Plan: TDeletePlan;
+begin
+  UsePath;
+  Plan := PlanDelete(FPattern, [FC], iuDetach);
+  AssertEquals(1, Length(Plan.AlsoDeleted));
+  AssertEquals(FCurve, Plan.AlsoDeleted[0]);
+end;
+
+procedure TTestCurveNodes.TestDetachFreezesFormulas;
+var
+  Plan: TDeletePlan;
+begin
+  UsePath;
+  AssertTrue(FPattern.SetFormula(Edge, 'node1.angle', 'B.x / 2'));
+  FPattern.Evaluate;
+  Plan := PlanDelete(FPattern, [FB], iuDetach);
+  AssertEquals('', Plan.Refusal);
+  AssertTrue(FPattern.LastError, ApplyDelete(FPattern, Plan));
+  AssertEquals('100 / 2', FPattern.FormulaText(Path, 'node1.angle'));
+end;
+
+procedure TTestCurveNodes.TestDeleteAllTakesPath;
+var
+  Plan: TDeletePlan;
+begin
+  UsePath;
+  Plan := PlanDelete(FPattern, [FB], iuDelete);
+  AssertTrue(ApplyDelete(FPattern, Plan));
+  AssertNull(FPattern.FindNode(FCurve));
+end;
+
+procedure TTestCurveNodes.TestFormulasFollowInsert;
+var
+  Reader: TFreePoint;
+begin
+  UsePath;
+  Reader := FPattern.AddFreePoint('R', 'Path_A_C.node3.angle + Path_A_C.node2.lengthOut', 'Path_A_C.node1.angle');
+  AssertNotNull(FPattern.LastError, Reader);
+  FPattern.Evaluate;
+  AssertPointsNear('before', Vec2(280, 50), Reader.Position);
+  Insert(40);
+  AssertEquals('Path_A_C.node4.angle + Path_A_C.node3.lengthOut', FPattern.FormulaText(Reader, 'x'));
+  AssertEquals('Path_A_C.node1.angle', FPattern.FormulaText(Reader, 'y'));
+  AssertPointsNear('the same', Vec2(280, 50), Reader.Position);
+end;
+
+// What read the node keeps its value
+procedure TTestCurveNodes.TestFormulasFollowRemove;
+var
+  Reader: TFreePoint;
+begin
+  UsePath;
+  Reader := FPattern.AddFreePoint('R', 'Path_A_C.node2.lengthIn * 2 + Path_A_C.node2.angle', 'Path_A_C.node3.angle');
+  FPattern.Evaluate;
+  AssertPointsNear('before', Vec2(390, 260), Reader.Position);
+  AssertNotNull(FPattern.LastError, FPattern.RemoveNodes(Edge, [FB]));
+  FPattern.Evaluate;
+  AssertEquals('30 * 2 + 330', FPattern.FormulaText(Reader, 'x'));
+  AssertEquals('Path_A_C.node2.angle', FPattern.FormulaText(Reader, 'y'));
+  AssertPointsNear('the same', Vec2(390, 260), Reader.Position);
+end;
+
+// node1 is not node12
+procedure TTestCurveNodes.TestManyNodesRenumber;
+var
+  Reader: TFreePoint;
+  Index: integer;
+  Last: double;
+begin
+  UsePath;
+  for Index := 1 to 10 do
+    Insert(Edge.Length * Index / 11);
+  AssertEquals(13, Length(Path.NodeKeys));
+  Reader := FPattern.AddFreePoint('R', 'Path_A_C.node1.angle + Path_A_C.node12.angle', 'Path_A_C.node11.angle');
+  FPattern.Evaluate;
+  Last := Reader.Position.Y;
+  AssertNotNull(FPattern.LastError, FPattern.RemoveNodes(Edge, [Path.NodeKeys[1]]));
+  FPattern.Evaluate;
+  AssertEquals('Path_A_C.node1.angle + Path_A_C.node11.angle', FPattern.FormulaText(Reader, 'x'));
+  AssertEquals('Path_A_C.node10.angle', FPattern.FormulaText(Reader, 'y'));
+  AssertNear('the same', Last, Reader.Position.Y, 0.001);
+end;
+
+procedure TTestCurveNodes.TestDetachKeepsReadValue;
+var
+  Reader: TFreePoint;
+begin
+  UsePath;
+  Reader := FPattern.AddFreePoint('R', 'Path_A_C.node2.lengthIn', '0');
+  FPattern.Evaluate;
+  AssertTrue(FPattern.LastError, ApplyDelete(FPattern, PlanDelete(FPattern, [FB], iuDetach)));
+  AssertEquals('30', FPattern.FormulaText(Reader, 'x'));
+end;
+
+procedure TTestCurveNodes.TestSavesAndLoads;
+var
+  Text, Err: string;
+  Loaded: TPattern;
+begin
+  Insert(40);
+  Text := SavePatternToText(FPattern, False);
+  Loaded := TPattern.Create;
+  try
+    AssertTrue(Err, LoadPatternFromText(Loaded, Text, Err));
+    AssertEquals(Text, SavePatternToText(Loaded, False));
+  finally
+    FreeAndNil(Loaded);
+  end;
+end;
+
+initialization
+  RegisterTest(TTestCurveNodes);
+
+end.

@@ -156,6 +156,7 @@ The canvas feels like Inkscape, but every point records how it was placed relati
     | Formula | The same, with the value of what it read |
     | Note | A free note |
     | Piece | The same, without the notch, marking or point grainline |
+    | Curve path, losing inner nodes only | The same, without them |
     | Anything else: an edge, a repeat, a transform | Deleted, and the same rules for what reads it |
 
   - Detach is refused for an edge of a piece's outline, a seam's piece, and a user with no place or value to keep. Both are refused for a locked user. Refusing the outline means detaching never removes a piece or its allowances.
@@ -164,6 +165,14 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 - **Deleting** from the keyboard: only Delete or Backspace deletes; Shift+Delete means Cut elsewhere, so it does nothing here.
 - **One gesture at a time** (`Sloper.UI.CanvasInput`): a drag holds an open document change until its button is released, so other buttons and editing keys are ignored meanwhile; Escape cancels.
 - **Changing an edge's type** (`ConvertToLine`, `ConvertToCurve`) keeps its ID, role and users. Refused where straightness matters (a fold, a mirror axis, a line whose `.angle` a formula reads).
+- **Curve nodes** (#218, `Sloper.Core.CurveNodes`): `TPattern.InsertNode`, `InsertNodeAt` and `RemoveNodes`. The edge keeps its ID, name and users; a curve becomes a curve path.
+  - On the curve, the cubic is cut there (de Casteljau), so the shape stays within a thousandth of a mm. The new point is an offset from the node before, as a point along the edge would make it read itself.
+  - Through a point off the curve, it is cut at the nearest place and bends to the point.
+  - A number handle either side becomes a number; a formula is kept and multiplied, `(F) * 0.42`. Multiplying again changes the factor, and a factor back at 1 gives `F` again.
+  - Removing reads where the node divided its neighbours from its own handles, so it undoes an insertion. Only inner nodes; an end is moved by its grip. The point stays.
+  - Refused: copies, parts and other edges, a locked edge, a point that reads the curve or is a node, a place at an end, and a removal that would leave a point next to itself.
+  - Formulas that read a node go on reading it under its new number; one that read a removed node keeps its value. A handle an insertion shortens is read at its new length.
+  - Double-clicking a curve that was selected before inserts there, so one not selected is only selected; Tools → Edge has Insert Node and Remove Node.
 - **Reconnecting an end** (#217, `TPattern.ReconnectEdge` in `Sloper.Core.Reconnect`) moves one end of a line, curve or curve path to another point.
   - The edge keeps its ID, role, formulas and users. Curve handles keep their angles and lengths. The old point stays.
   - A split part's outer end moves its whole edge's. The parts and offsets that remember the end follow, and so does a transform's copy, to its copy of the new point.

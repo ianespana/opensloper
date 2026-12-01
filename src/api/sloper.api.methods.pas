@@ -298,6 +298,13 @@ resourcestring
     'An offset point can change mode from the same base';
   rsApiMergePoints = 'Merges two or more points into one, which every edge and formula then uses.';
   rsApiMergeReturns = 'The point kept';
+  rsApiInsertNode = 'Adds a node to a curve or curve path, which keeps its ID, name and users. A curve becomes a curve path. On the ' +
+    'curve, a new point is made and the shape stays; through a point off it, the curve bends to it. Handles set by formulas are ' +
+    'kept and multiplied.';
+  rsApiInsertNodePoint = 'The point to run through; or give position';
+  rsApiInsertNodePosition = 'How far along the curve the new point goes, in mm from its start';
+  rsApiRemoveNode = 'Takes an inner node out of a curve path, which runs on without it. The point stays.';
+  rsApiRemoveNodePoint = 'The point of the node';
   rsApiReconnect = 'Moves one end of a line, curve or curve path to another point. The edge keeps its ID, role, formulas and ' +
     'users, and the point it left stays. A split part''s outer end moves its whole edge''s. Refused when the point reads the edge.';
   rsApiReconnectEnd = 'The end to move';
@@ -717,6 +724,13 @@ begin
   P('end', apChoice, False, rsApiConvertPointEnd, 'start, end');
   Method('merge_points', agDrafting, rsApiMergePoints, rsApiMergeReturns);
   P('points', apReferences, True, rsApiArrangePoints);
+  Method('insert_node', agDrafting, rsApiInsertNode, rsApiReturnsObject);
+  Target;
+  P('point', apReference, False, rsApiInsertNodePoint);
+  P('position', apNumber, False, rsApiInsertNodePosition);
+  Method('remove_node', agDrafting, rsApiRemoveNode, rsApiReturnsObject);
+  Target;
+  P('point', apReference, True, rsApiRemoveNodePoint);
   Method('reconnect_edge', agDrafting, rsApiReconnect, rsApiReturnsObject);
   Target;
   P('end', apChoice, True, rsApiReconnectEnd, 'start, end');

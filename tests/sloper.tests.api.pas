@@ -100,6 +100,7 @@ type
     procedure TestDeleteRefusedWhileUsed;
     procedure TestDeleteInUse;
     procedure TestReconnectEdge;
+    procedure TestCurveNodes;
     procedure TestDelete;
     procedure TestUndoRedo;
     procedure TestNothingToUndo;
@@ -942,6 +943,30 @@ begin
   AssertEquals(RPC_REFUSED, ErrorCode);
   AssertTrue('says what uses it', Pos('B', ErrorText) > 0);
   AssertNotNull(ObjectNamed('A'));
+end;
+
+procedure TTestAPI.TestCurveNodes;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "P", "x": 0, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "Q", "x": 100, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "R", "x": 60, "y": -50}');
+  Call('add_edge', '{"type": "curve", "start": "P", "end": "Q", "angle1": 50, "length1": 40, "angle2": 130, "length2": 40, "name": "Arm"}');
+  Call('insert_node', '{"name": "Arm", "position": 30}');
+  AssertEquals('curvePath', Answer.Strings['type']);
+  Call('insert_node', '{"name": "Arm", "point": "R"}');
+  AssertEquals('Arm', Answer.Strings['name']);
+  Call('insert_node', '{"name": "Arm", "point": "R"}');
+  AssertEquals(RPC_REFUSED, ErrorCode);
+  Call('insert_node', '{"name": "Arm"}');
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+  Call('insert_node', '{"name": "Arm", "point": "R", "position": 3}');
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+  Call('remove_node', '{"name": "Arm", "point": "R"}');
+  AssertEquals('Arm', Answer.Strings['name']);
+  Call('remove_node', '{"name": "Arm", "point": "P"}');
+  AssertEquals(RPC_REFUSED, ErrorCode);
+  Call('remove_node', '{"name": "P", "point": "R"}');
+  AssertEquals(RPC_REFUSED, ErrorCode);
 end;
 
 procedure TTestAPI.TestReconnectEdge;

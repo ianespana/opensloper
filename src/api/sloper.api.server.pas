@@ -30,7 +30,7 @@ unit Sloper.API.Server;
 interface
 
 uses
-  SysUtils, TypInfo, fpjson, Sloper.API.Rpc, Sloper.Core.Shortcuts, Sloper.Core.Evaluator, Sloper.Core.Materials, Sloper.Core.Piece,
+  SysUtils, TypInfo, fpjson, Sloper.API.Rpc, Sloper.Core.Shortcuts, Sloper.Core.Draft, Sloper.Core.Evaluator, Sloper.Core.Materials, Sloper.Core.Piece,
   Sloper.Core.Seam, Sloper.Document.PatternDocument,
   Sloper.Core.Stamp;
 
@@ -137,6 +137,9 @@ type
     function DoSetMarker(Params: TJSONObject): TJSONData;
     function DoMergePoints(Params: TJSONObject): TJSONData;
     function DoBreakPoint(Params: TJSONObject): TJSONData;
+    function TargetEdge(Params: TJSONObject): TEdgeObject;
+    function DoInsertNode(Params: TJSONObject): TJSONData;
+    function DoRemoveNode(Params: TJSONObject): TJSONData;
     function DoReconnectEdge(Params: TJSONObject): TJSONData;
     function DoCopyObjects(Params: TJSONObject): TJSONData;
     function DoPasteObjects(Params: TJSONObject): TJSONData;
@@ -275,6 +278,9 @@ resourcestring
   rsApiMergePoints = 'Merge points';
   rsApiBreakPoint = 'Break point';
   rsApiReconnectEdge = 'Reconnect end';
+  rsApiInsertNode = 'Insert node';
+  rsApiRemoveNode = 'Remove node';
+  rsApiNodeWhere = 'Give either point or position';
   rsApiPaste = 'Paste';
   rsApiCannotCopy = 'Nothing to copy: %s cannot be copied; only points and edges can';
   rsApiNotAPoint = '%s is not a point';
@@ -325,7 +331,7 @@ implementation
 uses
   Sloper.Core.Arrange, Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.JSON, Sloper.Core.Measurements,
   Sloper.Core.PatternCheck, Sloper.Core.PatternFile, Sloper.Core.Pattern,
-  Sloper.Core.Variables, Sloper.Core.Draft, Sloper.Core.Geometry, Sloper.Core.PieceDetect, Sloper.Core.SeamSuggest, Sloper.Core.Transform,
+  Sloper.Core.Variables, Sloper.Core.Geometry, Sloper.Core.PieceDetect, Sloper.Core.SeamSuggest, Sloper.Core.Transform,
   Sloper.Core.Features,
   Sloper.Core.Settings, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.UnitConvert, Sloper.Core.Fragment, Sloper.Core.VariableImport, base64,
   Sloper.Output.DraftSVG, Sloper.Output.DraftPNG, Sloper.Output.Layout, Sloper.Core.Garment, Sloper.Output.GarmentSVG, Sloper.Output.GarmentPNG,
@@ -2799,22 +2805,71 @@ begin
   Result := AddedNode(FDocument.Pattern.MergePoints(Points));
 end;
 
-function TApiServer.DoReconnectEdge(Params: TJSONObject): TJSONData;
+function TApiServer.TargetEdge(Params: TJSONObject): TEdgeObject;
 var
   Target: TEvalNode;
-  AtStart: boolean;
-  PointKey: string;
 begin
   Target := FindTarget(Params);
   if not (Target is TEdgeObject) then
     raise EApiError.Create(RPC_REFUSED, Format(rsApiNotAnEdge, [Target.DisplayName]));
+  Result := TEdgeObject(Target);
+end;
+
+function TApiServer.DoInsertNode(Params: TJSONObject): TJSONData;
+var
+  Edge: TEdgeObject;
+  Path: TCurvePathObject;
+  PointKey: string;
+  Position: double;
+begin
+  Edge := TargetEdge(Params);
+  if Assigned(Params.Find('point')) = Assigned(Params.Find('position')) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, rsApiNodeWhere);
+  PointKey := '';
+  Position := 0;
+  if Assigned(Params.Find('point')) then
+    PointKey := Reference(Params, 'point', False)
+  else
+    OptionalNumber(Params, 'position', Position);
+  BeginChange(rsApiInsertNode);
+  if PointKey <> '' then
+    Path := FDocument.Pattern.InsertNode(Edge, PointKey)
+  else
+    Path := FDocument.Pattern.InsertNodeAt(Edge, Position);
+  if not Assigned(Path) then
+    RefuseChange;
+  Result := AddedNode(Path);
+end;
+
+function TApiServer.DoRemoveNode(Params: TJSONObject): TJSONData;
+var
+  Edge: TEdgeObject;
+  Path: TCurvePathObject;
+  PointKey: string;
+begin
+  Edge := TargetEdge(Params);
+  PointKey := Reference(Params, 'point', False);
+  BeginChange(rsApiRemoveNode);
+  Path := FDocument.Pattern.RemoveNodes(Edge, [PointKey]);
+  if not Assigned(Path) then
+    RefuseChange;
+  Result := AddedNode(Path);
+end;
+
+function TApiServer.DoReconnectEdge(Params: TJSONObject): TJSONData;
+var
+  Target: TEdgeObject;
+  AtStart: boolean;
+  PointKey: string;
+begin
+  Target := TargetEdge(Params);
   if not Assigned(Params.Find('end')) then
     raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['end']));
   AtStart := ChoiceParam(Params, 'end', ['start', 'end']) = 0;
   // A repeat's point is given its ID by the edit, in the change
   PointKey := Reference(Params, 'point', False);
   BeginChange(rsApiReconnectEdge);
-  if not FDocument.Pattern.ReconnectEdge(TEdgeObject(Target), AtStart, PointKey) then
+  if not FDocument.Pattern.ReconnectEdge(Target, AtStart, PointKey) then
     RefuseChange;
   Result := AddedNode(Target);
 end;
@@ -3311,6 +3366,8 @@ begin
     'set_marker': Result := DoSetMarker(Params);
     'merge_points': Result := DoMergePoints(Params);
     'break_point': Result := DoBreakPoint(Params);
+    'insert_node': Result := DoInsertNode(Params);
+    'remove_node': Result := DoRemoveNode(Params);
     'reconnect_edge': Result := DoReconnectEdge(Params);
     'copy_objects': Result := DoCopyObjects(Params);
     'paste_objects': Result := DoPasteObjects(Params);

@@ -76,6 +76,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_tool_snap`, `editor_tool_click` | A tool's snap and click (`ToolEdits`) |
 | `editor_seam_pick`, `editor_seam_make` | The Seam tool |
 | `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted, unless `inUse` says what to do |
+| `editor_insert_node` | A double-click on the selected curve (`InsertNodeAtPlace`) |
 | `editor_delete_plan` | What the delete box says (`DeleteChoice`), for objects or a variable; changes nothing |
 | `editor_nudge` | The arrow keys (`NudgeSelection`): the selection by `dx` and `dy`, a run of them one undo step; with `field`, that field of the one selected point |
 | `editor_convert_point` | Tools > Points > Change To (`ConvertPointSelection`): the first selected point, placed from the rest. The type comes from the toolbar's *Change point to…* box, filled from `editor_tables`' `pointTypes` |

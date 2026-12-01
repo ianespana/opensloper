@@ -929,6 +929,44 @@ class OpenSloper:
             "points": points,
         })
 
+    def insert_node(
+        self,
+        target: int | str,
+        *,
+        point: int | str | None = None,
+        position: float | None = None,
+    ) -> Any:
+        """Adds a node to a curve or curve path, which keeps its ID, name and users. A curve becomes
+        a curve path. On the curve, a new point is made and the shape stays; through a point off it,
+        the curve bends to it. Handles set by formulas are kept and multiplied.
+
+        Args:
+            target: The object, by its ID or its name.
+            point: The point to run through; or give position.
+            position: How far along the curve the new point goes, in mm from its start.
+
+        Returns:
+            The object, as `get_object` gives it.
+        """
+        return self._send("insert_node", _target(target), {
+            "point": point,
+            "position": position,
+        })
+
+    def remove_node(self, target: int | str, point: int | str) -> Any:
+        """Takes an inner node out of a curve path, which runs on without it. The point stays.
+
+        Args:
+            target: The object, by its ID or its name.
+            point: The point of the node.
+
+        Returns:
+            The object, as `get_object` gives it.
+        """
+        return self._send("remove_node", _target(target), {
+            "point": point,
+        })
+
     def reconnect_edge(
         self,
         target: int | str,

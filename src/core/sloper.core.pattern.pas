@@ -449,6 +449,12 @@ type
     // so it follows the point until it is moved apart. The point first, nil
     // with LastError set when refused.
     function BreakPoint(Point: TPointObject): TPointObjectArray;
+    // Inserts and removes a curve's nodes (see Sloper.Core.CurveNodes);
+    // Position is in mm along it. Edge is freed, as its replacement keeps its
+    // ID. Nil with LastError set when refused.
+    function InsertNode(Edge: TEdgeObject; const PointId: string): TCurvePathObject;
+    function InsertNodeAt(Edge: TEdgeObject; Position: double): TCurvePathObject;
+    function RemoveNodes(Edge: TEdgeObject; const PointIds: TStringArray): TCurvePathObject;
     // Moves the edge's start or end to another point (see
     // Sloper.Core.Reconnect): a line's, a curve's or a curve path's, or a
     // split part's outer end. The point it leaves stays.
@@ -647,7 +653,7 @@ implementation
 
 uses
   Math, StrUtils, Sloper.Core.FormulaLexer, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.TypeChange, Sloper.Core.PointMerge,
-  Sloper.Core.Reconnect, Sloper.Core.UnitCheck;
+  Sloper.Core.Reconnect, Sloper.Core.CurveNodes, Sloper.Core.UnitCheck;
 
 const
   CHAIN_TOLERANCE = 0.01;
@@ -3765,6 +3771,21 @@ end;
 function TPattern.MergePoints(const Keys: array of string): TPointObject;
 begin
   Result := Sloper.Core.PointMerge.MergePoints(Self, Keys);
+end;
+
+function TPattern.InsertNode(Edge: TEdgeObject; const PointId: string): TCurvePathObject;
+begin
+  Result := Sloper.Core.CurveNodes.InsertNode(Self, Edge, PointId);
+end;
+
+function TPattern.InsertNodeAt(Edge: TEdgeObject; Position: double): TCurvePathObject;
+begin
+  Result := Sloper.Core.CurveNodes.InsertNodeAt(Self, Edge, Position);
+end;
+
+function TPattern.RemoveNodes(Edge: TEdgeObject; const PointIds: TStringArray): TCurvePathObject;
+begin
+  Result := Sloper.Core.CurveNodes.RemoveNodes(Self, Edge, PointIds);
 end;
 
 function TPattern.ReconnectEdge(Edge: TEdgeObject; AtStart: boolean; const PointId: string): boolean;

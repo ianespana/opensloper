@@ -43,6 +43,11 @@ Changed, Fixed and Removed under each version.
 - A line's, curve's or curve path's end can go to another point: drag the
   square just inside it, or choose the point in the Properties tab's Start and
   End rows, in both Design apps, or use the API's `reconnect_edge` (#217).
+- Curves can be given more points and lose them, in both Design apps: a
+  double-click on a selected curve adds one, keeping its shape, and Insert Node
+  and Remove Node run it through a selected point or take one out. The API has
+  `insert_node` and `remove_node`. Detach keeps a curve path when a point
+  between its ends is deleted (#218).
 
 ### Fixed
 
