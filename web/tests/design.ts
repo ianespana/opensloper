@@ -31,6 +31,8 @@ const PATTERNS = '../tests/patterns';
 const PAPER = [252, 251, 248];
 // Pixels of the pattern's ink an opened skirt draws at the least
 const MIN_INKED_PIXELS = 500;
+// As GRIP_GAP in src/editor/endGrips.ts
+const GRIP_PIXELS = 16;
 const DRAG_PIXELS = 40;
 // How long the page is watched while idle, in ms
 const IDLE_MS = 1000;
@@ -665,6 +667,31 @@ try {
   await dragLine();
   await waitForData(page, 'undo', 'Move selection');
   assert.ok(await inkedNear(page, 70, 30 + DRAG_PIXELS), 'the line is drawn where it was dropped');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', drawn);
+
+  // The grip just inside the selected line's end drags the end to another
+  // place, as one undo step; Escape on the way leaves it
+  await page.keyboard.press('Escape');
+  await waitForData(page, 'selection', '');
+  await page.mouse.click(at.x + 40, at.y);
+  await page.waitForFunction(() => document.body.dataset.selection !== '', { timeout: TIMEOUT_MS });
+  await settle();
+  const dragGrip = async (): Promise<void> => {
+    await page.mouse.move(at.x + 80 - GRIP_PIXELS, at.y);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 70, at.y + DRAG_PIXELS, { steps: 4 });
+    await settle();
+  };
+  await dragGrip();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  await settle();
+  assert.equal(await bodyData(page, 'undo'), drawn, 'cancelled');
+  await dragGrip();
+  assert.match(await status(page), /^End /, 'says what dropping it would do');
+  await page.mouse.up();
+  await waitForData(page, 'undo', 'Reconnect end');
   await pressWithMod(page, 'z');
   await waitForData(page, 'undo', drawn);
   await pressWithMod(page, 'z');

@@ -164,6 +164,13 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 - **Deleting** from the keyboard: only Delete or Backspace deletes; Shift+Delete means Cut elsewhere, so it does nothing here.
 - **One gesture at a time** (`Sloper.UI.CanvasInput`): a drag holds an open document change until its button is released, so other buttons and editing keys are ignored meanwhile; Escape cancels.
 - **Changing an edge's type** (`ConvertToLine`, `ConvertToCurve`) keeps its ID, role and users. Refused where straightness matters (a fold, a mirror axis, a line whose `.angle` a formula reads).
+- **Reconnecting an end** (#217, `TPattern.ReconnectEdge` in `Sloper.Core.Reconnect`) moves one end of a line, curve or curve path to another point.
+  - The edge keeps its ID, role, formulas and users. Curve handles keep their angles and lengths. The old point stays.
+  - A split part's outer end moves its whole edge's. The parts and offsets that remember the end follow, and so does a transform's copy, to its copy of the new point.
+  - Refused: an end at a split or a rounded corner, an edge with no ends of its own, a locked edge, a point that reads the edge, the other end, a path's own node, and a copied edge whose transform does not copy the point.
+  - A gap in a piece is allowed, and said, as the next edge is moved after. The piece is valid again once it closes.
+  - **Grips** (`Sloper.Editor.EndGrips`): when one edge alone is selected, a square just inside each end, so pressing the end still drags its point. A drop makes a point as the Line tool does, from the other end. Nothing changes until the drop, which is one undo step. The edge itself is not snapped to.
+  - Properties has Start and End rows, for the keyboard and for points that lie on each other.
 - **Merging points** (`TPattern.MergePoints`) keeps one definition and moves every user to it; **breaking a point** (`TPattern.BreakPoint`) gives each edge its own point at an offset of 0, 0.
 - **Labels** are hidden by default and appear when they help (View → Labels: Contextual, All or None; N shows all). They print only when turned on. Notes stay where they are put, and a label moves out of their way: `Sloper.Core.LabelPlacement` tries each label round its point, along its line or above and below its piece's middle, and keeps the first place clear of notes, points and the labels placed before it (pieces' first, then points', then lines'), or the least covered. The canvas and the draft SVG place them alike; the SVG also keeps them inside the drawing.
 - **Zoom tool** (Z), as Inkscape's. The publish preview has the same as View → Zoom Area.

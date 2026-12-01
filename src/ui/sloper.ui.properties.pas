@@ -338,12 +338,15 @@ type
   TEdgeSection = class(TPropertySection)
   private
     FTypeBox: TComboBox;
+    // By whether it is the start; nil for an end that cannot move
+    FEndBoxes: array[boolean] of TComboBox;
     FRoleBox: TComboBox;
     FMarkedOnText: TGridLabel;
     procedure TypeChange(Sender: TObject);
     // ItemIndex is the type box's choice
     procedure ConvertType(ItemIndex: integer);
     procedure RoleChange(Sender: TObject);
+    procedure EndChange(Sender: TObject);
   public
     procedure Build(Node: TEvalNode; Place: TSectionPlace); override;
     procedure Refresh(Node: TEvalNode); override;
@@ -1740,6 +1743,10 @@ begin
       end;
     spRows:
     begin
+      if HasEndRow(Panel.Document.Pattern, TEdgeObject(Node), True) then
+        FEndBoxes[True] := Panel.AddChoiceRow(rsPropStartPoint, EdgeEndChoices(Panel.Document.Pattern), @EndChange);
+      if HasEndRow(Panel.Document.Pattern, TEdgeObject(Node), False) then
+        FEndBoxes[False] := Panel.AddChoiceRow(rsPropEndPoint, EdgeEndChoices(Panel.Document.Pattern), @EndChange);
       RoleNames := nil;
       for Role := Low(TEdgeRole) to High(TEdgeRole) do
         Insert(RoleCaption(Role), RoleNames, Length(RoleNames));
@@ -1750,7 +1757,16 @@ begin
 end;
 
 procedure TEdgeSection.Refresh(Node: TEvalNode);
+var
+  AtStart: boolean;
 begin
+  for AtStart := False to True do
+    if Assigned(FEndBoxes[AtStart]) then
+    begin
+      // Points come and go while the edge stays selected
+      FEndBoxes[AtStart].Items.SetStrings(EdgeEndChoices(Panel.Document.Pattern));
+      FEndBoxes[AtStart].ItemIndex := EdgeEndIndex(Panel.Document.Pattern, TEdgeObject(Node), AtStart);
+    end;
   FRoleBox.ItemIndex := Ord(TEdgeObject(Node).Role);
   FMarkedOnText.Caption := MarkedOnText(Panel.Document.Pattern, TDraftObject(Node));
 end;
@@ -1784,6 +1800,27 @@ begin
   // The box goes back to the type the edge still has
   APanel.Rebuild;
   APanel.Report(Reason);
+end;
+
+procedure TEdgeSection.EndChange(Sender: TObject);
+var
+  Node: TEvalNode;
+  Reason: string;
+  Box: TComboBox;
+  Done: boolean;
+begin
+  Node := Panel.SelectedNode;
+  Box := Sender as TComboBox;
+  if not (Node is TEdgeObject) or (Box.ItemIndex < 0) then
+    Exit;
+  Panel.BeginStep;
+  Done := SetEdgeEndStep(Panel.Document, Node, Box = FEndBoxes[True], Box.ItemIndex, Reason);
+  Panel.EndStep(Done, Reason);
+  if not Done then
+    Refresh(Panel.SelectedNode)
+  else if Reason <> '' then
+    // Made, but it opened a gap in a piece
+    Panel.Report(Reason);
 end;
 
 procedure TEdgeSection.RoleChange(Sender: TObject);

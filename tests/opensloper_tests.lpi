@@ -101,6 +101,16 @@
         <UnitName Value="Sloper.Tests.DeleteInUse"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.reconnect.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.Reconnect"/>
+      </Unit>
+      <Unit>
+        <Filename Value="sloper.tests.endgrips.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.EndGrips"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.fragment.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.Fragment"/>

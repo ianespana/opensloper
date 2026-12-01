@@ -331,6 +331,18 @@ Merges two or more points into one, which every edge and formula then uses.
 
 Returns: The point kept.
 
+### `reconnect_edge`
+
+Moves one end of a line, curve or curve path to another point. The edge keeps its ID, role, formulas and users, and the point it left stays. A split part's outer end moves its whole edge's. Refused when the point reads the edge.
+
+| Parameter | Value | Required | Description |
+| --- | --- | --- | --- |
+| `id` or `name` | number or text | yes | The object, by its ID or its name |
+| `end` | one of: `start`, `end` | yes | The end to move |
+| `point` | ID or name | yes | The point it goes to |
+
+Returns: The object, as `get_object` gives it.
+
 ### `break_point`
 
 Breaks a point into one for each edge that meets there.

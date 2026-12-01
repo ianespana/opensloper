@@ -99,6 +99,7 @@ type
     procedure TestRenameRefused;
     procedure TestDeleteRefusedWhileUsed;
     procedure TestDeleteInUse;
+    procedure TestReconnectEdge;
     procedure TestDelete;
     procedure TestUndoRedo;
     procedure TestNothingToUndo;
@@ -941,6 +942,26 @@ begin
   AssertEquals(RPC_REFUSED, ErrorCode);
   AssertTrue('says what uses it', Pos('B', ErrorText) > 0);
   AssertNotNull(ObjectNamed('A'));
+end;
+
+procedure TTestAPI.TestReconnectEdge;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "P", "x": 0, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "Q", "x": 10, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "R", "x": 20, "y": 0}');
+  Call('add_edge', '{"type": "line", "start": "P", "end": "Q"}');
+  Call('reconnect_edge', '{"name": "Line_P_Q", "end": "end", "point": "R"}');
+  AssertEquals('Line_P_R', Answer.Strings['name']);
+  Call('reconnect_edge', '{"name": "Line_P_R", "end": "start", "point": "R"}');
+  AssertEquals(RPC_REFUSED, ErrorCode);
+  Call('reconnect_edge', '{"name": "P", "end": "start", "point": "R"}');
+  AssertEquals(RPC_REFUSED, ErrorCode);
+  Call('reconnect_edge', '{"name": "Line_P_R", "point": "Q"}');
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+  Call('reconnect_edge', '{"name": "Line_P_R", "end": "middle", "point": "Q"}');
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+  Call('undo');
+  AssertNotNull(ObjectNamed('Line_P_Q'));
 end;
 
 procedure TTestAPI.TestDeleteInUse;

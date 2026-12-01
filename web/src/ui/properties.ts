@@ -914,6 +914,9 @@ export class PropertiesPanel implements SideTabContent {
           this.fieldsBeforeAllowance = undefined;
           this.events.message(stringField(answer, 'reason') ?? '');
           this.fill(false);
+        } else if ((stringField(answer, 'reason') ?? '') !== '') {
+          // Made, but there is something to say, as a gap it opened in a piece
+          this.events.message(stringField(answer, 'reason') ?? '');
         }
         return undefined;
       })

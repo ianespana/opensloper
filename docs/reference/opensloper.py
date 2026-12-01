@@ -929,6 +929,29 @@ class OpenSloper:
             "points": points,
         })
 
+    def reconnect_edge(
+        self,
+        target: int | str,
+        end: Literal["start", "end"],
+        point: int | str,
+    ) -> Any:
+        """Moves one end of a line, curve or curve path to another point. The edge keeps its ID,
+        role, formulas and users, and the point it left stays. A split part's outer end moves its
+        whole edge's. Refused when the point reads the edge.
+
+        Args:
+            target: The object, by its ID or its name.
+            end: The end to move.
+            point: The point it goes to.
+
+        Returns:
+            The object, as `get_object` gives it.
+        """
+        return self._send("reconnect_edge", _target(target), {
+            "end": end,
+            "point": point,
+        })
+
     def break_point(self, target: int | str) -> Any:
         """Breaks a point into one for each edge that meets there.
 

@@ -60,6 +60,37 @@ Edge → Change to Curve and Change to Line turn one into the other in place.
 A line that is a piece's fold, or whose part is, stays a line: a fold has to
 be straight.
 
+## Moving an end to another point
+
+A line's or curve's end can go to another point, without drawing it again.
+
+1. With the Select tool, click the line, so it alone is selected. A small square
+   shows just inside each end.
+2. Drag a square. A dashed line shows the edge as it would be, and the status bar
+   says what dropping it would do.
+3. Drop it. ++escape++ on the way leaves it as it was.
+
+| Dropped on | The end goes to |
+| --- | --- |
+| A point | That point |
+| An edge or a crossing | A new point there |
+| Open space | A new point, across and down from the edge's other end |
+| Its own point | Nothing changes |
+
+The Start and End rows in the Properties tab do the same, and help when points
+lie on each other.
+
+- The edge keeps its role, its formulas and everything that uses it. A curve's
+  handles keep their angles and lengths.
+- The point it left stays. Delete it if nothing needs it.
+- Dragging the end point itself still moves the point, with all that uses it.
+- An end of a piece's edge leaves a gap until the next edge's end goes to the
+  same point. The status bar and the Problems tab say so meanwhile.
+- An edge that looks very short has no squares: zoom in, or use the rows.
+- It is refused for a point that is placed from the edge, for an end at a
+  rounded corner or a split, and for an edge that a transform copies without
+  the new point.
+
 ## Moving points
 
 Drag a point with the Select tool, or nudge the selected points with the arrow

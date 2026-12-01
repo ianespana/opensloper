@@ -298,6 +298,10 @@ resourcestring
     'An offset point can change mode from the same base';
   rsApiMergePoints = 'Merges two or more points into one, which every edge and formula then uses.';
   rsApiMergeReturns = 'The point kept';
+  rsApiReconnect = 'Moves one end of a line, curve or curve path to another point. The edge keeps its ID, role, formulas and ' +
+    'users, and the point it left stays. A split part''s outer end moves its whole edge''s. Refused when the point reads the edge.';
+  rsApiReconnectEnd = 'The end to move';
+  rsApiReconnectPoint = 'The point it goes to';
   rsApiBreakPoint = 'Breaks a point into one for each edge that meets there.';
   rsApiBreakReturns = '`points`, the points it became';
   rsApiCopyObjects = 'Copies points and edges, with what they depend on, as Edit → Copy does.';
@@ -713,6 +717,10 @@ begin
   P('end', apChoice, False, rsApiConvertPointEnd, 'start, end');
   Method('merge_points', agDrafting, rsApiMergePoints, rsApiMergeReturns);
   P('points', apReferences, True, rsApiArrangePoints);
+  Method('reconnect_edge', agDrafting, rsApiReconnect, rsApiReturnsObject);
+  Target;
+  P('end', apChoice, True, rsApiReconnectEnd, 'start, end');
+  P('point', apReference, True, rsApiReconnectPoint);
   Method('break_point', agDrafting, rsApiBreakPoint, rsApiBreakReturns);
   Target;
   Method('copy_objects', agDrafting, rsApiCopyObjects, rsApiCopyReturns);

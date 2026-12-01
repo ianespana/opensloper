@@ -29,7 +29,7 @@ interface
 uses
   Classes, SysUtils, Graphics, BGRABitmap, BGRABitmapTypes, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Seam,
   Sloper.Core.Pattern, Sloper.Core.Units, Sloper.Core.TextFields, Sloper.Core.Note, Sloper.Core.Drag, Sloper.Core.LabelPlacement, Sloper.Editor.View,
-  Sloper.Core.Stamp, Sloper.Core.Settings, Sloper.Editor.SuggestionGrade, Sloper.Editor.Snap, Sloper.Editor.Scene;
+  Sloper.Core.Stamp, Sloper.Core.Settings, Sloper.Editor.EndGrips, Sloper.Editor.SuggestionGrade, Sloper.Editor.Snap, Sloper.Editor.Scene;
 
 type
   // What a drawing tool's second click would make, drawn from its first
@@ -107,6 +107,10 @@ type
     procedure DrawLabels(const Keys: TStringArray);
     // Each selected curve's handles; the one at HoverField of curve HoverEdge is larger
     procedure DrawHandles(const HoverField, HoverEdge: string);
+    // The squares just inside a selected edge's ends, for dragging them
+    procedure DrawEndGrips(const Grips: TEndGripArray);
+    // The edge as it would be with its end where it is dragged
+    procedure DrawReconnect(const Line: TVec2Array);
     // The snap marker, a guide to the point it lines up with, and what the
     // second click would make from StartAt
     procedure DrawSnap(const Snap: TSnap; Preview: TSnapPreview; const StartAt: TVec2);
@@ -149,6 +153,8 @@ const
   POINT_RADIUS = 3.5;
   SMALL_POINT_RADIUS = 2.5;
   HANDLE_RADIUS = 4;
+  // Half an end grip's side
+  GRIP_SIZE = 4;
   // How far apart lines in the same place are drawn, in pixels
   COINCIDENT_GAP = 3;
   FLATTEN_PIXELS = 0.25;
@@ -1339,6 +1345,33 @@ begin
   FBitmap.EllipseAntialias(Screen.X, Screen.Y, GHOST_RADIUS, GHOST_RADIUS, SelectedInk, GHOST_WIDTH);
   FBitmap.PenStyle := psSolid;
   FBitmap.FillEllipseAntialias(Screen.X, Screen.Y, POINT_RADIUS, POINT_RADIUS, HoverHalo);
+end;
+
+procedure TPatternPainter.DrawEndGrips(const Grips: TEndGripArray);
+var
+  Grip: TEndGrip;
+  Spot: TVec2;
+begin
+  for Grip in Grips do
+  begin
+    Spot := FState.View.ToScreen(Grip.Position);
+    FBitmap.FillRectAntialias(Spot.X - GRIP_SIZE, Spot.Y - GRIP_SIZE, Spot.X + GRIP_SIZE, Spot.Y + GRIP_SIZE, Paper);
+    FBitmap.RectangleAntialias(Spot.X - GRIP_SIZE, Spot.Y - GRIP_SIZE, Spot.X + GRIP_SIZE, Spot.Y + GRIP_SIZE, SelectedInk, 1.5);
+  end;
+end;
+
+procedure TPatternPainter.DrawReconnect(const Line: TVec2Array);
+var
+  Screen: array of TPointF;
+  Index: integer;
+begin
+  Screen := nil;
+  SetLength(Screen, Length(Line));
+  for Index := 0 to High(Line) do
+    Screen[Index] := ScreenPoint(FState.View.ToScreen(Line[Index]));
+  FBitmap.PenStyle := psDash;
+  FBitmap.DrawPolyLineAntialias(Screen, SelectedInk, 1.5);
+  FBitmap.PenStyle := psSolid;
 end;
 
 procedure TPatternPainter.DrawGradeGhost(const Ghost: TGradeGhost);

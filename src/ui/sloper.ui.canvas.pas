@@ -34,7 +34,7 @@ uses
   Sloper.Core.PatternCheck, Sloper.Document.PatternDocument, Sloper.Editor.View, Sloper.Editor.Snap,
   Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.Editor.SelectionDrag, Sloper.Editor.PieceView,
   Sloper.UI.PatternPainter, Sloper.UI.CanvasTools,
-  Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Core.Stamp;
+  Sloper.Editor.EndGrips, Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Core.Stamp;
 
 type
   TCursorMoveEvent = procedure(Sender: TObject; const ModelPos: TVec2) of object;
@@ -78,6 +78,10 @@ type
     FPressTip, FTipDragging: boolean;
     // Where a dragged tip snaps, and where the cursor was when it did
     FTipSnap: TSnap;
+    // A grip of the selected edge is pressed, or dragged, and where it snaps
+    FPressGrip, FGripDragging: boolean;
+    FGrip: TEndGrip;
+    FGripSnap: TSnap;
     FTipSnapShown: boolean;
     FTipClick: TVec2;
     FLabelMode: TLabelMode;
@@ -129,6 +133,8 @@ type
     function NotesHere(X, Y: integer): TStringArray;
     function ActiveTool: TCanvasToolHandler;
     procedure UpdateTipSnap(X, Y: integer);
+    procedure UpdateGripSnap(X, Y: integer);
+    procedure FinishGripDrag;
     procedure FinishTipDrag;
     function ClickKey(X, Y: integer; Shift: TShiftState): string;
     procedure ShowPickMenu(X, Y: integer);
@@ -900,11 +906,17 @@ end;
 
 procedure TPatternCanvas.CancelDrag;
 begin
-  // A tip being dragged has changed nothing yet
+  // A tip or an end being dragged has changed nothing yet
   if FTipDragging then
   begin
     FTipDragging := False;
     FTipSnapShown := False;
+    Invalidate;
+  end
+  else if FGripDragging then
+  begin
+    FGripDragging := False;
+    ShowMessageText('');
     Invalidate;
   end
   else if FInput.Mode = cmDragging then
@@ -1239,6 +1251,20 @@ begin
   Invalidate;
 end;
 
+// Where a dragged end would go
+procedure TPatternCanvas.UpdateGripSnap(X, Y: integer);
+begin
+  FGripSnap := ReconnectSnap(FDocument.Pattern, FGrip.EdgeKey, FGrip.AtStart, ModelAt(X, Y), FView.PixelsToMM(SNAP_RADIUS));
+  ShowMessageText(ReconnectDescription(FDocument.Pattern, FGrip.EdgeKey, FGrip.AtStart, FGripSnap));
+  Invalidate;
+end;
+
+procedure TPatternCanvas.FinishGripDrag;
+begin
+  FGripDragging := False;
+  ApplyEdit(ReconnectStep(FDocument, FGrip.EdgeKey, FGrip.AtStart, FGripSnap));
+end;
+
 procedure TPatternCanvas.SetLabelMode(Value: TLabelMode);
 begin
   FLabelMode := Value;
@@ -1425,6 +1451,7 @@ begin
     begin
       FPressKey := '';
       FPressTip := False;
+      FPressGrip := False;
       FPressHandle := False;
       FInput.Mode := cmPressed;
     end;
@@ -1461,12 +1488,16 @@ begin
     Exit;
   end;
   FKeepFormulas := ssModifier in Shift;
-  // A callout's tip or a curve's handle lies over whatever else is there
+  // A callout's tip, a curve's handle or an end's grip lies over whatever else is there
   FPressKey := CalloutTipAt(FDocument.Pattern, FSelection, ModelAt(X, Y), FView.PixelsToMM(POINT_HIT_RADIUS));
   FPressTip := FPressKey <> '';
   FPressHandle := not FPressTip and HandleAt(FDocument.Pattern, FSelection, ModelAt(X, Y), FView.PixelsToMM(POINT_HIT_RADIUS), FHandle);
+  FPressGrip := not FPressTip and not FPressHandle and GripAt(FDocument.Pattern, FSelection, ModelAt(X, Y),
+    FView.PixelsToMM(POINT_HIT_RADIUS), FView.PixelsToMM(GRIP_GAP), FGrip);
   if FPressHandle then
     FPressKey := FHandle.EdgeKey
+  else if FPressGrip then
+    FPressKey := FGrip.EdgeKey
   else if not FPressTip then
     FPressKey := ObjectKeyAt(X, Y);
   FInput.Mode := cmPressed;
@@ -1499,6 +1530,12 @@ begin
           FInput.Mode := cmDragging;
           UpdateTipSnap(X, Y);
         end
+        else if FPressGrip then
+        begin
+          FGripDragging := True;
+          FInput.Mode := cmDragging;
+          UpdateGripSnap(X, Y);
+        end
         else if FPressHandle then
         begin
           StartHandleDrag;
@@ -1525,6 +1562,8 @@ begin
     cmDragging:
       if FTipDragging then
         UpdateTipSnap(X, Y)
+      else if FGripDragging then
+        UpdateGripSnap(X, Y)
       else
         DragTo(X, Y);
     cmBoxing:
@@ -1566,6 +1605,8 @@ begin
     cmDragging:
       if FTipDragging then
         FinishTipDrag
+      else if FGripDragging then
+        FinishGripDrag
       else
       begin
         FDocument.EndChange;
@@ -1587,8 +1628,9 @@ begin
     cmPressed:
       if FTool = ctZoom then
         ZoomClick(X, Y, ssShift in Shift)
-      // A click on a handle or a callout's tip leaves the selection as it is
-      else if not FPressHandle and not FPressTip then
+      // A click on a handle or a callout's tip leaves the selection as it is.
+      // So does one on a grip.
+      else if not FPressHandle and not FPressTip and not FPressGrip then
         if FPressKey = '' then
         begin
           if not (ssShift in Shift) then
@@ -1923,11 +1965,20 @@ begin
     FPainter.DrawPattern;
     FPainter.DrawNotes(NoteValues);
     if FTool = ctSelect then
+    begin
       FPainter.DrawHandles(FHoverHandleField, FHoverHandleEdge);
+      if not FGripDragging then
+        FPainter.DrawEndGrips(EndGrips(FDocument.Pattern, FSelection, FView.PixelsToMM(GRIP_GAP)));
+    end;
     FPainter.DrawLabels(ShownLabelKeys);
     ActiveTool.Paint(FPainter);
     if FTipDragging and FTipSnapShown then
       FPainter.DrawSnap(FTipSnap, spNone, FTipSnap.Position);
+    if FGripDragging then
+    begin
+      FPainter.DrawReconnect(ReconnectPreview(FDocument.Pattern, FGrip.EdgeKey, FGrip.AtStart, FGripSnap.Position));
+      FPainter.DrawSnap(FGripSnap, spNone, FGripSnap.Position);
+    end;
     if FInput.Mode = cmBoxing then
       FPainter.DrawBox(FPressPos, FLastPos);
     if FInput.Mode = cmDragging then
