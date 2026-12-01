@@ -40,6 +40,9 @@ Changed, Fixed and Removed under each version.
   delete them too, or detach them, which keeps them where they are. The API's
   `delete` takes the same choice as `inUse` and lists what it deleted and
   detached (#216).
+- A line's, curve's or curve path's end can go to another point: drag the
+  square just inside it, or choose the point in the Properties tab's Start and
+  End rows, in both Design apps, or use the API's `reconnect_edge` (#217).
 
 ### Fixed
 

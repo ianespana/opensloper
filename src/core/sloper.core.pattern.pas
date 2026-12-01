@@ -449,6 +449,10 @@ type
     // so it follows the point until it is moved apart. The point first, nil
     // with LastError set when refused.
     function BreakPoint(Point: TPointObject): TPointObjectArray;
+    // Moves the edge's start or end to another point (see
+    // Sloper.Core.Reconnect): a line's, a curve's or a curve path's, or a
+    // split part's outer end. The point it leaves stays.
+    function ReconnectEdge(Edge: TEdgeObject; AtStart: boolean; const PointId: string): boolean;
     // Whether From reads Target, directly or through others
     function Reaches(From, Target: TEvalNode): boolean;
     function Rename(Node: TEvalNode; const NewName: string): boolean;
@@ -642,7 +646,7 @@ resourcestring
 implementation
 
 uses
-  Math, StrUtils, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.TypeChange, Sloper.Core.PointMerge, Sloper.Core.UnitCheck;
+  Math, StrUtils, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.TypeChange, Sloper.Core.PointMerge, Sloper.Core.Reconnect, Sloper.Core.UnitCheck;
 
 const
   CHAIN_TOLERANCE = 0.01;
@@ -3760,6 +3764,11 @@ end;
 function TPattern.MergePoints(const Keys: array of string): TPointObject;
 begin
   Result := Sloper.Core.PointMerge.MergePoints(Self, Keys);
+end;
+
+function TPattern.ReconnectEdge(Edge: TEdgeObject; AtStart: boolean; const PointId: string): boolean;
+begin
+  Result := Sloper.Core.Reconnect.ReconnectEdge(Self, Edge, AtStart, PointId);
 end;
 
 function TPattern.BreakPoint(Point: TPointObject): TPointObjectArray;

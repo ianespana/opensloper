@@ -56,6 +56,10 @@ type
     // A callout's tip is being dragged: it changes nothing until dropped,
     // where it last snapped (FTipSnap, for a move to FTipClick), if it moved
     FDragTip, FTipMoved: boolean;
+    // An edge's end is being dragged, which is its start; it changes nothing
+    // until dropped, where it last snapped, if it moved
+    FDragEnd, FDragAtStart, FEndMoved: boolean;
+    FEndSnap: TSnap;
     FTipSnap: TSnap;
     FTipClick: TVec2;
     // The values at each size of the field whose suggestions were last asked
@@ -76,6 +80,8 @@ type
     function GradeFor(Node: TEvalNode; const FieldName: string): TGradeCheck;
     function DoTipTo(Params: TJSONObject): TJSONData;
     function DoTipEnd(Cancel: boolean): TJSONData;
+    function DoEndTo(Params: TJSONObject): TJSONData;
+    function DoEndDrop(Cancel: boolean): TJSONData;
     procedure RequireDrag;
     // The handle of the curve being dragged
     function DraggedHandle: TCurveHandle;
@@ -259,7 +265,8 @@ resourcestring
     'angle and a length.';
   rsEditorHandlesReturns = '`handles`, each with `edge`, `field` (its length field, which names it for a drag), ' +
     '`anchorX` and `anchorY`, where it starts on the curve, `x` and `y`, its end, and `draggable`, false when a ' +
-    'formula or a lock sets it';
+    'formula or a lock sets it; and `ends`, the ends of the one edge selected that can be dragged to another point, each ' +
+    'with `edge`, `end`, start or end, and `line`, the edge from that end inwards as a flat list x, y, x, y, for its grip';
   rsEditorObjectsInBox = 'The points, edges and pieces lying wholly inside a box, in pattern order; a repeat counts as ' +
     'its points.';
   rsEditorMinX = 'The box''s left, in mm';
@@ -549,6 +556,9 @@ resourcestring
     'keeps the step and editor_drag_cancel puts everything back. Other changes are refused until it ends.';
   rsEditorDragTarget = 'The point, note or curve, or a selected edge, by ID or name';
   rsEditorDragHandle = 'For a curve, the handle to drag, by its length field as editor_handles gives it';
+  rsEditorDragEndOf = 'For an edge, drag this end: each move snaps and changes nothing, and answers with the `message` saying what ' +
+    'dropping it would do, the `objects` it snapped from and the `preview`, the edge as it would be as a flat list x, y, x, y. ' +
+    'editor_drag_end reconnects it, with a `message` when that opened a gap in a piece';
   rsEditorDragTip = 'For a callout, drag its tip: each move snaps and changes nothing, and editor_drag_end hangs ' +
     'the callout from where it last snapped';
   rsEditorDragKeep = 'Also move what formulas place, adding a number at a formula''s end or changing the one there; by ' +
@@ -569,7 +579,8 @@ resourcestring
     'for a callout''s tip, where it snapped, with the snap''s `kind`, the `message` saying what it would point at and ' +
     'the `leaderStrokes` to draw to it';
   rsEditorDragEnd = 'Ends the drag, keeping what it did as one undo step.';
-  rsEditorDragEndReturns = '`changed`, false when it ended where it began, which makes no step';
+  rsEditorDragEndReturns = '`changed`, false when it ended where it began, which makes no step; for an edge''s end, a `message` too, as ' +
+    'when it opened a gap in a piece';
   rsEditorDragCancel = 'Ends the drag, putting the object back where it was.';
   rsEditorDragCancelReturns = '`changed`, false';
   rsEditorNotDraggable = '%s is not a point or a note';
@@ -593,7 +604,8 @@ resourcestring
 implementation
 
 uses
-  TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.DeleteInUse, Sloper.Editor.DeleteChoice, Sloper.Core.EvalTypes, Sloper.Core.Draft,
+  TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.DeleteInUse, Sloper.Editor.DeleteChoice, Sloper.Editor.EndGrips,
+  Sloper.Core.Reconnect, Sloper.Core.EvalTypes, Sloper.Core.Draft,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Transform, Sloper.Core.PatternCheck, Sloper.Core.Materials,
   Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Editor.Scene, Sloper.Editor.Completion, Sloper.Editor.ObjectList,
   Sloper.Editor.Suggestion, Sloper.Editor.Tools, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.Editor.ToolEdits, Sloper.Editor.PropertyText,
@@ -604,6 +616,9 @@ uses
   Sloper.Editor.Garment, Sloper.Core.Variables, Sloper.Core.SvgImport;
 
 const
+  // How closely the line an end's grip lies on is followed, in mm
+  GRIP_FLATNESS = 0.1;
+  END_NAMES: array[boolean] of string = ('end', 'start');
   // How finely curves are flattened when the call does not say, in mm
   DEFAULT_TOLERANCE = 0.1;
   // The finest flattening asked for, in mm, so a curve cannot become millions of points
@@ -856,6 +871,7 @@ begin
     AddApiParam(Built, 'field', apText, False, rsEditorDragField);
     AddApiParam(Built, 'handle', apText, False, rsEditorDragHandle);
     AddApiParam(Built, 'tip', apFlag, False, rsEditorDragTip);
+    AddApiParam(Built, 'end', apChoice, False, rsEditorDragEndOf, 'start, end');
     AddApiParam(Built, 'keepFormulas', apFlag, False, rsEditorDragKeep);
     AddApiParam(Built, 'selection', apReferences, False, rsEditorDragSelection);
     AddApiMethod(Built, 'editor_drag_to', rsEditorDragTo, rsEditorDragToReturns);
@@ -1480,6 +1496,12 @@ var
   Handles: TJSONArray;
   Handle: TCurveHandle;
   Reason: string;
+  Ends, Places: TJSONArray;
+  Grip: TEndGrip;
+  Edge: TEdgeObject;
+  Line: TVec2Array;
+  Index: integer;
+  At: TVec2;
 begin
   Handles := TJSONArray.Create;
   for Handle in SelectionHandles(Document.Pattern, ShownKeysParam(Params, 'selection')) do
@@ -1487,7 +1509,24 @@ begin
       ReportFloat(Handle.Anchor.X), 'anchorY', ReportFloat(Handle.Anchor.Y), 'x', ReportFloat(Handle.Position.X), 'y',
       ReportFloat(Handle.Position.Y), 'draggable', CanDragHandle(Document.Pattern, TEdgeObject(Document.Pattern.FindNode(Handle.EdgeKey)),
       Handle, Reason)]));
-  Result := TJSONObject.Create(['handles', Handles]);
+  Ends := TJSONArray.Create;
+  for Grip in EndGrips(Document.Pattern, ShownKeysParam(Params, 'selection'), 0) do
+  begin
+    Edge := TEdgeObject(Document.Pattern.FindNode(Grip.EdgeKey));
+    Line := Edge.Flatten(GRIP_FLATNESS);
+    Places := TJSONArray.Create;
+    for Index := 0 to High(Line) do
+    begin
+      // From the end inwards
+      At := Line[Index];
+      if not Grip.AtStart then
+        At := Line[High(Line) - Index];
+      Places.Add(ReportFloat(At.X));
+      Places.Add(ReportFloat(At.Y));
+    end;
+    Ends.Add(TJSONObject.Create(['edge', KeyToJSON(Grip.EdgeKey), 'end', END_NAMES[Grip.AtStart], 'line', Places]));
+  end;
+  Result := TJSONObject.Create(['handles', Handles, 'ends', Ends]);
 end;
 
 function TEditorApiServer.DoObjectsInBox(Params: TJSONObject): TJSONData;
@@ -2579,6 +2618,10 @@ begin
     At := DraggedHandle.Position
   else if FDragTip then
     At := TNoteObject(Node).AnchorPosition
+  else if FDragEnd and FDragAtStart then
+    At := TEdgeObject(Node).PointAtLength(0)
+  else if FDragEnd then
+    At := TEdgeObject(Node).PointAtLength(TEdgeObject(Node).Length)
   else if Node is TNoteObject then
     At := TNoteObject(Node).Position
   else
@@ -2625,7 +2668,7 @@ var
   FieldName, HandleField, Reason: string;
   Handle: TCurveHandle;
   Selection: TStringArray;
-  Allowed, Keep: boolean;
+  Allowed, Keep, AtStart: boolean;
 begin
   if FDragKey <> '' then
     raise EApiError.Create(RPC_REFUSED, rsEditorDragOpen);
@@ -2643,6 +2686,20 @@ begin
     FDragKey := Node.Key;
     FDragTip := True;
     FTipMoved := False;
+    Exit(DragPosition);
+  end;
+  if Assigned(Params.Find('end')) then
+  begin
+    AtStart := ChoiceParam(Params, 'end', ['start', 'end']) = 0;
+    if not (Node is TEdgeObject) or not Node.HasResult then
+      raise EApiError.Create(RPC_REFUSED, Format(rsEditorNotDraggable, [Node.DisplayName]));
+    Reason := ReconnectRefusal(Document.Pattern, TEdgeObject(Node), AtStart, '');
+    if not HasGrip(Document.Pattern, TEdgeObject(Node), AtStart) then
+      raise EApiError.Create(RPC_REFUSED, Reason);
+    FDragKey := Node.Key;
+    FDragEnd := True;
+    FDragAtStart := AtStart;
+    FEndMoved := False;
     Exit(DragPosition);
   end;
   if HandleField <> '' then
@@ -2692,6 +2749,8 @@ begin
   RequireDrag;
   if FDragTip then
     Exit(DoTipTo(Params));
+  if FDragEnd then
+    Exit(DoEndTo(Params));
   Target := Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y'));
   Pattern := Document.Pattern;
   Node := Pattern.FindNode(FDragKey);
@@ -2721,6 +2780,8 @@ begin
   RequireDrag;
   if FDragTip then
     Exit(DoTipEnd(Cancel));
+  if FDragEnd then
+    Exit(DoEndDrop(Cancel));
   FreeAndNil(FSelectionDrag);
   FDragKey := '';
   FDragField := '';
@@ -2777,6 +2838,46 @@ begin
   if not Edit.Done then
     raise EApiError.Create(RPC_REFUSED, Edit.Message);
   Result := TJSONObject.Create(['changed', True]);
+end;
+
+function TEditorApiServer.DoEndTo(Params: TJSONObject): TJSONData;
+var
+  Radius: double;
+  Answer: TJSONObject;
+  Line: TJSONArray;
+  At: TVec2;
+begin
+  Radius := 0;
+  OptionalNumber(Params, 'radius', Radius);
+  FEndSnap := ReconnectSnap(Document.Pattern, FDragKey, FDragAtStart, Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y')), Radius);
+  FEndMoved := True;
+  Answer := SnapToJSON(FEndSnap);
+  Answer.Add('moved', True);
+  Answer.Add('message', ReconnectDescription(Document.Pattern, FDragKey, FDragAtStart, FEndSnap));
+  Answer.Add('objects', KeysToJSON(SnapObjectKeys(FEndSnap)));
+  Line := TJSONArray.Create;
+  Answer.Add('preview', Line);
+  for At in ReconnectPreview(Document.Pattern, FDragKey, FDragAtStart, FEndSnap.Position) do
+  begin
+    Line.Add(ReportFloat(At.X));
+    Line.Add(ReportFloat(At.Y));
+  end;
+  Result := Answer;
+end;
+
+function TEditorApiServer.DoEndDrop(Cancel: boolean): TJSONData;
+var
+  Edit: TSelectionEdit;
+begin
+  Edit := Default(TSelectionEdit);
+  if FEndMoved and not Cancel then
+    Edit := ReconnectStep(Document, FDragKey, FDragAtStart, FEndSnap);
+  FDragKey := '';
+  FDragEnd := False;
+  FEndMoved := False;
+  if not Edit.Done and (Edit.Message <> '') then
+    raise EApiError.Create(RPC_REFUSED, Edit.Message);
+  Result := TJSONObject.Create(['changed', Edit.Done, 'message', Edit.Message]);
 end;
 
 // What a point can be changed to, for the web editor's box

@@ -63,7 +63,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_objects_at` | The objects at a place. Given the selection, also the selected callout's tip and curve's handle there, which lie over everything. For a `click` (first, again in the same place, or all), also what it selects, through the desktop's `ClickedKey` |
 | `editor_objects_in_box` | The objects in a box |
 | `editor_bounds` | The box round objects, to reveal or zoom to a selection |
-| `editor_handles` | The selected curves' handles: anchor, end, length field, and whether a formula or lock keeps it from a drag |
+| `editor_handles` | The selected curves' handles: anchor, end, length field, and whether a formula or lock keeps it from a drag. Also the line each end grip of the selected edge lies on; `web/src/editor/endGrips.ts` places the grips, as they follow the zoom |
 | `editor_label_keys` | Which objects to label (`LabelKeys`). What is labelled depends on what reads what, so it stays in the engine |
 | `editor_note_preview` | One note as the scene draws it, with its text as typed. The canvas shows a note's text while it is typed in the Properties tab, without the whole scene |
 | `editor_export_draft` | The draft as SVG, labelled as the canvas labels it, for Export SVG |

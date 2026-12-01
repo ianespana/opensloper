@@ -307,6 +307,9 @@ type
     constructor Create(const AKey, AStart, AEnd: string);
     function InputKeys: TStringArray; override;
     procedure RedirectPoint(const OldKey, NewKey: string); override;
+    // The point it starts or ends at; what follows it is the caller's to
+    // keep in step (see Sloper.Core.Reconnect)
+    procedure SetEndKey(AtStart: boolean; const AKey: string); virtual;
     // Every edge has length, angle1 (direction of its start handle) and
     // angle2 (direction of its end handle, pointing back along the edge)
     function HasProperty(const Prop: string): boolean; override;
@@ -413,6 +416,7 @@ type
     constructor Create(const AKey: string; const ANodeKeys: array of string);
     function InputKeys: TStringArray; override;
     procedure RedirectPoint(const OldKey, NewKey: string); override;
+    procedure SetEndKey(AtStart: boolean; const AKey: string); override;
     function TypeName: string; override;
     function NamePrefix: string; override;
     function Compute(Context: TEvalContext): TEvalState; override;
@@ -1461,6 +1465,14 @@ procedure TEdgeObject.RedirectPoint(const OldKey, NewKey: string);
 begin
   RedirectKey(FStartKey, OldKey, NewKey);
   RedirectKey(FEndKey, OldKey, NewKey);
+end;
+
+procedure TEdgeObject.SetEndKey(AtStart: boolean; const AKey: string);
+begin
+  if AtStart then
+    FStartKey := AKey
+  else
+    FEndKey := AKey;
 end;
 
 function TEdgeObject.HasProperty(const Prop: string): boolean;
@@ -2933,6 +2945,15 @@ begin
   inherited RedirectPoint(OldKey, NewKey);
   for Index := 0 to High(FNodeKeys) do
     RedirectKey(FNodeKeys[Index], OldKey, NewKey);
+end;
+
+procedure TCurvePathObject.SetEndKey(AtStart: boolean; const AKey: string);
+begin
+  inherited SetEndKey(AtStart, AKey);
+  if AtStart then
+    FNodeKeys[0] := AKey
+  else
+    FNodeKeys[High(FNodeKeys)] := AKey;
 end;
 
 function TCurvePathObject.TypeName: string;
