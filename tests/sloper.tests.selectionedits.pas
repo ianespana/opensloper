@@ -54,6 +54,11 @@ type
     procedure TestNudgeRefusedPointSaysWhy;
     procedure TestDeleteClearsSelection;
     procedure TestDeleteRefusedWhenUsed;
+    procedure TestDeleteDetaches;
+    procedure TestDeleteTakesUsers;
+    procedure TestDeleteChoice;
+    procedure TestDeleteChoiceCountsTheRest;
+    procedure TestCutInUseSaysDelete;
     procedure TestDeleteNothingSelected;
     procedure TestDeleteRepeatPointTakesRepeat;
     procedure TestCopyLeavesOutPiece;
@@ -101,7 +106,8 @@ type
 implementation
 
 uses
-  Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.PieceDetect, Sloper.Core.Transform, Sloper.Core.TypeChange,
+  Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Editor.DeleteChoice, Sloper.Core.PieceDetect,
+  Sloper.Core.Transform, Sloper.Core.TypeChange,
   Sloper.Core.Units;
 
 procedure TTestSelectionEdits.SetUp;
@@ -270,6 +276,80 @@ begin
   AssertTrue('says why', Edit.Message <> '');
   AssertNotNull('E put back', Pattern.FindNode(FE));
   AssertFalse(FDocument.ChangeOpen);
+  AssertFalse(FDocument.CanUndo);
+end;
+
+procedure TTestSelectionEdits.TestDeleteDetaches;
+var
+  Edit: TSelectionEdit;
+  User: string;
+begin
+  User := Pattern.AddOffsetPoint('U', FE, omCartesian, '5', '0').Key;
+  Pattern.Evaluate;
+  Edit := DeleteSelection(FDocument, [FE], rsSelectionDelete, iuDetach);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertNull(Pattern.FindNode(FE));
+  AssertTrue(Pattern.FindNode(User) is TFreePoint);
+  AssertOneStep('delete', Edit, rsSelectionDelete);
+  // Refused, changing nothing, for the piece's outline
+  Edit := DeleteSelection(FDocument, [FA], rsSelectionDelete, iuDetach);
+  AssertFalse(Edit.Done);
+  AssertTrue(Edit.Message, Pos('Front', Edit.Message) = 1);
+  AssertFalse(FDocument.ChangeOpen);
+end;
+
+procedure TTestSelectionEdits.TestDeleteTakesUsers;
+var
+  Edit: TSelectionEdit;
+begin
+  Edit := DeleteSelection(FDocument, [FA], rsSelectionDelete, iuDelete);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertNull(Pattern.FindNode(FPiece));
+  AssertNull(Pattern.FindNode(FAB));
+  AssertNotNull(Pattern.FindNode(FBC));
+  AssertOneStep('delete', Edit, rsSelectionDelete);
+end;
+
+procedure TTestSelectionEdits.TestDeleteChoice;
+var
+  Choice: TDeleteChoice;
+begin
+  AssertFalse('nothing uses it', DeleteChoice(Pattern, [FE]).InUse);
+  AssertFalse('nothing selected', DeleteChoice(Pattern, nil).InUse);
+  AssertFalse('gone', DeleteChoice(Pattern, ['999']).InUse);
+  Choice := DeleteChoice(Pattern, [FAB]);
+  AssertTrue(Choice.InUse);
+  AssertEquals(Format(rsDeleteQuestion, ['Line_A_B']), Choice.Question);
+  AssertEquals(Format(rsDeleteAlso, ['Front']), Choice.DeleteAll.Text);
+  AssertEquals('', Choice.DeleteAll.Refusal);
+  AssertEquals(Format(rsDeleteOutline, ['Front', 'Line_A_B']), Choice.Detach.Refusal);
+  Pattern.AddOffsetPoint('U', FE, omCartesian, '5', '0');
+  Pattern.Evaluate;
+  Choice := DeleteChoice(Pattern, [FE]);
+  AssertEquals(Format(rsDeleteAlso, ['U']), Choice.DeleteAll.Text);
+  AssertEquals(Format(rsDeleteKeeps, ['U']), Choice.Detach.Text);
+end;
+
+procedure TTestSelectionEdits.TestDeleteChoiceCountsTheRest;
+var
+  Index: integer;
+begin
+  for Index := 1 to 12 do
+    Pattern.AddOffsetPoint('U' + IntToStr(Index), FE, omCartesian, '5', '0');
+  Pattern.Evaluate;
+  AssertEquals(Format(rsDeleteKeeps, [Format(rsDeleteMore, ['U1, U2, U3, U4, U5, U6, U7, U8, U9, U10', 2])]),
+    DeleteChoice(Pattern, [FE]).Detach.Text);
+end;
+
+procedure TTestSelectionEdits.TestCutInUseSaysDelete;
+var
+  Copied: TFragmentCopy;
+  Edit: TSelectionEdit;
+begin
+  Edit := CutSelection(FDocument, [FA], Copied);
+  AssertFalse(Edit.Done);
+  AssertTrue(Edit.Message, Pos(rsSelectionDelete, Edit.Message) > 0);
+  AssertEquals('', Copied.Text);
   AssertFalse(FDocument.CanUndo);
 end;
 

@@ -36,9 +36,15 @@ Changed, Fixed and Removed under each version.
   whole selection, keeping its shape, in both Design apps (#219).
 - In the web Design app the arrow keys move the selection 1 mm, or 10 mm with
   Shift. In both apps they move selected lines too (#219, #222).
+- Deleting an object that others use asks what to do, in both Design apps:
+  delete them too, or detach them, which keeps them where they are. The API's
+  `delete` takes the same choice as `inUse` and lists what it deleted and
+  detached (#216).
 
 ### Fixed
 
+- Changing the type of a point with a buttonhole keeps the buttonhole's angle
+  and offset (#216).
 - The arrow keys no longer move a point twice when the point it is offset from
   is selected too (#219).
 - A click on the web Design app's canvas takes the keys from the list or tab

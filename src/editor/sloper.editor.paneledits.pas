@@ -27,7 +27,7 @@ unit Sloper.Editor.PanelEdits;
 interface
 
 uses
-  SysUtils, StrUtils, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.VariableImport, Sloper.Document.PatternDocument;
+  SysUtils, StrUtils, Sloper.Core.DeleteInUse, Sloper.Core.Measurements, Sloper.Core.Pattern, Sloper.Core.VariableImport, Sloper.Document.PatternDocument;
 
 type
   // The Variables tab's columns, in order
@@ -120,8 +120,9 @@ function DeleteMaterialStep(Document: TPatternDocument; Index: integer; out Reas
 // step; its Key, or False with the Reason
 function AddVariableStep(Document: TPatternDocument; out Key, Reason: string): boolean;
 // Deletes the variable as one undo step; False refuses, with Reason, as when
-// something reads it
-function DeleteVariableStep(Document: TPatternDocument; const Key: string; out Reason: string): boolean;
+// something reads it and InUse does not say what to do with that
+function DeleteVariableStep(Document: TPatternDocument; const Key: string; out Reason: string;
+  InUse: TInUseChoice = iuRefuse): boolean;
 // Commits Text to the variable's cell as one undo step. False refuses it, with
 // Reason saying why and ErrorPos (1-based, 0 for none) where in a formula.
 function CommitVariableCell(Document: TPatternDocument; const Key: string; Column: TVariableColumn; const Text: string;
@@ -207,7 +208,8 @@ begin
   Document.Commit(Result);
 end;
 
-function DeleteVariableStep(Document: TPatternDocument; const Key: string; out Reason: string): boolean;
+function DeleteVariableStep(Document: TPatternDocument; const Key: string; out Reason: string;
+  InUse: TInUseChoice): boolean;
 var
   Node: TEvalNode;
 begin
@@ -219,7 +221,10 @@ begin
     Exit(False);
   end;
   Document.BeginChange(rsPanelDeleteVariable);
-  Result := Document.Pattern.Delete(Node);
+  if InUse = iuRefuse then
+    Result := Document.Pattern.Delete(Node)
+  else
+    Result := ApplyDelete(Document.Pattern, PlanDelete(Document.Pattern, [Key], InUse));
   Reason := Document.Pattern.LastError;
   Document.Commit(Result);
 end;

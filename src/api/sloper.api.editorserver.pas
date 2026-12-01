@@ -119,6 +119,7 @@ type
     function DoSeamPick(Params: TJSONObject): TJSONData;
     function DoSeamMake(Params: TJSONObject): TJSONData;
     function DoDelete(Params: TJSONObject): TJSONData;
+    function DoDeletePlan(Params: TJSONObject): TJSONData;
     function DoNudge(Params: TJSONObject): TJSONData;
     function DoConvertPoint(Params: TJSONObject): TJSONData;
     function DoSelectionCommand(Params: TJSONObject): TJSONData;
@@ -208,7 +209,7 @@ resourcestring
     'undo step.';
   rsEditorVariableAddReturns = '`id`, the new variable''s';
   rsEditorVariableDelete = 'Deletes a variable as the Variables tab does, as one undo step; refused while something ' +
-    'reads it.';
+    'reads it, unless `inUse` says what to do.';
   rsEditorVariableTarget = 'The variable, by ID or name';
   rsEditorVariableDeleteReturns = '`done`, true';
   rsEditorVariableSet = 'Commits a cell of the Variables tab as one undo step: its name, its formula as typed with ' +
@@ -317,7 +318,11 @@ resourcestring
   rsEditorSeamMake = 'Makes the seam between the sides picked, as one undo step.';
   rsEditorSeamMakeReturns = 'As editor_tool_click gives it';
   rsEditorDelete = 'Deletes the selected objects, as the Delete key on the canvas, as one undo step; refused, changing ' +
-    'nothing, while another object uses one of them.';
+    'nothing, while another object uses one of them, unless `inUse` says what to do.';
+  rsEditorDeleteInUse = 'What to do when others use what is deleted, as for the `delete` method; refuse unless given';
+  rsEditorDeletePlan = 'What the delete box says before objects or a variable are deleted; changes nothing.';
+  rsEditorDeletePlanReturns = '`inUse`, true when others use them, so there is a choice to make; then `question`, and ' +
+    '`delete` and `detach`, each with `text`, what else happens, and `refusal`, why it cannot be chosen, or empty';
   rsEditorDeleteReturns = '`done`, true when they were deleted; `message`, why not; `select`, the selection ' +
     'afterwards, or null to leave it';
   rsEditorDeleteSelection = 'The selected objects, by ID, or by name for a repeat''s point';
@@ -588,7 +593,7 @@ resourcestring
 implementation
 
 uses
-  TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.EvalTypes, Sloper.Core.Draft,
+  TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.DeleteInUse, Sloper.Editor.DeleteChoice, Sloper.Core.EvalTypes, Sloper.Core.Draft,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Transform, Sloper.Core.PatternCheck, Sloper.Core.Materials,
   Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Editor.Scene, Sloper.Editor.Completion, Sloper.Editor.ObjectList,
   Sloper.Editor.Suggestion, Sloper.Editor.Tools, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.Editor.ToolEdits, Sloper.Editor.PropertyText,
@@ -655,6 +660,7 @@ begin
     AddApiMethod(Built, 'editor_variable_add', rsEditorVariableAdd, rsEditorVariableAddReturns);
     AddApiMethod(Built, 'editor_variable_delete', rsEditorVariableDelete, rsEditorVariableDeleteReturns);
     AddApiParam(Built, 'id', apTarget, True, rsEditorVariableTarget);
+    AddApiParam(Built, 'inUse', apChoice, False, rsEditorDeleteInUse, string.Join(', ', IN_USE_CHOICE_NAMES));
     AddApiMethod(Built, 'editor_variable_set', rsEditorVariableSet, rsEditorVariableSetReturns);
     AddApiParam(Built, 'id', apTarget, True, rsEditorVariableTarget);
     AddApiParam(Built, 'column', apChoice, True, rsEditorVariableColumn, string.Join(', ', VARIABLE_COLUMN_NAMES));
@@ -724,6 +730,9 @@ begin
     AddApiParam(Built, 'sideA', apList, True, rsEditorSideA);
     AddApiParam(Built, 'sideB', apList, True, rsEditorSideB);
     AddApiMethod(Built, 'editor_delete', rsEditorDelete, rsEditorDeleteReturns);
+    AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
+    AddApiParam(Built, 'inUse', apChoice, False, rsEditorDeleteInUse, string.Join(', ', IN_USE_CHOICE_NAMES));
+    AddApiMethod(Built, 'editor_delete_plan', rsEditorDeletePlan, rsEditorDeletePlanReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
     AddApiMethod(Built, 'editor_nudge', rsEditorNudge, rsEditorNudgeReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorNudgeSelection);
@@ -1285,7 +1294,8 @@ function TEditorApiServer.DoVariableDelete(Params: TJSONObject): TJSONData;
 var
   Reason: string;
 begin
-  if not DeleteVariableStep(Document, FindTarget(Params).Key, Reason) then
+  if not DeleteVariableStep(Document, FindTarget(Params).Key, Reason,
+    TInUseChoice(ChoiceParam(Params, 'inUse', IN_USE_CHOICE_NAMES))) then
     raise EApiError.Create(RPC_REFUSED, Reason);
   Result := TJSONObject.Create(['done', True]);
 end;
@@ -2990,7 +3000,25 @@ begin
   Selection := KeysParam(Params, 'selection');
   if Document.ChangeOpen then
     raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
-  Result := EditToJSON(DeleteSelection(Document, Selection, rsSelectionDelete));
+  Result := EditToJSON(DeleteSelection(Document, Selection, rsSelectionDelete,
+    TInUseChoice(ChoiceParam(Params, 'inUse', IN_USE_CHOICE_NAMES))));
+end;
+
+function TEditorApiServer.DoDeletePlan(Params: TJSONObject): TJSONData;
+var
+  Choice: TDeleteChoice;
+
+  function OptionToJSON(const Option: TDeleteOption): TJSONObject;
+  begin
+    Result := TJSONObject.Create(['text', Option.Text, 'refusal', Option.Refusal]);
+  end;
+
+begin
+  Choice := DeleteChoice(Document.Pattern, KeysParam(Params, 'selection'));
+  if not Choice.InUse then
+    Exit(TJSONObject.Create(['inUse', False]));
+  Result := TJSONObject.Create(['inUse', True, 'question', Choice.Question, 'delete', OptionToJSON(Choice.DeleteAll),
+    'detach', OptionToJSON(Choice.Detach)]);
 end;
 
 function TEditorApiServer.DoNudge(Params: TJSONObject): TJSONData;
@@ -3127,6 +3155,7 @@ begin
     'editor_seam_pick': Result := DoSeamPick(Params);
     'editor_seam_make': Result := DoSeamMake(Params);
     'editor_delete': Result := DoDelete(Params);
+    'editor_delete_plan': Result := DoDeletePlan(Params);
     'editor_nudge': Result := DoNudge(Params);
     'editor_convert_point': Result := DoConvertPoint(Params);
     'editor_selection_command': Result := DoSelectionCommand(Params);

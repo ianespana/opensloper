@@ -3629,7 +3629,7 @@ end;
 
 function TPattern.ReplacePoint(Point, NewPoint: TPointObject; const Names, Texts: array of string): boolean;
 var
-  Key: string;
+  Key, MarkerField: string;
   FieldIndex: integer;
   Ref: TFormulaReference;
   Slot: integer;
@@ -3654,8 +3654,9 @@ begin
       end;
     // The marker goes with the point, so its pieces still print it
     NewPoint.SetMarker(Point.Marker);
-    if Point.Marker <> pmPlain then
-      NewPoint.Field(MARKER_SIZE_FIELD).ParseStored(Point.Field(MARKER_SIZE_FIELD).StoredText);
+    for MarkerField in MARKER_FIELDS do
+      if Assigned(NewPoint.Field(MarkerField)) and Assigned(Point.Field(MarkerField)) then
+        NewPoint.Field(MarkerField).ParseStored(Point.Field(MarkerField).StoredText);
     for Key in NewPoint.InputKeys do
       if not CheckNotInCircle(Point, Key) then
         Exit;

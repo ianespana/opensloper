@@ -19,7 +19,7 @@ Part of the [OpenSloper design](../opensloper-design-document.md). `opensloper-d
 
 Each node keeps its last good value, drawn ghosted while it fails, so the drawing has no sudden holes. A math error inside one node (an overflow as cm becomes mm) makes that node invalid and never ends the evaluation.
 
-**Editing API.** `TPattern` (`Add…`, `SetFormula`, `Rename`, `Delete`) reports refusals in `LastError`, `LastErrorField` and `LastErrorPos`; `Delete` is refused while others use the object. `TPattern` is the one entry point; operations that rework existing objects live in their own units behind its methods (`Sloper.Core.TypeChange`, `Sloper.Core.PointMerge`, through a small editing kernel at the end of the class), and the materials are a `TPatternMaterials`. Operations that make new objects stay in `TPattern`.
+**Editing API.** `TPattern` (`Add…`, `SetFormula`, `Rename`, `Delete`) reports refusals in `LastError`, `LastErrorField` and `LastErrorPos`; `Delete` is refused while others use the object; `Sloper.Core.DeleteInUse` deletes them too, or detaches them. `TPattern` is the one entry point; operations that rework existing objects live in their own units behind its methods (`Sloper.Core.TypeChange`, `Sloper.Core.PointMerge`, through a small editing kernel at the end of the class), and the materials are a `TPatternMaterials`. Operations that make new objects stay in `TPattern`.
 
 **Edges as segments.** Every edge keeps its geometry as straight or cubic segments, so length, positions along it, splitting and crossings work the same for every kind. An extended edge adds a ray off each end along its tangent. Curve–line crossings solve the cubic; curve–circle splits the curve where its distance from the centre turns; curve–curve halves both while near enough to meet, down to 0.0001 mm.
 
@@ -128,7 +128,7 @@ The canvas feels like Inkscape, but every point records how it was placed relati
 - The first click in open space makes a free point.
 - A later click in open space makes an offset point across and down from the line's start, the point before (`LineEndSnap`, snap kind `offset`). The chain hangs together: moving the first point moves the outline.
 - Clicks on a point, crossing or edge, or level with or square to the start, snap as above; level and square ones stay offsets by length and angle.
-- Each point reads the one before, so changing an offset moves every point after it, and a point in the middle cannot be deleted while the next reads it. Changing which point an offset is from is issue #115.
+- Each point reads the one before, so changing an offset moves every point after it. Detaching a deleted point in the middle places the next from the one before. Changing which point an offset is from is issue #115.
 
 **Canvas** (`Sloper.UI.Canvas`, with the LCL-free `Sloper.Editor.View`, `Sloper.Editor.Scene`, `Sloper.UI.CanvasInput`, `Sloper.Core.Drag`):
 
@@ -144,7 +144,24 @@ The canvas feels like Inkscape, but every point records how it was placed relati
   - All or nothing: a locked object, or one whose formulas would have to change, refuses the move, naming it, as moving the rest would distort the draft. One formula keeps the whole move to the other axis, with the guide. Ctrl keeps formulas, as above.
   - The move is rounded, so that the number of what was pressed (an edge's first point) lands on the drag step. The rest take exactly that move, unrounded; a polar offset's length and angle are written to four places. Added to a formula, the number is rounded as in any drag.
   - With one point or note to move, it is dragged as on its own.
-- **Deleting** is refused while something else uses an object. Only Delete or Backspace deletes; Shift+Delete means Cut elsewhere, so it does nothing here.
+- **Deleting what is in use** (#216, `Sloper.Core.DeleteInUse`). Deleting an object others use asks: Delete All, Detach or Cancel. Nothing is asked when only the selection uses it, or a piece only marks it.
+  - `PlanDelete` works out what goes, what is kept and why it is refused, changing nothing. `ApplyDelete` carries the plan out. Both apps and the API use it.
+  - **Delete All** takes everything that reads what goes, at any depth. A note stays, made free. A piece stays unless its outline loses an edge.
+  - **Detach** keeps each user where it is:
+
+    | User | Becomes |
+    | --- | --- |
+    | Offset point | An offset from the first base left, across and down. Formulas are added up when all the offsets are across and down, else it takes numbers |
+    | Any other point, or no base left | A free point |
+    | Formula | The same, with the value of what it read |
+    | Note | A free note |
+    | Piece | The same, without the notch, marking or point grainline |
+    | Anything else: an edge, a repeat, a transform | Deleted, and the same rules for what reads it |
+
+  - Detach is refused for an edge of a piece's outline, a seam's piece, and a user with no place or value to keep. Both are refused for a locked user. Refusing the outline means detaching never removes a piece or its allowances.
+  - The box's words are `Sloper.Editor.DeleteChoice`'s, for both apps. Cut takes only what goes on the clipboard, so it offers no choice and is refused.
+  - The API's `delete` takes `inUse`, refuse unless given, so scripts are not surprised.
+- **Deleting** from the keyboard: only Delete or Backspace deletes; Shift+Delete means Cut elsewhere, so it does nothing here.
 - **One gesture at a time** (`Sloper.UI.CanvasInput`): a drag holds an open document change until its button is released, so other buttons and editing keys are ignored meanwhile; Escape cancels.
 - **Changing an edge's type** (`ConvertToLine`, `ConvertToCurve`) keeps its ID, role and users. Refused where straightness matters (a fold, a mirror axis, a line whose `.angle` a formula reads).
 - **Merging points** (`TPattern.MergePoints`) keeps one definition and moves every user to it; **breaking a point** (`TPattern.BreakPoint`) gives each edge its own point at an offset of 0, 0.

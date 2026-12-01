@@ -84,6 +84,8 @@ type
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
     procedure TestDeleteSelection;
+    procedure TestDeleteInUse;
+    procedure TestDeleteVariableInUse;
     procedure TestConvertPoint;
     procedure TestSelectionCommands;
     procedure TestPieceFills;
@@ -1355,6 +1357,43 @@ begin
   AssertEquals('one undo step', 1, Answer.Arrays['pieces'].Count);
   Call('editor_delete', '{"selection": []}');
   AssertFalse('nothing selected, nothing done', Answer.Booleans['done']);
+end;
+
+procedure TTestEditorServer.TestDeleteInUse;
+begin
+  AddSquare;
+  Call('editor_delete_plan', '{"selection": ["Flap"]}');
+  AssertFalse('nothing uses the piece', Answer.Booleans['inUse']);
+  Call('editor_delete_plan', '{"selection": ["A"]}');
+  AssertTrue(Answer.Booleans['inUse']);
+  AssertTrue(Answer.Strings['question'] <> '');
+  AssertEquals('', Answer.Objects['delete'].Strings['refusal']);
+  AssertTrue('names the piece', Pos('Flap', Answer.Objects['delete'].Strings['text']) > 0);
+  AssertTrue('a piece''s outline', Answer.Objects['detach'].Strings['refusal'] <> '');
+  Call('editor_delete', '{"selection": ["A"], "inUse": "detach"}');
+  AssertFalse(Answer.Booleans['done']);
+  Call('editor_delete', '{"selection": ["A"], "inUse": "delete"}');
+  AssertTrue(Answer.Booleans['done']);
+  Call('editor_scene');
+  AssertEquals('no pieces', 0, Answer.Arrays['pieces'].Count);
+  Call('undo');
+  Call('editor_scene');
+  AssertEquals('one undo step', 1, Answer.Arrays['pieces'].Count);
+end;
+
+procedure TTestEditorServer.TestDeleteVariableInUse;
+var
+  Id: string;
+begin
+  Call('add_variable', '{"name": "ease", "formula": "5"}');
+  Id := IntToStr(Answer.Integers['id']);
+  Call('add_point', '{"type": "freePoint", "name": "A", "x": "#ease + 1", "y": 0}');
+  Call('editor_delete_plan', '{"selection": [' + Id + ']}');
+  AssertTrue(Answer.Booleans['inUse']);
+  Call('editor_variable_delete', '{"id": ' + Id + ', "inUse": "detach"}');
+  AssertTrue(Answer.Booleans['done']);
+  Call('get_object', '{"name": "A"}');
+  AssertTrue(Answer.AsJSON, Pos('"5 + 1"', Answer.AsJSON) > 0);
 end;
 
 // The first selected point, placed from the rest in order

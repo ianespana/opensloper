@@ -29,7 +29,7 @@ interface
 
 uses
   SysUtils, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Pattern, Sloper.Core.Fragment,
-  Sloper.Document.PatternDocument;
+  Sloper.Core.DeleteInUse, Sloper.Document.PatternDocument;
 
 type
   TSelectionEdit = record
@@ -60,8 +60,10 @@ function NudgeSelection(Document: TPatternDocument; const Selection: TStringArra
 // Nudges the point with Key by changing only FieldName, as a drag locked to
 // that field does: an arrow across the field's direction does nothing
 function NudgeField(Document: TPatternDocument; const Key, FieldName: string; const Offset: TVec2): TSelectionEdit;
-// Description names the undo step: Delete, or Cut
-function DeleteSelection(Document: TPatternDocument; const Selection: TStringArray; const Description: string): TSelectionEdit;
+// Description names the undo step: Delete, or Cut. InUse is what to do when
+// others use what is deleted (see Sloper.Core.DeleteInUse).
+function DeleteSelection(Document: TPatternDocument; const Selection: TStringArray; const Description: string;
+  InUse: TInUseChoice = iuRefuse): TSelectionEdit;
 // Copied.Text is empty when nothing selected can be copied
 function CopySelection(Document: TPatternDocument; const Selection: TStringArray; out Copied: TFragmentCopy): TSelectionEdit;
 // Everything selected must be copied, or deleting would lose what is left out
@@ -128,6 +130,7 @@ resourcestring
   rsSelectionNudge = 'Nudge';
   rsSelectionDelete = 'Delete';
   rsSelectionCut = 'Cut';
+  rsSelectionCutInUse = '%s. To delete it all the same, use Delete.';
   rsSelectionCutDone = 'Cut %s';
   rsSelectionCannotCut = 'Nothing was cut: %s cannot be copied; only points and edges can';
   rsSelectionPickToCopy = 'Select the points and edges to copy first';
@@ -198,7 +201,7 @@ implementation
 
 uses
   StrUtils, Sloper.Core.IconSet, Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.TypeChange, Sloper.Core.Drag,
-  Sloper.Core.Note, Sloper.Core.Transform, Sloper.Editor.Scene, Sloper.Editor.SelectionDrag;
+  Sloper.Core.Note, Sloper.Core.Transform, Sloper.Editor.DeleteChoice, Sloper.Editor.Scene, Sloper.Editor.SelectionDrag;
 
 const
   // A new arc's sweep, as a starting point for typing the real values; its
@@ -335,37 +338,43 @@ begin
     Result.Message := Document.Pattern.LastError;
 end;
 
-function DeleteSelection(Document: TPatternDocument; const Selection: TStringArray; const Description: string): TSelectionEdit;
+function DeleteSelection(Document: TPatternDocument; const Selection: TStringArray; const Description: string;
+  InUse: TInUseChoice): TSelectionEdit;
 var
-  Index: integer;
-  Node: TEvalNode;
   Wanted: TStringArray;
-  Key: string;
+  Deleted: boolean;
+
+// Later objects can use earlier ones, so delete from the end of the pattern
+  function DeleteWanted: boolean;
+  var
+    Index: integer;
+    Node: TEvalNode;
+  begin
+    for Index := Document.Pattern.ObjectCount - 1 downto 0 do
+    begin
+      Node := Document.Pattern.Objects[Index];
+      if (IndexStr(Node.Key, Wanted) >= 0) and not Document.Pattern.Delete(Node) then
+        Exit(False);
+    end;
+    Result := True;
+  end;
+
 begin
   Result := Default(TSelectionEdit);
   if Length(Selection) = 0 then
     Exit;
   // A repeat is picked by its points, which are not in the object list
-  Wanted := nil;
-  for Key in Selection do
-  begin
-    Node := Document.Pattern.FindNode(Key);
-    if Node is TRepeatPoint then
-      Insert(TRepeatPoint(Node).Source.Key, Wanted, Length(Wanted))
-    else
-      Insert(Key, Wanted, Length(Wanted));
-  end;
+  Wanted := DeletedKeys(Document.Pattern, Selection);
   Document.BeginChange(Description);
-  // Later objects can use earlier ones, so delete from the end of the pattern
-  for Index := Document.Pattern.ObjectCount - 1 downto 0 do
+  if InUse = iuRefuse then
+    Deleted := DeleteWanted
+  else
+    Deleted := ApplyDelete(Document.Pattern, PlanDelete(Document.Pattern, Wanted, InUse));
+  if not Deleted then
   begin
-    Node := Document.Pattern.Objects[Index];
-    if (IndexStr(Node.Key, Wanted) >= 0) and not Document.Pattern.Delete(Node) then
-    begin
-      Result.Message := Document.Pattern.LastError;
-      Document.CancelChange;
-      Exit;
-    end;
+    Result.Message := Document.Pattern.LastError;
+    Document.CancelChange;
+    Exit;
   end;
   if not Document.EndChange and Document.ChangeRefused then
     Exit(Refused(Document.Pattern.LastError));
@@ -411,7 +420,12 @@ begin
   if Result.Done then
     Result.Message := Format(rsSelectionCutDone, [Names])
   else
+  begin
+    // Cut takes only what goes on the clipboard, so it offers no choice
     Copied := Default(TFragmentCopy);
+    if DeleteChoice(Document.Pattern, Selection).InUse then
+      Result.Message := Format(rsSelectionCutInUse, [Result.Message]);
+  end;
 end;
 
 function PasteFragmentText(Document: TPatternDocument; const FragmentText: string): TSelectionEdit;

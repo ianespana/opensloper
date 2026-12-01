@@ -255,7 +255,8 @@ type
     procedure MarkSelection(Kind: TMarkingKind);
     // Removes the selected piece's markings on the point or edge selected with it
     procedure UnmarkSelection;
-    // Deletes the selected objects, the dependents first; nothing when any is in use
+    // Deletes the selected objects, the dependents first, asking what to do
+    // when any is in use
     procedure DeleteSelection;
     // The selected objects as a fragment for the clipboard; empty, with the
     // reason shown, when none can be copied
@@ -322,7 +323,7 @@ implementation
 
 uses
   Math, Forms, StrUtils, LCLIntf, Sloper.UI.Commands, Sloper.Core.Bounds, Sloper.Core.EvalTypes, Sloper.Core.Evaluator,
-  Sloper.Editor.ObjectList, Sloper.Editor.ToolEdits;
+  Sloper.Core.DeleteInUse, Sloper.Editor.ObjectList, Sloper.Editor.ToolEdits, Sloper.UI.DeleteDialog;
 
 const
   // Between an object's problems in the status bar
@@ -953,9 +954,11 @@ begin
 end;
 
 procedure TPatternCanvas.DeleteSelection;
+var
+  InUse: TInUseChoice;
 begin
-  if Assigned(FDocument) then
-    ApplyEdit(Sloper.Editor.SelectionEdits.DeleteSelection(FDocument, FSelection, rsSelectionDelete));
+  if Assigned(FDocument) and AskDelete(GetParentForm(Self), FDocument.Pattern, FSelection, InUse) then
+    ApplyEdit(Sloper.Editor.SelectionEdits.DeleteSelection(FDocument, FSelection, rsSelectionDelete, InUse));
 end;
 
 function TPatternCanvas.CopySelection: TFragmentCopy;

@@ -116,10 +116,41 @@ row, or Edit → Materials… opens the Materials window, where materials are
 added, renamed, recoloured and deleted.
 
 Every change is one step in Edit → Undo (++ctrl+z++) and Edit → Redo
-(++ctrl+shift+z++). ++delete++ removes the selection; it is refused while
-something else uses an object, and the status bar says what.
+(++ctrl+shift+z++). ++delete++ removes the selection, asking first when
+[something else uses it](#deleting-what-is-in-use).
 
 Labels follow View → Labels: Contextual shows the names of what you are working
 with, and of the points and edges the formula suggestions in view name, All
 shows every name, and None hides them. Hold ++n++ to see every name
 for a moment.
+
+## Deleting what is in use
+
+When other objects use what you delete, a box asks what to do with them. It
+lists what each choice deletes and keeps.
+
+| Choice | What happens |
+| --- | --- |
+| Delete All | Everything that uses it is deleted too. Notes stay, made free. A piece stays unless its outline loses an edge |
+| Detach | What uses it stays where it is, and what cannot do without it is deleted |
+| Cancel | Nothing |
+
+Detach changes each user as it needs:
+
+- A point offset from a deleted point is offset from the point before that
+  one, so a chain of lines still hangs together.
+- Any other point becomes a free point.
+- A formula keeps the value it read, as a number.
+- A note becomes free.
+- A piece loses the notches, markings and grainline that used it.
+- A line, curve or arc that loses an end or its centre is deleted. So are
+  split parts, offsets, repeats and transforms that lose what they follow.
+
+Detach is refused for an edge of a piece's outline, and for a piece that a
+seam uses. Delete All removes that piece and its seams, but keeps the piece's
+other lines. Both are refused while something locked uses it.
+
+The Variables tab's Delete asks the same. Cut does not ask: it is refused while
+something else uses the selection.
+
+Each choice is one step to undo.

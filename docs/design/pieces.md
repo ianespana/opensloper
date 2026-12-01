@@ -157,4 +157,6 @@ stops working. Edges in no seam are never reported, since a hem or an opening
 looks just like a forgotten seam.
 
 Splitting an edge a seam uses gives the seam both parts, so its lengths do not
-change. A piece cannot be deleted while a seam uses it.
+change. Deleting a piece a seam uses [asks first](index.md#deleting-what-is-in-use),
+as the seam goes with it. A seam is one object with both its sides, so it is
+deleted once, and its pieces stay.

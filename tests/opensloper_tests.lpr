@@ -78,6 +78,7 @@ uses
   Sloper.Tests.ConvertEdge,
   Sloper.Tests.ConvertPoint,
   Sloper.Tests.MergePoints,
+  Sloper.Tests.DeleteInUse,
   Sloper.Tests.Fragment,
   Sloper.Tests.VariableImport,
   Sloper.Tests.Materials,

@@ -321,7 +321,8 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.Arrange, Sloper.Core.EvalTypes, Sloper.Core.JSON, Sloper.Core.Measurements, Sloper.Core.PatternCheck, Sloper.Core.PatternFile, Sloper.Core.Pattern,
+  Sloper.Core.Arrange, Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.JSON, Sloper.Core.Measurements,
+  Sloper.Core.PatternCheck, Sloper.Core.PatternFile, Sloper.Core.Pattern,
   Sloper.Core.Variables, Sloper.Core.Draft, Sloper.Core.Geometry, Sloper.Core.PieceDetect, Sloper.Core.SeamSuggest, Sloper.Core.Transform,
   Sloper.Core.Features,
   Sloper.Core.Settings, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.UnitConvert, Sloper.Core.Fragment, Sloper.Core.VariableImport, base64,
@@ -1369,13 +1370,53 @@ end;
 function TApiServer.DoDelete(Params: TJSONObject): TJSONData;
 var
   Node: TEvalNode;
+  Choice: TInUseChoice;
+  Plan: TDeletePlan;
+  Deleted, Detached: TJSONArray;
+  Info: TJSONObject;
+
+  function Named(const Keys: array of string): TJSONArray;
+  var
+    Key: string;
+  begin
+    Result := TJSONArray.Create;
+    for Key in Keys do
+      Result.Add(TJSONObject.Create(['id', StrToInt(Key), 'name', FDocument.Pattern.FindNode(Key).DisplayName]));
+  end;
+
 begin
   Node := FindTarget(Params);
-  BeginChange(rsApiDelete);
-  if not FDocument.Pattern.Delete(Node) then
-    RefuseChange;
-  EndChange;
-  Result := DocumentInfo;
+  Choice := TInUseChoice(ChoiceParam(Params, 'inUse', IN_USE_CHOICE_NAMES));
+  Plan := Default(TDeletePlan);
+  if Choice <> iuRefuse then
+    Plan := PlanDelete(FDocument.Pattern, [Node.Key], Choice)
+  else if Node is TRepeatPoint then
+    Plan.Doomed := [TRepeatPoint(Node).Source.Key]
+  else
+    Plan.Doomed := [Node.Key];
+  if Plan.Refusal <> '' then
+    raise EApiError.Create(RPC_REFUSED, Plan.Refusal);
+  Deleted := Named(Plan.Doomed);
+  Detached := Named(Plan.Detached);
+  try
+    BeginChange(rsApiDelete);
+    if Choice = iuRefuse then
+    begin
+      if not FDocument.Pattern.Delete(Node) then
+        RefuseChange;
+    end
+    else if not ApplyDelete(FDocument.Pattern, Plan) then
+      RefuseChange;
+    EndChange;
+    Info := DocumentInfo as TJSONObject;
+  except
+    FreeAndNil(Deleted);
+    FreeAndNil(Detached);
+    raise;
+  end;
+  Info.Add('deleted', Deleted);
+  Info.Add('detached', Detached);
+  Result := Info;
 end;
 
 function TApiServer.DoSetLocked(Params: TJSONObject): TJSONData;

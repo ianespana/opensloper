@@ -175,13 +175,14 @@ Returns: The object, as `get_object` gives it.
 
 ### `delete`
 
-Deletes an object or variable that nothing uses.
+Deletes an object or variable. When others use it, inUse says what to do.
 
 | Parameter | Value | Required | Description |
 | --- | --- | --- | --- |
 | `id` or `name` | number or text | yes | The object, by its ID or its name |
+| `inUse` | one of: `refuse`, `delete`, `detach` |  | When others use it: refuse (the default); delete, which deletes all that reads it too, but keeps notes, made free, and pieces whose outline stays whole; or detach, which keeps its users where they are: an offset point becomes an offset from the base before it, any other point a free point, and a formula takes the value it read. What cannot do without it, such as a line that ends there, is deleted. detach is refused for a piece's outline and for a seam's piece. |
 
-Returns: The pattern's file, measurement file and `measurementsFile`, the name the pattern records for it, relative to the pattern's folder; its unit, object and variable counts, and whether it is modified.
+Returns: `deleted` and `detached`, the objects deleted and those kept but changed, each an `id` and `name`, with the members `open` gives.
 
 ### `set_locked`
 
