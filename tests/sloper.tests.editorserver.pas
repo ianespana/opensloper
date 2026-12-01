@@ -83,6 +83,7 @@ type
     procedure TestSeamTool;
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
+    procedure TestInsertNode;
     procedure TestReconnectDrag;
     procedure TestReconnectRow;
     procedure TestDeleteSelection;
@@ -1340,6 +1341,27 @@ begin
   Call('editor_label_keys', '{"selection":["A"],"links":true,"dependents":true}');
   AssertEquals('only the offset, not the lines ending at A', 1, Answer.Arrays['links'].Count);
   AssertTrue(Answer.Arrays['links'].Objects[0].Booleans['dependent']);
+end;
+
+procedure TTestEditorServer.TestInsertNode;
+var
+  Curve, Line: string;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "A", "x": 0, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "B", "x": 100, "y": 0}');
+  Call('add_edge', '{"type": "curve", "start": "A", "end": "B", "angle1": 50, "length1": 40, "angle2": 130, "length2": 40}');
+  Call('add_edge', '{"type": "line", "start": "A", "end": "B"}');
+  Curve := IntToStr(IdOf('Curve_A_B'));
+  Line := IntToStr(IdOf('Line_A_B'));
+  Call('editor_insert_node', '{"id": ' + Line + ', "x": 50, "y": 0}');
+  AssertFalse('a line has none', Answer.Booleans['done']);
+  Call('editor_insert_node', '{"id": ' + Curve + ', "x": 50, "y": -20}');
+  AssertTrue(Answer.Booleans['done']);
+  AssertEquals(1, Answer.Arrays['select'].Count);
+  AssertEquals(StrToInt(Curve), IdOf('Path_A_B'));
+  Call('editor_insert_node', '{"id": ' + Curve + ', "x": 0, "y": 0}');
+  AssertFalse('at its end', Answer.Booleans['done']);
+  AssertTrue(Answer.Strings['message'] <> '');
 end;
 
 procedure TTestEditorServer.TestReconnectDrag;

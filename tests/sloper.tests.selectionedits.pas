@@ -54,6 +54,10 @@ type
     procedure TestNudgeRefusedPointSaysWhy;
     procedure TestDeleteClearsSelection;
     procedure TestDeleteRefusedWhenUsed;
+    procedure TestInsertNode;
+    procedure TestInsertNodeNeedsCurveAndPoint;
+    procedure TestRemoveNode;
+    procedure TestInsertNodeAtPlace;
     procedure TestDeleteDetaches;
     procedure TestDeleteTakesUsers;
     procedure TestDeleteChoice;
@@ -106,7 +110,7 @@ type
 implementation
 
 uses
-  Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Editor.DeleteChoice, Sloper.Core.PieceDetect,
+  Sloper.Core.CurveNodes, Sloper.Core.DeleteInUse, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Editor.DeleteChoice, Sloper.Core.PieceDetect,
   Sloper.Core.Transform, Sloper.Core.TypeChange,
   Sloper.Core.Units;
 
@@ -277,6 +281,65 @@ begin
   AssertNotNull('E put back', Pattern.FindNode(FE));
   AssertFalse(FDocument.ChangeOpen);
   AssertFalse(FDocument.CanUndo);
+end;
+
+procedure TTestSelectionEdits.TestInsertNode;
+var
+  Edit: TSelectionEdit;
+  Curve, First, Second: string;
+begin
+  Curve := Pattern.AddCurve(FA, FB, '50', '40', '130', '40').Key;
+  First := Pattern.AddFreePoint('N', '30', '-30').Key;
+  Second := Pattern.AddFreePoint('O', '70', '-30').Key;
+  Pattern.Evaluate;
+  Edit := InsertNodeSelection(FDocument, [Curve, First, Second]);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertEquals(Curve, Edit.Selection[0]);
+  AssertEquals('in their order along it', First, TCurvePathObject(Pattern.FindNode(Curve)).NodeKeys[1]);
+  AssertEquals(Second, TCurvePathObject(Pattern.FindNode(Curve)).NodeKeys[2]);
+  AssertOneStep('insert', Edit, rsSelectionInsertNode);
+end;
+
+procedure TTestSelectionEdits.TestInsertNodeNeedsCurveAndPoint;
+begin
+  AssertRefused('nothing', InsertNodeSelection(FDocument, []), rsSelectionPickCurveAndPoint);
+  AssertRefused('no point', InsertNodeSelection(FDocument, [FAB]), rsSelectionPickCurveAndPoint);
+  AssertRefused('two edges', InsertNodeSelection(FDocument, [FAB, FBC, FE]), rsSelectionPickCurveAndPoint);
+  AssertRefused('a piece', RemoveNodeSelection(FDocument, [FPiece, FE]), rsSelectionPickCurveAndPoint);
+  AssertRefused('a line', InsertNodeSelection(FDocument, [FAB, FE]), Format(rsNodeNotACurve, ['Line_A_B']));
+  AssertFalse(FDocument.ChangeOpen);
+end;
+
+procedure TTestSelectionEdits.TestRemoveNode;
+var
+  Edit: TSelectionEdit;
+  Path: string;
+begin
+  Path := Pattern.AddCurvePath([FA, FE, FC], ['50', '330', '260'], ['', '30', '25'], ['40', '20', '']).Key;
+  Pattern.Evaluate;
+  AssertRefused('an end', RemoveNodeSelection(FDocument, [Path, FA]), Format(rsNodeNotInner, ['A', 'Path_A_C']));
+  Edit := RemoveNodeSelection(FDocument, [FE, Path]);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertEquals(2, Length(TCurvePathObject(Pattern.FindNode(Path)).NodeKeys));
+  AssertNotNull(Pattern.FindNode(FE));
+  AssertOneStep('remove', Edit, rsSelectionRemoveNode);
+end;
+
+procedure TTestSelectionEdits.TestInsertNodeAtPlace;
+var
+  Edit: TSelectionEdit;
+  Curve: string;
+begin
+  Curve := Pattern.AddCurve(FA, FB, '50', '40', '130', '40').Key;
+  Pattern.Evaluate;
+  Edit := InsertNodeAtPlace(FDocument, FAB, Vec2(50, 0));
+  AssertFalse('a line has none', Edit.Done);
+  AssertEquals('', Edit.Message);
+  Edit := InsertNodeAtPlace(FDocument, Curve, Vec2(50, -20));
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertTrue(HasNodes(Pattern, Curve));
+  AssertEquals(3, Length(TCurvePathObject(Pattern.FindNode(Curve)).NodeKeys));
+  AssertOneStep('insert', Edit, rsSelectionInsertNode);
 end;
 
 procedure TTestSelectionEdits.TestDeleteDetaches;

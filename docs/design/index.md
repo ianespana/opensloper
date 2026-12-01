@@ -143,6 +143,7 @@ Detach changes each user as it needs:
 - A formula keeps the value it read, as a number.
 - A note becomes free.
 - A piece loses the notches, markings and grainline that used it.
+- A curve path that loses a point between its ends runs on without it.
 - A line, curve or arc that loses an end or its centre is deleted. So are
   split parts, offsets, repeats and transforms that lose what they follow.
 

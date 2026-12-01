@@ -37,6 +37,34 @@ new one, and the handles you had already set stay. Each Shift+click is its own
 undo step. A curve that something already uses, such as a piece, cannot be
 carried on, because its end would move.
 
+### Adding and removing points
+
+A curve or curve path can be given another point, or lose one. It keeps its
+name, its role and everything that uses it. A curve becomes a curve path.
+
+| To | Do |
+| --- | --- |
+| Add a point on the curve | Select the curve alone, then double-click it where the point goes. The curve keeps its shape |
+| Run it through a point you have | Select the curve and the point, then Tools → Edge → Insert Node. The curve bends to the point |
+| Take a point out | Select the curve path and the point, then Tools → Edge → Remove Node |
+
+- A point added on the curve is offset across and down from the curve's point
+  before it.
+- A handle set by a formula keeps it, multiplied: `(@neck / 6) * 0.42`.
+- A point taken out stays in the draft. Its neighbours' handles grow, so taking
+  out a point just added gives the same curve back.
+- Formulas that read a point's values, as `node3.angle`, go on reading that
+  point under its new number. A formula that read a point taken out keeps the
+  value it read.
+- Only a point between the ends can be taken out. Move an end by
+  [its square](drawing.md#moving-an-end-to-another-point).
+- A point placed from the curve cannot be added to it, as the curve would read
+  itself.
+- Deleting a point in the middle and choosing
+  [Detach](index.md#deleting-what-is-in-use) takes it out of the curve path too.
+
+In the web app, both commands are in the Tools box.
+
 The [Automation API](../scripting/index.md) makes curve paths too, and copy
 and paste copies them; the
 [bodice block with curve paths](../getting-started/examples.md) example has

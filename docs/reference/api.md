@@ -331,6 +331,29 @@ Merges two or more points into one, which every edge and formula then uses.
 
 Returns: The point kept.
 
+### `insert_node`
+
+Adds a node to a curve or curve path, which keeps its ID, name and users. A curve becomes a curve path. On the curve, a new point is made and the shape stays; through a point off it, the curve bends to it. Handles set by formulas are kept and multiplied.
+
+| Parameter | Value | Required | Description |
+| --- | --- | --- | --- |
+| `id` or `name` | number or text | yes | The object, by its ID or its name |
+| `point` | ID or name |  | The point to run through; or give position |
+| `position` | number |  | How far along the curve the new point goes, in mm from its start |
+
+Returns: The object, as `get_object` gives it.
+
+### `remove_node`
+
+Takes an inner node out of a curve path, which runs on without it. The point stays.
+
+| Parameter | Value | Required | Description |
+| --- | --- | --- | --- |
+| `id` or `name` | number or text | yes | The object, by its ID or its name |
+| `point` | ID or name | yes | The point of the node |
+
+Returns: The object, as `get_object` gives it.
+
 ### `reconnect_edge`
 
 Moves one end of a line, curve or curve path to another point. The edge keeps its ID, role, formulas and users, and the point it left stays. A split part's outer end moves its whole edge's. Refused when the point reads the edge.

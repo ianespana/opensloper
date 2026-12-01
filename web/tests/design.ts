@@ -847,6 +847,18 @@ try {
   );
   await page.select('#selection-command', 'toCurve');
   await waitForData(page, 'undo', 'Change to curve');
+  // A double-click on a curve not selected only selects it; once it is, one
+  // adds a node there
+  await page.keyboard.press('Escape');
+  await waitForData(page, 'selection', '');
+  await page.mouse.click(box.x + 150, box.y + 120, { count: 2 });
+  await page.waitForFunction(() => document.body.dataset.selection !== '', { timeout: TIMEOUT_MS });
+  await settle();
+  assert.equal(await bodyData(page, 'undo'), 'Change to curve', 'only selected');
+  await page.mouse.click(box.x + 150, box.y + 120, { count: 2 });
+  await waitForData(page, 'undo', 'Insert node');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', 'Change to curve');
   await pressWithMod(page, 'z');
   await waitForData(page, 'undo', 'Add line');
   await page.select('#selection-command', 'repeat');

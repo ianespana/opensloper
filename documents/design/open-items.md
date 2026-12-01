@@ -32,7 +32,11 @@ Agreed, but not built.
   - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
     - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.
     - `TPattern.ReplaceInPath`, which the Dart feature uses, does most of it.
-  - **Curve path nodes** (#218): inserting and removing a node, and corner nodes.
+  - **Corner nodes** (#218): an inner node of a curve path with an angle on each side.
+    - It is saved as `angleIn` on the node, only while it is a corner. Each handle then turns on its own.
+    - Back to smooth drops `angleIn`, and the side before turns to the other angle.
+    - A Corner box for each inner node in Properties, and Corner Node and Smooth Node in Tools → Edge. The API gets `set_corner_node`, and `add_edge` takes `angleIn`.
+    - Offset edges and allowances mitre and trim at a corner, with tests of their own.
   - **Choosing the key** that makes a drag keep formulas (#220 has it as Ctrl, or Cmd), in Preferences: the desktop first, the web when it has preferences.
 - **The web editor's missing tools and commands** (#222): what the desktop Design app has and the web page lacks, listed in the issue. Drape stays desktop-only.
 - **Order of the editing work.** The CAD items first.
@@ -42,7 +46,7 @@ Agreed, but not built.
 
   | Step | Work | With it from #222 |
   | --- | --- | --- |
-  | 1 | #218 Curve path nodes | |
+  | 1 | #218 Corner nodes | |
   | 2 | #49 Transform ghost | Move, Rotate and Mirror Copy |
 
 - **Preferences in the web editor**: the grid's step per unit, whether the rulers show (for now they show at each start) and printer calibration.

@@ -61,7 +61,8 @@ const
   // Detaching makes an offset point an offset from the first base left, across
   // and down, and any other point a free point; a formula takes the current
   // value of what it read; a note goes free; a piece loses the markings,
-  // notches and grainline that read it. What cannot do without it (a line with
+  // notches and grainline that read it; a curve path loses an inner node. What
+  // cannot do without it (a line with
   // no end, a part with no source) goes too. Refused for a piece's outline, a
   // seam's piece, and a user that has no place or value to keep.
 
@@ -81,7 +82,7 @@ resourcestring
 implementation
 
 uses
-  StrUtils, Generics.Collections, Sloper.Core.Draft, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.Formula,
+  StrUtils, Generics.Collections, Sloper.Core.CurveNodes, Sloper.Core.Draft, Sloper.Core.EvalTypes, Sloper.Core.Evaluator, Sloper.Core.Formula,
   Sloper.Core.Geometry, Sloper.Core.Note, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Transform,
   Sloper.Core.Units, Sloper.Core.Variables;
 
@@ -109,6 +110,7 @@ type
     function Target(const Key: string): TEvalNode;
     function ReadDoomed(Index: integer): string;
     procedure Decide(Node: TEvalNode; const Read: string);
+    function CanLoseNodes(Path: TCurvePathObject): boolean;
     function DecideStays(Node: TEvalNode; const Read: string; out Reason: string): boolean;
   public
     constructor Create(APattern: TPattern; AChoice: TInUseChoice);
@@ -274,6 +276,24 @@ begin
   Result := '';
 end;
 
+// The path's nodes that go, each once
+function DoomedNodes(Path: TCurvePathObject; Doomed: TKeySet): TStringArray;
+var
+  Key: string;
+begin
+  Result := nil;
+  for Key in Path.NodeKeys do
+    if Doomed.ContainsKey(Key) and (IndexStr(Key, Result) < 0) then
+      Insert(Key, Result, Length(Result));
+end;
+
+// A path with only inner nodes gone runs on without them
+function TPlanner.CanLoseNodes(Path: TCurvePathObject): boolean;
+begin
+  Result := not FDoomed.ContainsKey(Path.StartKey) and not FDoomed.ContainsKey(Path.EndKey) and
+    (RemoveNodesRefusal(FPattern, Path, DoomedNodes(Path, FDoomed)) = '');
+end;
+
 // Whether the node can be kept without what it reads; Reason is why not when
 // detaching is refused, '' when the node simply goes too
 function TPlanner.DecideStays(Node: TEvalNode; const Read: string; out Reason: string): boolean;
@@ -299,11 +319,13 @@ begin
   begin
     if CopyTransformKey(Node) <> '' then
       Exit(False);
+    if (Node is TCurvePathObject) and not CanLoseNodes(TCurvePathObject(Node)) then
+      Exit(False);
     if Node is TSeamObject then
       Reason := Format(rsDeleteSeam, [Node.DisplayName, FPattern.FindNode(Read).DisplayName])
     else if ((Node is TPointObject) and (Node.State <> esValid)) or ((Node is TNoteObject) and not Node.HasResult) then
       Reason := Format(rsDeleteNoPlace, [Node.DisplayName]);
-    if (Reason <> '') or not ((Node is TPointObject) or (Node is TNoteObject)) then
+    if (Reason <> '') or not ((Node is TPointObject) or (Node is TNoteObject) or (Node is TCurvePathObject)) then
       Exit(False);
     Replaced := Node is TPointObject;
   end;
@@ -612,6 +634,11 @@ begin
     Node := FPattern.FindNode(Key);
     if Node is TPieceObject then
       DetachPiece(TPieceObject(Node))
+    else if (Node is TCurvePathObject) and ReadsAsInput(Node, FDoomed) then
+    begin
+      if not Assigned(FPattern.RemoveNodes(TCurvePathObject(Node), DoomedNodes(TCurvePathObject(Node), FDoomed))) then
+        Exit(False);
+    end
     else if (Node is TNoteObject) and FDoomed.ContainsKey(TNoteObject(Node).AnchorKey) and not FPattern.MakeNoteFree(TNoteObject(Node)) then
       Exit(False);
   end;

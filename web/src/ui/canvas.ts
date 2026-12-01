@@ -215,6 +215,9 @@ export class PatternCanvas implements CanvasToolHost {
   private pressShift = false;
   // Pressed with the modifier that makes a drag add to formulas, as kcDragFormula
   private pressKeep = false;
+  // What was selected alone before each of the last two presses: a
+  // double-click's first, then its second
+  private selectedBefore: [string, string] = ['', ''];
   // Where the last click was, so one in the same place goes on to the next edge there
   private lastClickAt: Vec2 | undefined;
   // The box a tool is dragging
@@ -670,6 +673,7 @@ export class PatternCanvas implements CanvasToolHost {
       return;
     }
     const at = this.screenAt(event);
+    const before = this.selectedBefore[0];
     this.objectsAt(at)
       .then((hits) => {
         const id = hits.ids[0];
@@ -679,6 +683,8 @@ export class PatternCanvas implements CanvasToolHost {
         } else if (id !== undefined && this.isCopy(id)) {
           this.select([id]);
           return this.selectionCommand(GO_TO_SOURCE);
+        } else if (id !== undefined && this.selection.size === 1 && this.selection.has(id) && before === id) {
+          return this.insertNode(id, this.view.toModel(at));
         }
         return undefined;
       })
@@ -686,6 +692,13 @@ export class PatternCanvas implements CanvasToolHost {
         this.report(error);
       });
   };
+
+  // A node on the curve double-clicked; nothing for what has none
+  private async insertNode(id: string, at: Vec2): Promise<void> {
+    if (this.mode === 'idle' && this.scene.edges.some((each) => each.id === id)) {
+      this.applyEdit(await this.document.call('editor_insert_node', { id: Number(id), x: at.x, y: at.y }));
+    }
+  }
 
   pointAt(id: string): Vec2 | undefined {
     return this.scene.points.find((point) => point.id === id);
@@ -1025,6 +1038,7 @@ export class PatternCanvas implements CanvasToolHost {
       this.mode = 'pressed';
       this.pressShift = event.shiftKey;
       this.pressKeep = isMac() ? event.metaKey : event.ctrlKey;
+      this.selectedBefore = [this.selectedBefore[1], this.selection.size === 1 ? [...this.selection].join('') : ''];
       this.pressGrip = undefined;
       if (this.tool === SELECT_TOOL) {
         this.pressGrip = gripAt(
