@@ -40,7 +40,7 @@ type
   TReferenceKind = (rkMeasurement, rkVariable, rkObject);
 
   // Something a formula reads. Id is the measurement key, variable ID or
-  // object ID; Prop is the object property, in lower case.
+  // object ID; Prop is the object property, as CanonicalProperty gives it.
   TFormulaReference = record
     Kind: TReferenceKind;
     Id: string;
@@ -836,7 +836,7 @@ var
           else
             Ref.Kind := rkObject;
           Ref.Id := Tokens[TokenIndex].Name;
-          Ref.Prop := LowerCase(Tokens[TokenIndex].Prop);
+          Ref.Prop := CanonicalProperty(Tokens[TokenIndex].Prop);
           FTokenRefs[TokenIndex] := AddReference(Ref);
         end;
         ftName:

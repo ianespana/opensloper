@@ -41,6 +41,7 @@ type
     procedure TestVariables;
     procedure TestProperties;
     procedure TestLineHasAngle;
+    procedure TestNodeProperties;
     procedure TestBareWordOffersEverything;
     procedure TestPrefixComesFirst;
     procedure TestEmptyWordOffersNothing;
@@ -123,6 +124,22 @@ end;
 procedure TTestCompletion.TestLineHasAngle;
 begin
   AssertEquals('angle angle1 angle2 length', Names('Hem.'));
+end;
+
+procedure TTestCompletion.TestNodeProperties;
+var
+  Completion: TCompletion;
+  Text: string;
+  Caret: integer;
+begin
+  FPattern.AddCurvePath([FPattern.FindObject('A').Key, FPattern.FindObject('Apex').Key], ['0', '0'], ['', '5'], ['5', ''], erConstruction, 'Arm');
+  FPattern.Evaluate;
+  AssertEquals('angle1 angle2 length node1.angle node1.lengthOut node2.angle node2.lengthIn', Names('Arm.'));
+  AssertEquals('node2.angle node2.lengthIn', Names('Arm.node2.'));
+  AssertEquals('node2.lengthIn', Names('Arm.node2.le'));
+  Text := '1 + Arm.node2.le';
+  Completion := FormulaCompletion(FPattern, FPattern.FindObject('A'), Text, Length(Text), False);
+  AssertEquals('1 + Arm.node2.lengthIn', ApplyCompletion(Text, Completion, 0, Caret));
 end;
 
 procedure TTestCompletion.TestBareWordOffersEverything;

@@ -25,7 +25,8 @@ numbered from the start. Like any field they take formulas, such as
 `Back_shoulder.angle - 90` to leave the shoulder square, and once one is a
 formula its handle is changed only in the properties, or by dragging with
 ++ctrl++ held ([Keeping a formula](drawing.md#keeping-a-formula)). In formulas elsewhere the
-same values are `node2.angle`, `node2.lengthIn` and `node2.lengthOut`.
+same values are `node2.angle`, `node2.lengthIn` and `node2.lengthOut`, after the
+path's name: `Armhole.node2.angle`.
 
 To draw one, use the Curve tool (++c++): click the start and the second point
 as for a curve, then hold ++shift++ and click each further point. Each

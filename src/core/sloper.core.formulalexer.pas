@@ -28,6 +28,14 @@ unit Sloper.Core.FormulaLexer;
 
 interface
 
+const
+  // A curve path's node is named by its number from the start: node2
+  NODE_PREFIX = 'node';
+  NODE_ANGLE = 'angle';
+  NODE_LENGTH_IN = 'lengthIn';
+  NODE_LENGTH_OUT = 'lengthOut';
+  NODE_PARTS: array[0..2] of string = (NODE_ANGLE, NODE_LENGTH_IN, NODE_LENGTH_OUT);
+
 type
   TFormulaTextForm = (ffDisplay, ffStored);
 
@@ -65,6 +73,10 @@ const
 // describe the first problem.
 function TokenizeFormula(const Text: string; Form: TFormulaTextForm;
   out Tokens: TFormulaTokenArray; out ErrorMessage: string; out ErrorPos: integer): boolean;
+// Whether Text names a curve path's node, as node2
+function IsNodeName(const Text: string): boolean;
+// A property as formulas store it: in lower case, but a node's as node2.lengthIn
+function CanonicalProperty(const Prop: string): string;
 
 resourcestring
   rsFormulaUnexpectedChar = 'Unexpected character "%s"';
@@ -80,6 +92,30 @@ implementation
 
 uses
   SysUtils, Sloper.Core.Names, Sloper.Core.JSON;
+
+function IsNodeName(const Text: string): boolean;
+var
+  Index: integer;
+begin
+  Result := (Length(Text) > Length(NODE_PREFIX)) and SameText(Copy(Text, 1, Length(NODE_PREFIX)), NODE_PREFIX) and
+    (Text[Length(NODE_PREFIX) + 1] <> '0');
+  for Index := Length(NODE_PREFIX) + 1 to Length(Text) do
+    Result := Result and (Text[Index] in ['0'..'9']);
+end;
+
+function CanonicalProperty(const Prop: string): string;
+var
+  Part: string;
+  Dot: SizeInt;
+begin
+  Result := LowerCase(Prop);
+  Dot := Pos('.', Result);
+  if Dot = 0 then
+    Exit;
+  for Part in NODE_PARTS do
+    if SameText(Copy(Prop, Dot + 1, MaxInt), Part) then
+      Result := Copy(Result, 1, Dot) + Part;
+end;
 
 function IsNameStart(Character: char): boolean; inline;
 begin
@@ -168,7 +204,7 @@ var
     end;
   end;
 
-  // Reads ".prop" if present. False on a dot without a name.
+  // Reads ".prop", or a node's ".node2.prop", if present. False on a dot without a name.
   function ReadProperty(out Prop: string): boolean;
   begin
     Prop := '';
@@ -182,6 +218,12 @@ var
         Exit(False);
       end;
       Prop := ReadName;
+      // A curve path's nodes have properties of their own: Path.node2.angle
+      if IsNodeName(Prop) and (Position < Len) and (Text[Position] = '.') and IsNameStart(Text[Position + 1]) then
+      begin
+        Inc(Position);
+        Prop := Prop + '.' + ReadName;
+      end;
     end;
   end;
 

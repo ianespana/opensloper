@@ -67,12 +67,20 @@ type
     procedure TestSplitPartsCross;
     procedure TestSplitChecks;
     procedure TestLinesHaveEndAngles;
+    procedure TestFormulaReadsNodes;
+    procedure TestFormulaReadsNodesInInches;
+    procedure TestFormulaNodeRefusals;
+    procedure TestNodeReferenceSavesAndLoads;
+    procedure TestNodeReferenceSurvivesRename;
+    procedure TestCanonicalProperty;
+    procedure TestDetachFromNode;
   end;
 
 implementation
 
 uses
-  SysUtils, Sloper.Core.Formula, Sloper.Core.Evaluator;
+  SysUtils, Sloper.Core.DeleteInUse, Sloper.Core.Formula, Sloper.Core.FormulaLexer, Sloper.Core.Evaluator, Sloper.Core.PatternFile,
+  Sloper.Core.Units;
 
 const
   SEGMENT_LENGTH = 154.88679880318648;
@@ -447,6 +455,107 @@ begin
   FPattern.Evaluate;
   AssertNear('angle1', 0, Line.PropertyValue('angle1'));
   AssertNear('angle2 points back', 180, Line.PropertyValue('angle2'));
+end;
+
+// Arm runs A, B, C; node 2 is at 30 degrees, 12 in and 15 out
+function ArmPath(Pattern: TPattern): TCurvePathObject;
+begin
+  Result := Pattern.AddCurvePath([Pattern.AddFreePoint('NA', '0', '0').Key, Pattern.AddFreePoint('NB', '50', '0').Key,
+    Pattern.AddFreePoint('NC', '100', '40').Key], ['10', '30', '300'], ['', '12', '20'], ['11', '10 + 5', ''], erConstruction, 'Arm');
+  Pattern.Evaluate;
+end;
+
+procedure TTestEdges.TestFormulaReadsNodes;
+var
+  Reader: TFreePoint;
+begin
+  AssertNotNull(ArmPath(FPattern));
+  Reader := FPattern.AddFreePoint('NR', 'Arm.node2.angle + Arm.node1.lengthOut', 'Arm.NODE2.lengthout * 2 + arm.node2.LengthIn');
+  AssertNotNull(FPattern.LastError, Reader);
+  FPattern.Evaluate;
+  AssertTrue(Reader.Message, Reader.State = esValid);
+  AssertPointsNear('read', Vec2(41, 42), Reader.Position);
+  AssertEquals('as stored', 'Arm.node2.lengthOut * 2 + Arm.node2.lengthIn', FPattern.FormulaText(Reader, 'y'));
+  AssertTrue(FPattern.SetFormula(FPattern.FindObject('Arm'), 'node2.angle', '-20'));
+  FPattern.Evaluate;
+  AssertPointsNear('follows, as an angle from 0', Vec2(351, 42), Reader.Position);
+end;
+
+procedure TTestEdges.TestFormulaReadsNodesInInches;
+var
+  Reader: TFreePoint;
+begin
+  FPattern.Units := muInch;
+  ArmPath(FPattern);
+  Reader := FPattern.AddFreePoint('NR', 'Arm.node2.lengthIn', 'Arm.node2.angle');
+  FPattern.Evaluate;
+  AssertPointsNear('a length and an angle', Vec2(12 * 25.4, 30 * 25.4), Reader.Position);
+end;
+
+procedure TTestEdges.TestFormulaNodeRefusals;
+begin
+  ArmPath(FPattern);
+  AssertNull('no fourth node', FPattern.AddFreePoint('', 'Arm.node4.angle', '0'));
+  AssertNull('no node 0', FPattern.AddFreePoint('', 'Arm.node0.angle', '0'));
+  AssertNull('node02', FPattern.AddFreePoint('', 'Arm.node02.angle', '0'));
+  AssertNull('the first has no handle in', FPattern.AddFreePoint('', 'Arm.node1.lengthIn', '0'));
+  AssertNull('the last has no handle out', FPattern.AddFreePoint('', 'Arm.node3.lengthOut', '0'));
+  AssertNull('a node alone', FPattern.AddFreePoint('', 'Arm.node2', '0'));
+  AssertNull('no such part', FPattern.AddFreePoint('', 'Arm.node2.width', '0'));
+  AssertNull('a point has none', FPattern.AddFreePoint('', 'NA.node2.angle', '0'));
+  AssertNull('only nodes have two parts', FPattern.AddFreePoint('', 'Arm.length.angle', '0'));
+  AssertFalse('it cannot read itself', FPattern.SetFormula(FPattern.FindObject('Arm'), 'node3.angle', 'Arm.node2.angle'));
+end;
+
+procedure TTestEdges.TestNodeReferenceSavesAndLoads;
+var
+  Text, Err: string;
+  Loaded: TPattern;
+begin
+  ArmPath(FPattern);
+  FPattern.AddFreePoint('NR', 'Arm.node2.lengthIn', 'Arm.node3.angle');
+  Text := SavePatternToText(FPattern, False);
+  Loaded := TPattern.Create;
+  try
+    AssertTrue(Err, LoadPatternFromText(Loaded, Text, Err));
+    AssertEquals(Text, SavePatternToText(Loaded, False));
+    Loaded.Evaluate;
+    AssertPointsNear('read', Vec2(12, 300), TPointObject(Loaded.FindObject('NR')).Position);
+  finally
+    FreeAndNil(Loaded);
+  end;
+end;
+
+procedure TTestEdges.TestNodeReferenceSurvivesRename;
+begin
+  ArmPath(FPattern);
+  FPattern.AddFreePoint('NR', 'Arm.node2.lengthIn', '0');
+  AssertTrue(FPattern.Rename(FPattern.FindObject('Arm'), 'Sleeve'));
+  AssertEquals('Sleeve.node2.lengthIn', FPattern.FormulaText(FPattern.FindObject('NR'), 'x'));
+end;
+
+procedure TTestEdges.TestCanonicalProperty;
+begin
+  AssertEquals('length', CanonicalProperty('LENGTH'));
+  AssertEquals('node2.lengthIn', CanonicalProperty('Node2.LENGTHIN'));
+  AssertEquals('node12.angle', CanonicalProperty('NODE12.Angle'));
+  AssertTrue(IsNodeName('Node10'));
+  AssertFalse(IsNodeName('node'));
+  AssertFalse(IsNodeName('node0'));
+  AssertFalse(IsNodeName('node1a'));
+end;
+
+procedure TTestEdges.TestDetachFromNode;
+var
+  Plan: TDeletePlan;
+  Reader: string;
+begin
+  ArmPath(FPattern);
+  Reader := FPattern.AddFreePoint('NR', 'Arm.node2.lengthIn / 2', '0').Key;
+  FPattern.Evaluate;
+  Plan := PlanDelete(FPattern, [FPattern.FindObject('Arm').Key], iuDetach);
+  AssertTrue(FPattern.LastError, ApplyDelete(FPattern, Plan));
+  AssertEquals('12 / 2', FPattern.FormulaText(FPattern.FindNode(Reader), 'x'));
 end;
 
 initialization

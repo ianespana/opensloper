@@ -46,6 +46,8 @@ Changed, Fixed and Removed under each version.
 
 ### Fixed
 
+- Formulas can read a curve path's nodes, as `Armhole.node2.angle`,
+  `node2.lengthIn` and `node2.lengthOut`, as the guide says (#245).
 - A rotated, mirrored or moved copy of a point with a buttonhole no longer
   fails: it has the buttonhole's angle and offset, and its slot turns with the
   copy (#75).

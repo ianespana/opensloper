@@ -403,6 +403,9 @@ type
     property Curve: TCubicBezier read GetCurve;
   end;
 
+  // A value for each of a curve path's nodes
+  TNodeValues = array of double;
+
   // A smooth curve through several points (armholes, necklines). Each node
   // has a tangent angle, the direction of travel there, shared by the
   // segments either side so the joins are smooth; and handle lengths before
@@ -412,7 +415,16 @@ type
   TCurvePathObject = class(TEdgeObject)
   private
     FNodeKeys: TStringArray;
+    // Last good values of each node's fields
+    FAngles, FLengthsIn, FLengthsOut: TNodeValues;
+    function FindNodeProperty(const Prop: string; out Index: integer; out Part: string): boolean;
   public
+    // Each node also has node2.angle, node2.lengthIn and node2.lengthOut,
+    // those it has as fields
+    function HasProperty(const Prop: string): boolean; override;
+    function PropertyValue(const Prop: string): double; override;
+    // Every node's properties, in order
+    function NodeProperties: TStringArray;
     constructor Create(const AKey: string; const ANodeKeys: array of string);
     function InputKeys: TStringArray; override;
     procedure RedirectPoint(const OldKey, NewKey: string); override;
@@ -677,7 +689,7 @@ resourcestring
 implementation
 
 uses
-  Math;
+  Math, StrUtils, Sloper.Core.FormulaLexer;
 
 const
   MARKER_CIRCLE_STROKES = 16;
@@ -797,7 +809,8 @@ end;
 
 function IsLengthProperty(const Prop: string): boolean;
 begin
-  Result := (Prop = 'x') or (Prop = 'y') or (Prop = 'length') or (Prop = 'radius');
+  Result := (Prop = 'x') or (Prop = 'y') or (Prop = 'length') or (Prop = 'radius') or EndsStr('.' + NODE_LENGTH_IN, Prop) or
+    EndsStr('.' + NODE_LENGTH_OUT, Prop);
 end;
 
 function RolesToNames(Roles: TEdgeRoles): TStringArray;
@@ -2933,6 +2946,58 @@ begin
   end;
 end;
 
+// The node Prop names, from 0, and which of its fields
+function TCurvePathObject.FindNodeProperty(const Prop: string; out Index: integer; out Part: string): boolean;
+var
+  Dot: SizeInt;
+begin
+  Index := -1;
+  Part := '';
+  Dot := Pos('.', Prop);
+  if (Dot = 0) or not IsNodeName(Copy(Prop, 1, Dot - 1)) then
+    Exit(False);
+  Index := StrToIntDef(Copy(Prop, System.Length(NODE_PREFIX) + 1, Dot - System.Length(NODE_PREFIX) - 1), 0) - 1;
+  Part := Copy(Prop, Dot + 1, MaxInt);
+  Result := (Index >= 0) and (Index <= High(FNodeKeys)) and Assigned(Field(CanonicalProperty(Prop)));
+end;
+
+function TCurvePathObject.HasProperty(const Prop: string): boolean;
+var
+  Index: integer;
+  Part: string;
+begin
+  Result := inherited HasProperty(Prop) or FindNodeProperty(Prop, Index, Part);
+end;
+
+function TCurvePathObject.PropertyValue(const Prop: string): double;
+var
+  Index: integer;
+  Part: string;
+begin
+  if not FindNodeProperty(Prop, Index, Part) then
+    Exit(inherited PropertyValue(Prop));
+  // Before it is first worked out
+  if Index > High(FAngles) then
+    Exit(0);
+  if SameText(Part, NODE_LENGTH_IN) then
+    Result := FLengthsIn[Index]
+  else if SameText(Part, NODE_LENGTH_OUT) then
+    Result := FLengthsOut[Index]
+  else
+    Result := NormalizeAngle(FAngles[Index]);
+end;
+
+function TCurvePathObject.NodeProperties: TStringArray;
+var
+  FieldIndex, Index: integer;
+  Part: string;
+begin
+  Result := nil;
+  for FieldIndex := 0 to FieldCount - 1 do
+    if FindNodeProperty(Fields[FieldIndex].Name, Index, Part) then
+      System.Insert(Fields[FieldIndex].Name, Result, System.Length(Result));
+end;
+
 function TCurvePathObject.InputKeys: TStringArray;
 begin
   Result := Copy(FNodeKeys);
@@ -2970,7 +3035,7 @@ function TCurvePathObject.Compute(Context: TEvalContext): TEvalState;
 var
   Index: integer;
   Positions: TVec2Array;
-  Angles, LengthsIn, LengthsOut: array of double;
+  Angles, LengthsIn, LengthsOut: TNodeValues;
   NodeName: string;
 begin
   Positions := nil;
@@ -3002,6 +3067,9 @@ begin
   for Index := 0 to High(FNodeKeys) - 1 do
     AddSegment(FSegments, CurveSegment(BezierFromHandles(Positions[Index], Angles[Index], LengthsOut[Index],
       Positions[Index + 1], Angles[Index + 1] + 180, LengthsIn[Index + 1])));
+  FAngles := Angles;
+  FLengthsIn := LengthsIn;
+  FLengthsOut := LengthsOut;
   Result := esValid;
 end;
 

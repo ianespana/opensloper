@@ -65,7 +65,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Sloper.Core.EvalTypes, Sloper.Core.Measurements, Sloper.Core.Names, Sloper.Core.Variables, Sloper.Core.Draft,
+  SysUtils, Sloper.Core.EvalTypes, Sloper.Core.Measurements, Sloper.Core.Names, Sloper.Core.Variables, Sloper.Core.Draft, Sloper.Core.FormulaLexer,
   Sloper.Core.Drag, Sloper.Core.Units, Sloper.Editor.ObjectList, Math;
 
 const
@@ -160,25 +160,37 @@ begin
   end;
 end;
 
+// The properties formulas can read, a curve path's nodes' last
+function PropertyNamesOf(Owner: TDraftObject): TStringArray;
+var
+  PropertyName: string;
+begin
+  Result := nil;
+  for PropertyName in PROPERTY_NAMES do
+    if Owner.HasProperty(PropertyName) then
+      Insert(PropertyName, Result, Length(Result));
+  if Owner is TCurvePathObject then
+    Result := Concat(Result, TCurvePathObject(Owner).NodeProperties);
+end;
+
 // As a formula reads them: lengths in the pattern unit
 procedure AddProperties(var Found: TFoundItems; Owner: TDraftObject; AUnit: TMeasureUnit);
 var
   PropertyName, Detail: string;
   Value: double;
 begin
-  for PropertyName in PROPERTY_NAMES do
-    if Owner.HasProperty(PropertyName) then
+  for PropertyName in PropertyNamesOf(Owner) do
+  begin
+    Detail := '';
+    if Owner.HasResult and (Owner.State = esValid) then
     begin
-      Detail := '';
-      if Owner.HasResult and (Owner.State = esValid) then
-      begin
-        Value := Owner.PropertyValue(PropertyName);
-        if IsLengthProperty(PropertyName) then
-          Value := Value / MILLIMETRES_PER_UNIT[AUnit];
-        Detail := RoundedText(Value, VALUE_DECIMALS);
-      end;
-      AddItem(Found, PropertyName, PropertyName, Detail);
+      Value := Owner.PropertyValue(PropertyName);
+      if IsLengthProperty(PropertyName) then
+        Value := Value / MILLIMETRES_PER_UNIT[AUnit];
+      Detail := RoundedText(Value, VALUE_DECIMALS);
     end;
+    AddItem(Found, PropertyName, PropertyName, Detail);
+  end;
 end;
 
 // What a bare word can be. An object's dot goes in with it, and a function's bracket.
@@ -224,7 +236,7 @@ end;
 
 function FormulaCompletion(Pattern: TPattern; Node: TEvalNode; const Text: string; Caret: integer; Explicit: boolean): TCompletion;
 var
-  WordStart: integer;
+  WordStart, NodeStart: integer;
   CaretWord: string;
   Before: char;
   Found: TFoundItems;
@@ -258,6 +270,17 @@ begin
       AddVariables(Found, Pattern, Node, '');
     '.':
     begin
+      // After Path.node2. the node and its property are one word
+      NodeStart := WordStart - 1;
+      while (NodeStart > 0) and IsWordChar(Text[NodeStart]) do
+        Dec(NodeStart);
+      if (NodeStart > 0) and (Text[NodeStart] = '.') and IsNodeName(Copy(Text, NodeStart + 1, WordStart - 1 - NodeStart)) then
+      begin
+        Result.From := NodeStart;
+        WordStart := NodeStart;
+        CaretWord := Copy(Text, WordStart + 1, Caret - WordStart);
+        Found.LowerWord := LowerCase(CaretWord);
+      end;
       Owner := ObjectBeforeDot(Pattern, Node, Text, WordStart - 1);
       if Assigned(Owner) then
         AddProperties(Found, Owner, Pattern.Units);
