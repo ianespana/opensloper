@@ -684,7 +684,7 @@ export class PatternCanvas implements CanvasToolHost {
           this.select([id]);
           return this.selectionCommand(GO_TO_SOURCE);
         } else if (id !== undefined && this.selection.size === 1 && this.selection.has(id) && before === id) {
-          return this.insertNode(id, this.view.toModel(at));
+          return this.edgeDoubleClick(id, this.view.toModel(at));
         }
         return undefined;
       })
@@ -693,10 +693,11 @@ export class PatternCanvas implements CanvasToolHost {
       });
   };
 
-  // A node on the curve double-clicked; nothing for what has none
-  private async insertNode(id: string, at: Vec2): Promise<void> {
+  // A node on the curve double-clicked, or the line split there; nothing for
+  // other edges
+  private async edgeDoubleClick(id: string, at: Vec2): Promise<void> {
     if (this.mode === 'idle' && this.scene.edges.some((each) => each.id === id)) {
-      this.applyEdit(await this.document.call('editor_insert_node', { id: Number(id), x: at.x, y: at.y }));
+      this.applyEdit(await this.document.call('editor_edge_double_click', { id: Number(id), x: at.x, y: at.y }));
     }
   }
 

@@ -173,6 +173,7 @@ The canvas feels like Inkscape, but every point records how it was placed relati
   - Refused: copies, parts and other edges, a locked edge, a point that reads the curve or is a node, a place at an end, and a removal that would leave a point next to itself.
   - Formulas that read a node go on reading it under its new number; one that read a removed node keeps its value. A handle an insertion shortens is read at its new length.
   - Double-clicking a curve that was selected before inserts there, so one not selected is only selected; Tools → Edge has Insert Node and Remove Node.
+  - Double-clicking a straight edge selected before splits it there instead (#249, `SplitAtPlace`): a point along the edge, by length from its start, then Split Edge at it, as one step, with both parts selected. Refused within 0.5 mm of an end. `EditEdgeAtPlace` picks one or the other for both apps.
 - **Corner nodes** (#218, `TPattern.SetCorner` in `Sloper.Core.CurveNodes`): an inner node of a curve path with an angle on each side.
   - The node gets the field `node2.angleIn`, only while it is a corner, saved as `angleIn` on the node. The segment arriving uses it; the angle is the direction leaving.
   - A new corner's angle in is the angle's formula text, so nothing moves. Back to smooth drops the field, and the side before turns to the angle.

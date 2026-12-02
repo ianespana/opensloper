@@ -304,7 +304,7 @@ resourcestring
   rsIconTextText = 'Add a note';
   rsIconCalloutText = 'Add a note with a line to what it is about';
   rsIconArcText = 'Draw an arc around the selected point';
-  rsIconSplitText = 'Split an edge in two at a point on it';
+  rsIconSplitText = 'Split an edge in two at a point on it; a double-click on a selected line splits it there';
   rsIconRoundCornerText = 'Round the corner where two selected edges meet';
   rsIconToLineText = 'Make the selected curve a straight line';
   rsIconToCurveText = 'Make the selected line a curve';

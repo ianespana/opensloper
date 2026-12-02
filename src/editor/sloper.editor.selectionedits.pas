@@ -94,6 +94,15 @@ function CornerNodeSelection(Document: TPatternDocument; const Selection: TStrin
 // be a curve or curve path (HasNodes)
 function HasNodes(Pattern: TPattern; const Key: string): boolean;
 function InsertNodeAtPlace(Document: TPatternDocument; const Key: string; const At: TVec2): TSelectionEdit;
+// The straight edge Key split into two at a new point on it nearest At, as a
+// double-click there makes; the two parts are selected
+function SplitAtPlace(Document: TPatternDocument; const Key: string; const At: TVec2): TSelectionEdit;
+// Whether a double-click on the edge Key, already selected, changes it: a
+// curve gets a node and a straight edge is split
+function EditsAtPlace(Pattern: TPattern; const Key: string): boolean;
+// InsertNodeAtPlace or SplitAtPlace, as the edge is; not done, with no
+// message, for any other object
+function EditEdgeAtPlace(Document: TPatternDocument; const Key: string; const At: TVec2): TSelectionEdit;
 function ConvertPointSelection(Document: TPatternDocument; const Selection: TStringArray; Conversion: TPointConversion): TSelectionEdit;
 // For a menu or box of the conversions: "Point along edge", and what to select for it
 function PointConversionCaption(Conversion: TPointConversion): string;
@@ -152,6 +161,7 @@ resourcestring
   rsSelectionPasted = 'Pasted %s';
   rsSelectionPastedRenamed = 'Pasted %s; renamed %s';
   rsSelectionSplit = 'Split edge';
+  rsSelectionSplitNearEnd = 'This is too near an end of %s to split it';
   rsSelectionAddArc = 'Add circle or arc';
   rsSelectionPickCentre = 'Select the point for its centre first';
   rsSelectionAddOffset = 'Add offset edge';
@@ -223,6 +233,8 @@ const
   // A new arc's sweep, as a starting point for typing the real values; its
   // radius and other starting lengths are per unit (STARTING_LENGTHS)
   NEW_ARC_SWEEP = '90';
+  // A double-click splits a straight edge no nearer than this to an end (mm)
+  MIN_SPLIT_GAP = 0.5;
   // A new repeat's count, to be changed in the properties
   NEW_REPEAT_COUNT = '3';
 
@@ -718,6 +730,53 @@ var
 begin
   Node := Pattern.FindNode(Key);
   Result := (Node is TCurveObject) or (Node is TCurvePathObject);
+end;
+
+function IsSplittable(Pattern: TPattern; const Key: string): boolean;
+var
+  Node: TEvalNode;
+begin
+  Node := Pattern.FindNode(Key);
+  Result := (Node is TEdgeObject) and TEdgeObject(Node).IsStraight and TEdgeObject(Node).HasResult;
+end;
+
+function SplitAtPlace(Document: TPatternDocument; const Key: string; const At: TVec2): TSelectionEdit;
+var
+  Pattern: TPattern;
+  Edge: TEdgeObject;
+  Point: TAlongEdgePoint;
+  First, Second: TSplitPart;
+  Position, Away: double;
+  Done: boolean;
+begin
+  Result := Default(TSelectionEdit);
+  Pattern := Document.Pattern;
+  if not IsSplittable(Pattern, Key) then
+    Exit;
+  Edge := TEdgeObject(Pattern.FindNode(Key));
+  Edge.Locate(At, Position, Away);
+  if (Position < MIN_SPLIT_GAP) or (Position > Edge.Length - MIN_SPLIT_GAP) then
+    Exit(Refused(Format(rsSelectionSplitNearEnd, [Edge.DisplayName])));
+  Document.BeginChange(rsSelectionSplit);
+  Point := Pattern.AddAlongEdgePoint('', Key, False, amLength, RoundLengthFormulaText(Position, Pattern.Units));
+  Done := Assigned(Point) and Pattern.SplitEdge(Key, Point.Key, First, Second);
+  if Done then
+    Result := CommitSelecting(Document, True, [First.Key, Second.Key])
+  else
+    Result := CommitSelecting(Document, False, []);
+end;
+
+function EditsAtPlace(Pattern: TPattern; const Key: string): boolean;
+begin
+  Result := HasNodes(Pattern, Key) or IsSplittable(Pattern, Key);
+end;
+
+function EditEdgeAtPlace(Document: TPatternDocument; const Key: string; const At: TVec2): TSelectionEdit;
+begin
+  if HasNodes(Document.Pattern, Key) then
+    Result := InsertNodeAtPlace(Document, Key, At)
+  else
+    Result := SplitAtPlace(Document, Key, At);
 end;
 
 function InsertNodeAtPlace(Document: TPatternDocument; const Key: string; const At: TVec2): TSelectionEdit;

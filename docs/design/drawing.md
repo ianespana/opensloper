@@ -179,7 +179,7 @@ The point stays on the bisector when the measurements move the lines.
 | Command | Makes |
 | --- | --- |
 | Tools → Arc | An arc around a selected point |
-| Tools → Edge → Split Edge | Two parts of an edge, split at a point on it; pieces and seams that used the edge take the parts |
+| Tools → Edge → Split Edge | Two parts of an edge, split at a point on it; pieces and seams that used the edge take the parts. To split a line where there is no point yet, select it, then double-click it there: a point along the line is added and the line split at it |
 | Tools → Edge → Round Corner | An arc rounding the corner where two selected edges meet |
 | Tools → Offset | A line following an edge, or a run of edges, at a distance: stitch lines, facings |
 | Tools → Points → Merge Points | One point from several, which everything that used them then uses |

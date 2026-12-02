@@ -59,6 +59,7 @@ type
     procedure TestRemoveNode;
     procedure TestCornerNode;
     procedure TestInsertNodeAtPlace;
+    procedure TestSplitAtPlace;
     procedure TestDeleteDetaches;
     procedure TestDeleteTakesUsers;
     procedure TestDeleteChoice;
@@ -347,6 +348,30 @@ begin
   AssertTrue('a corner again', TCurvePathObject(Pattern.FindNode(Path)).IsCorner(1));
 end;
 
+procedure TTestSelectionEdits.TestSplitAtPlace;
+var
+  Edit: TSelectionEdit;
+  First, Second: TEdgeObject;
+  Point: TPointObject;
+begin
+  Edit := EditEdgeAtPlace(FDocument, FAB, Vec2(30, 2));
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertEquals('both parts selected', 2, Length(Edit.Selection));
+  First := TEdgeObject(Pattern.FindNode(Edit.Selection[0]));
+  Second := TEdgeObject(Pattern.FindNode(Edit.Selection[1]));
+  AssertTrue('parts', (First is TSplitPart) and (Second is TSplitPart));
+  AssertEquals('to the place nearest', 30, First.Length, 0.001);
+  AssertEquals(70, Second.Length, 0.001);
+  Point := TPointObject(Pattern.FindNode(First.EndKey));
+  AssertTrue('a point along the line', Point is TAlongEdgePoint);
+  AssertEquals('30', Pattern.FormulaText(Point, 'value'));
+  AssertOneStep('split', Edit, rsSelectionSplit);
+  Edit := SplitAtPlace(FDocument, FBC, Vec2(100, 0));
+  AssertFalse('at an end', Edit.Done);
+  AssertEquals(Format(rsSelectionSplitNearEnd, ['Line_B_C']), Edit.Message);
+  AssertFalse(FDocument.ChangeOpen);
+end;
+
 procedure TTestSelectionEdits.TestInsertNodeAtPlace;
 var
   Edit: TSelectionEdit;
@@ -357,6 +382,8 @@ begin
   Edit := InsertNodeAtPlace(FDocument, FAB, Vec2(50, 0));
   AssertFalse('a line has none', Edit.Done);
   AssertEquals('', Edit.Message);
+  AssertTrue('a line is split', EditsAtPlace(Pattern, FAB));
+  AssertFalse('a piece is not', EditsAtPlace(Pattern, FPiece));
   Edit := InsertNodeAtPlace(FDocument, Curve, Vec2(50, -20));
   AssertTrue(Edit.Message, Edit.Done);
   AssertTrue(HasNodes(Pattern, Curve));
