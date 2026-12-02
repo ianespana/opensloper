@@ -52,7 +52,7 @@ pieces, notches and formulas go on as before.
    point between points, the first point and then the second; for a circle
    and edge, the centre and then the edge.
 3. Choose the type in Tools → Points → Change To. In the web app, choose it in
-   the *Change point to…* box on the toolbar.
+   the *Change to* box in the Properties tab.
 
 The menu item's hint says what to select for each type. The change is one
 undo step.

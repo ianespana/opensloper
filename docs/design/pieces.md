@@ -101,8 +101,9 @@ changes the pattern or is an undo step, and every piece still prints.
 | Isolate Piece | Works on the selected piece alone: everything it doesn't use is shown faintly and can't be clicked or snapped to. Choose it again, or press ++escape++ with nothing selected, to see everything |
 | Bring to Front, Send to Back | Draws the selected pieces over or under the others |
 
-In the web app these are in the *Pieces…* box on the toolbar, which is marked
-while pieces are hidden or one is isolated; its hint says how many or which.
+In the web app these are in the *Pieces* box in the Properties tab. It shows
+while a piece is selected or pieces are out of sight, and is marked while
+pieces are hidden or one is isolated; its hint says how many or which.
 
 Hidden pieces, an isolated piece and the drawing order are saved with the
 pattern, so it opens as you left it. File → Export Draft and the

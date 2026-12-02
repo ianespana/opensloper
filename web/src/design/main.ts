@@ -90,6 +90,25 @@ type ProblemSubject =
   { kind: 'object' | 'variable'; id: string } | { kind: 'measurement'; key: string } | { kind: 'none' };
 
 const NO_SUBJECT: ProblemSubject = { kind: 'none' };
+// The tools that draw edges, in the role the Draw as box gives
+const EDGE_TOOLS: ReadonlySet<string> = new Set(['line', 'curve', 'circle', 'rectangle']);
+
+// A box over the Properties tab's rows, laid out as a row: its caption on
+// the left and the box on the right, as the desktop's choice rows
+function propertyBoxRow(caption: string, hint: string, box: HTMLSelectElement): HTMLElement {
+  const row = document.createElement('div');
+  row.className = 'property-box-row';
+  const label = document.createElement('label');
+  label.className = 'property-caption';
+  label.textContent = caption;
+  label.title = hint;
+  label.htmlFor = box.id;
+  const value = document.createElement('div');
+  value.className = 'property-value';
+  value.append(box);
+  row.append(label, value);
+  return row;
+}
 
 function parseSubject(problem: JsonRecord): ProblemSubject {
   const kind = stringField(problem, 'kind');
@@ -241,10 +260,16 @@ class DesignApp {
   private readonly deleteButton: HTMLButtonElement;
   // Cut, Copy and Delete, which need a selection
   private readonly selectionButtons: HTMLButtonElement[];
-  // Changes the first selected point's type; needs a selection too
-  private readonly pointTypeSelect: HTMLSelectElement;
   private readonly toolsSelect: HTMLSelectElement;
+  // The boxes over the Properties tab's rows, each shown while it applies
   private readonly piecesSelect: HTMLSelectElement;
+  private readonly roleRow: HTMLElement;
+  private readonly piecesRow: HTMLElement;
+  private readonly pointTypeRow: HTMLElement;
+  // What they follow: the selection, the scene last shown and the tool chosen
+  private selected: readonly string[] = [];
+  private shownScene: Scene | undefined;
+  private tool = SELECT_TOOL;
   // The fragment last copied, and whether the browser let it onto the
   // clipboard; when it did not, Paste takes it from here
   private copied = '';
@@ -284,11 +309,11 @@ class DesignApp {
       button.disabled = true;
     }
     this.selectionButtons = selectionButtons;
-    const pointTypeSelect = this.pointTypeBox();
-    this.pointTypeSelect = pointTypeSelect;
+    this.pointTypeRow = propertyBoxRow(STRINGS.changeTo, STRINGS.changePointHint, this.pointTypeBox());
     const toolsSelect = this.toolsBox();
     this.toolsSelect = toolsSelect;
     this.piecesSelect = this.piecesBox();
+    this.piecesRow = propertyBoxRow(STRINGS.pieceView, STRINGS.piecesBoxHint, this.piecesSelect);
     const canvasElement = element('canvas', HTMLCanvasElement);
     // As View → Annotations, which the pattern keeps
     const annotations = toggleButton(ICONS.annotations, STRINGS.annotations, STRINGS.annotationsHint, true, (show) => {
@@ -301,8 +326,9 @@ class DesignApp {
         for (const button of selectionButtons) {
           button.disabled = ids.length === 0;
         }
-        pointTypeSelect.disabled = ids.length === 0;
         toolsSelect.disabled = ids.length === 0;
+        this.selected = [...ids];
+        this.showBoxes();
         this.objects.showSelection(ids);
         this.properties.showSelection(ids);
         this.features.showSelection(ids);
@@ -310,7 +336,9 @@ class DesignApp {
       },
       viewShown: (scene) => {
         showPressed(annotations, scene.annotations);
+        this.shownScene = scene;
         this.showPieceView(scene);
+        this.showBoxes();
       },
       failed: showFailure,
       painted: (view, unit) => {
@@ -358,6 +386,9 @@ class DesignApp {
         this.importVariables();
       },
     });
+    this.roleRow = propertyBoxRow(STRINGS.drawAs, STRINGS.drawRoleHint, this.roleBox());
+    this.properties.boxes.append(this.roleRow, this.piecesRow, this.pointTypeRow);
+    this.showBoxes();
     side.addSection('properties', STRINGS.tabProperties, ICONS.propertiesTab, this.properties);
     side.addSection('objects', STRINGS.tabObjects, ICONS.objectsTab, this.objects);
     this.garment = new GarmentPanel(this.document, {
@@ -583,11 +614,8 @@ class DesignApp {
       selectPrevious,
       selectNext,
       this.exampleBox(),
-      this.roleBox(),
       this.labelBox(),
       this.toolsSelect,
-      this.piecesSelect,
-      this.pointTypeSelect,
     );
     const toolColumn = document.createElement('div');
     toolColumn.className = 'tool-column';
@@ -1049,7 +1077,6 @@ class DesignApp {
   private roleBox(): HTMLSelectElement {
     const box = document.createElement('select');
     box.id = 'role';
-    box.title = STRINGS.drawRoleHint;
     for (const role of this.tables.roles.values()) {
       box.add(new Option(role.caption, role.name, false, role.name === this.canvas.drawRole));
     }
@@ -1059,13 +1086,29 @@ class DesignApp {
     return box;
   }
 
+  // Each box over the Properties tab's rows shows while it applies: the role
+  // while a tool draws edges, Pieces… while a piece is selected or one is out
+  // of sight, and Change point to… while a point is selected
+  private showBoxes(): void {
+    const scene = this.shownScene;
+    const selected = new Set(this.selected);
+    const hasPiece = scene?.pieces.some((piece) => selected.has(piece.id)) ?? false;
+    const hasPoint = scene?.points.some((point) => selected.has(point.id)) ?? false;
+    const outOfSight = scene !== undefined && (scene.hiddenPieces > 0 || scene.isolated !== '');
+    this.roleRow.hidden = !EDGE_TOOLS.has(this.tool);
+    this.piecesRow.hidden = !hasPiece && !outOfSight;
+    this.pointTypeRow.hidden = !hasPoint;
+    this.properties.boxes.hidden = [this.roleRow, this.piecesRow, this.pointTypeRow].every(
+      (row) => row.hidden === true,
+    );
+  }
+
   // Tools > Points > Change To on the desktop, as a box that goes back to
   // its caption once a type is chosen
   private pointTypeBox(): HTMLSelectElement {
     const box = document.createElement('select');
     box.id = 'point-type';
     box.title = STRINGS.changePointHint;
-    box.disabled = true;
     box.add(new Option(STRINGS.changePointTo, '', true, true));
     for (const type of this.tables.pointTypes) {
       const option = new Option(type.caption, type.name);
@@ -1237,6 +1280,8 @@ class DesignApp {
 
   private useTool(name: string): void {
     this.canvas.setTool(name);
+    this.tool = name;
+    this.showBoxes();
     element('canvas', HTMLCanvasElement).classList.toggle('zoom-area', name === ZOOM_TOOL);
     for (const [toolName, button] of this.toolButtons) {
       button.classList.toggle('chosen', toolName === name);

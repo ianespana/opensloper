@@ -73,6 +73,24 @@ function measurementButton(caption: 'Add' | 'Save' | 'Revert'): string {
 }
 
 // Whether the control is disabled
+// Whether the Properties tab shows the box over its rows
+async function boxShown(page: Page, selector: string): Promise<boolean> {
+  return page.$eval(selector, (control) => control.closest('[hidden]') === null);
+}
+
+// Waits for the Properties tab to show or hide the box over its rows
+async function waitForBox(page: Page, selector: string, shown: boolean): Promise<void> {
+  await page.waitForFunction(
+    (wanted, show) => {
+      const box = document.querySelector(wanted);
+      return box !== null && (box.closest('[hidden]') === null) === show;
+    },
+    { timeout: TIMEOUT_MS },
+    selector,
+    shown,
+  );
+}
+
 async function isDisabled(page: Page, selector: string): Promise<boolean> {
   return page.$eval(selector, (control) =>
     control instanceof HTMLInputElement || control instanceof HTMLButtonElement || control instanceof HTMLSelectElement
@@ -700,9 +718,11 @@ try {
   await page.mouse.click(at.x, at.y);
   await waitForData(page, 'selection', added);
 
-  // Change point to… needs a selection; the point is free already, so making
-  // it free is refused with the reason, and the box goes back to its caption
-  assert.ok(!(await isDisabled(page, '#point-type')), 'a point to change');
+  // Change point to… shows while a point is selected; the point is free
+  // already, so making it free is refused with the reason, and the box goes
+  // back to its caption; the Properties tab, which shows it, stays open after
+  await page.click('.side-column [data-tab="properties"]');
+  await waitForBox(page, '#point-type', true);
   await page.select('#point-type', 'freePoint');
   await page.waitForFunction(
     () => document.querySelector('#status')?.textContent.endsWith('is already placed that way'),
@@ -748,7 +768,6 @@ try {
   // The Properties tab shows the point: renamed, a formula refused and put back, then one taken,
   // a marker chosen, which adds the marker's size, the point locked and unlocked, and its name put
   // back, as the rectangle's corners are named after the points before them
-  await page.click('.side-column [data-tab="properties"]');
   const fieldText = async (row: string): Promise<string> =>
     page.$eval(field(row), (shown) => (shown instanceof HTMLInputElement ? shown.value : ''));
   const retype = async (row: string, text: string): Promise<void> => {
@@ -828,8 +847,11 @@ try {
   await retype('name', pointName);
   await waitForData(page, 'undo', 'Rename');
 
-  // The drawing tools, in the empty space left of the pattern
+  // The drawing tools, in the empty space left of the pattern; the role new
+  // edges get shows over the Properties tab's rows while one is chosen
+  assert.ok(!(await boxShown(page, '#role')), 'no role box with the select tool');
   await chooseTool(page, 'Line');
+  assert.ok(await boxShown(page, '#role'), 'the role box with the Line tool');
   await clickAt(page, box, 60, 120);
   await clickAt(page, box, 200, 120);
   await waitForData(page, 'undo', 'Add line');
@@ -993,8 +1015,8 @@ try {
   await waitForData(page, 'selection', '');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#piece-view:not(.chosen)', { timeout: TIMEOUT_MS });
-  await page.select('#piece-view', 'hide');
-  await waitForStatus(page, 'Select a piece first');
+  // With no piece selected or out of sight, the Pieces box is not shown
+  await waitForBox(page, '#piece-view', false);
   await chooseTool(page, 'Select');
   await clickAt(page, box, 150, 375);
   await waitForData(page, 'selection', pieceId);

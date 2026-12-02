@@ -80,8 +80,8 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_edge_double_click` | A double-click on the selected edge: a node on a curve, or a straight edge split there (`EditEdgeAtPlace`) |
 | `editor_delete_plan` | What the delete box says (`DeleteChoice`), for objects or a variable; changes nothing |
 | `editor_nudge` | The arrow keys (`NudgeSelection`): the selection by `dx` and `dy`, a run of them one undo step; with `field`, that field of the one selected point |
-| `editor_convert_point` | Tools > Points > Change To (`ConvertPointSelection`): the first selected point, placed from the rest. The type comes from the toolbar's *Change point to…* box, filled from `editor_tables`' `pointTypes` |
-| `editor_selection_command` | The Tools menu's commands that need only the selection (`RunSelectionCommand`): Arc, Split Edge, Round Corner, Change to Line and Curve, the four Offsets, Merge and Break Point, Repeat Points, the Markings, Go to Source, and Edit > Lock and Unlock. Arc takes the role box's `role`. Named, captioned and grouped in `editor_tables`' `selectionCommands`, which fill the toolbar's *Tools…* box |
+| `editor_convert_point` | Tools > Points > Change To (`ConvertPointSelection`): the first selected point, placed from the rest. The type comes from the Properties tab's *Change to* box, filled from `editor_tables`' `pointTypes` |
+| `editor_selection_command` | The Tools menu's commands that need only the selection (`RunSelectionCommand`): Arc, Split Edge, Round Corner, Change to Line and Curve, the four Offsets, Merge and Break Point, Repeat Points, the Markings, Go to Source, and Edit > Lock and Unlock. Arc takes the *Draw as* box's `role`. Named, captioned and grouped in `editor_tables`' `selectionCommands`, which fill the toolbar's *Tools…* box |
 | `editor_piece_view` | The View menu's piece commands (`RunPieceView` in `Sloper.Editor.PieceView`): Hide, Show All, Isolate, Bring to Front, Send to Back. Kept in the pattern's view; not undo steps. Named and captioned in `editor_tables`' `pieceViews` |
 | `editor_show_annotations` | View > Annotations, kept in the pattern's view; not an undo step |
 | `editor_copy`, `editor_cut`, `editor_paste` | Edit > Copy, Cut and Paste (`CopySelection`, `CutSelection`, `PasteFragmentText`), with the fragment's text in and out |
@@ -217,7 +217,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - A grid in the pattern's unit, at the desktop's default steps.
 - Click and box selection.
 - Drags of points and of the selection, through the drag methods, and the arrow keys (`editor_nudge`). A press on the canvas takes the focus from the side panel's lists and tabs, so the keys are the canvas's.
-- The Point, Line, Curve (Shift+click carries it on), Circle, Rectangle, Piece, Notch, Seam, Text and Callout tools, with the role box.
+- The Point, Line, Curve (Shift+click carries it on), Circle, Rectangle, Piece, Notch, Seam, Text and Callout tools. The role their edges get is chosen in the *Draw as* box.
 - Notes drawn and dragged. A note's text is typed in a field over the canvas, after Text or Callout or by double-clicking it.
 - Labels: contextual, all or none, and all while N is held.
 - Dependency arrows, as the desktop's: blue to what the hovered or selected objects read, and with the Dependents button on, purple to what reads them. `editor_label_keys` gives them with `links` (and `dependents`), from the shared `DependencyLinks`, since they follow the same selection and hover as the labels.
@@ -232,9 +232,14 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 **Commands:**
 
 - Delete or Backspace deletes the selection, as do the Objects tab and the Delete button, disabled while nothing is selected. What is in use is asked about in a box (`ui/deleteDialog.ts`), as on the desktop; the Variables tab's Delete asks too.
-- The *Tools…* box on the toolbar runs the desktop's Arc and its Tools > Edge, Offset, Points and Markings commands on the selection, grouped as the menu is, with Go to Source, which brings what it selects into view (double-clicking a copy does it too), and Edit > Lock and Unlock. Like *Change point to…*, it is disabled while nothing is selected and goes back to its caption once a command is chosen.
+- The *Tools…* box on the toolbar runs the desktop's Arc and its Tools > Edge, Offset, Points and Markings commands on the selection, grouped as the menu is, with Go to Source, which brings what it selects into view (double-clicking a copy does it too), and Edit > Lock and Unlock. It is disabled while nothing is selected and goes back to its caption once a command is chosen.
 - Beside the tools, a second column of buttons has the commands the desktop has on its toolbar down the left: Arc, Split Edge, Round Corner, the two Offsets, Merge and Break Point, Repeat Points, the Markings, and Rotate, Mirror and Move Copy, grouped as the Tools menu. `editor_tables` marks them (`button`, with each command's `icon`). They are disabled while nothing is selected.
-- The *Pieces…* box runs the View menu's piece commands on the selected pieces. It is marked while pieces are hidden or one is isolated, and its hint says how many or which (`hiddenPieces` and `isolated` in the scene). Escape with nothing selected leaves an isolated piece, as on the desktop.
+- Three boxes sit over the Properties tab's rows, laid out as rows, as the desktop's choice rows (issue #253). Each shows only while it applies (`showBoxes` in `design/main.ts`):
+  - *Draw as*: the role new edges get. Shown while the Line, Curve, Circle or Rectangle tool is chosen.
+  - *Pieces*: the View menu's piece commands. Shown while a piece is selected, or while pieces are hidden or one is isolated, so Show All stays at hand.
+  - *Change to*: Tools > Points > Change To. Shown while a point is selected.
+  - Their items come from `editor_tables` (`roles`, `pieceViews`, `pointTypes`). The desktop keeps them on its toolbar and menus.
+- The *Pieces* box runs the View menu's piece commands on the selected pieces. It is marked while pieces are hidden or one is isolated, and its hint says how many or which (`hiddenPieces` and `isolated` in the scene). Escape with nothing selected leaves an isolated piece, as on the desktop.
 - Select Next and Previous, by button, or by the desktop's Ctrl+Tab where the browser passes it on: a browser tab keeps it, an installed app's window may not. They commit the field being typed in, stay on the object when it is refused, and put the cursor in the same row of the next object.
 - The toolbar's Edit buttons, zooms, View toggles and these two show only their icons, so it keeps to two rows.
 - Cut, Copy and Paste, by key and button. The fragment goes on the clipboard as text, so another tab or the desktop app (which takes a fragment from plain text) can paste it. The app keeps it too, for a browser that refuses the write. The paste key reads the clipboard from its paste event, the Paste button through the clipboard API, which the browser may ask about. In a text field they work on the text.
