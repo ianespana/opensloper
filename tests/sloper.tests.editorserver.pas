@@ -85,6 +85,7 @@ type
     procedure TestConvertUnits;
     procedure TestNewPattern;
     procedure TestEmptySet;
+    procedure TestStrings;
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
     procedure TestInsertNode;
@@ -238,7 +239,7 @@ uses
   Sloper.Core.JSON, Sloper.Core.Piece, Sloper.API.Mcp, Sloper.API.Methods, Sloper.API.MeasurementsServer, Sloper.Editor.PanelEdits,
   Sloper.Editor.PropertyRows, Sloper.Editor.FeatureForms, base64,
   Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.AppPaths, Sloper.Core.Catalogue, Sloper.Core.Geometry,
-  Sloper.Core.Measurements;
+  Sloper.Core.Measurements, Sloper.Core.IconSet, StrUtils;
 
 const
   TOLERANCE = 1e-6;
@@ -2052,6 +2053,19 @@ begin
   end;
   Call('editor_list_measurements');
   AssertEquals('nothing in it', 0, Answer.Arrays['rows'].Count);
+end;
+
+// The web apps' text, from the resourcestrings by name
+procedure TTestEditorServer.TestStrings;
+var
+  Strings: TJSONObject;
+  Index: integer;
+begin
+  Call('editor_strings');
+  Strings := Answer.Objects['strings'];
+  AssertEquals('by unit and name, in lower case', rsIconOpen, Strings.Strings['sloper.core.iconset.rsiconopen']);
+  for Index := 0 to Strings.Count - 1 do
+    AssertTrue('only the project''s own', StartsStr('sloper.', Strings.Names[Index]));
 end;
 
 procedure TTestEditorServer.TestImportStamp;

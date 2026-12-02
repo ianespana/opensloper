@@ -15,7 +15,7 @@ export interface InfoTabEvents {
 }
 
 // The engine's field names with the desktop's captions, in the tab's order
-const FIELD_CAPTIONS: Record<string, string> = {
+const FIELD_CAPTIONS = (): Record<string, string> => ({
   'pattern.name': STRINGS.fieldPattern,
   'measurements.name': STRINGS.fieldMeasurements,
   'layout.name': STRINGS.fieldLayout,
@@ -23,8 +23,8 @@ const FIELD_CAPTIONS: Record<string, string> = {
   cutlist: STRINGS.fieldCutList,
   materials: STRINGS.fieldMaterials,
   materialneeded: STRINGS.fieldMaterialNeeded,
-};
-const CORNERS: [string, string][] = [
+});
+const CORNERS = (): [string, string][] => [
   ['bottomRight', STRINGS.cornerBottomRight],
   ['bottomLeft', STRINGS.cornerBottomLeft],
   ['topRight', STRINGS.cornerTopRight],
@@ -82,7 +82,7 @@ export class InfoTab implements SideTabContent {
     });
     this.corner = document.createElement('select');
     this.corner.name = 'corner';
-    for (const [value, caption] of CORNERS) {
+    for (const [value, caption] of CORNERS()) {
       this.corner.add(new Option(caption, value));
     }
     this.corner.addEventListener('change', () => {
@@ -128,7 +128,7 @@ export class InfoTab implements SideTabContent {
     // The boxes, once, in the engine's order
     for (const name of stringsField(answer, 'available') ?? []) {
       if (!this.fields.has(name)) {
-        const caption = FIELD_CAPTIONS[name] ?? name;
+        const caption = FIELD_CAPTIONS()[name] ?? name;
         const box = check(`field:${name}`, (on) => {
           this.set({ field: name, shown: on });
         });

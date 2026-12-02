@@ -29,7 +29,7 @@ import { fetchExampleFile } from '../ui/examples.ts';
 import { FileAccess, MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
-import { STRINGS } from '../ui/strings.ts';
+import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { BodyFigure } from './bodyFigure.ts';
 import { CatalogueBrowser } from './catalogueBrowser.ts';
 import { MEASUREMENT_EXAMPLES } from './examples.ts';
@@ -520,7 +520,7 @@ class MeasurementsApp {
     box.title = STRINGS.measureExamplesHint;
     box.setAttribute('aria-label', STRINGS.measureExamplesHint);
     box.add(new Option(STRINGS.examples, '', true, true));
-    for (const example of MEASUREMENT_EXAMPLES) {
+    for (const example of MEASUREMENT_EXAMPLES()) {
       box.add(new Option(example.caption, example.path));
     }
     box.addEventListener('change', () => {
@@ -966,6 +966,8 @@ async function main(): Promise<void> {
     new URL('./worker.js', import.meta.url),
     new URL('./engine_lib.wasm', import.meta.url),
   );
+  // Before anything shows its text
+  await loadStrings(engine);
   const tables = await engine.call('measurements_tables');
   const shortcuts = new Map(
     recordsField(tables, 'shortcuts').map((row): [string, string] => [

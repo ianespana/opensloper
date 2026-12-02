@@ -145,7 +145,7 @@ await copyFile('src/ui/sidePanel.css', join(PUBLISH, 'sidePanel.css'));
 await copyFile('src/ui/printDialog.css', join(PUBLISH, 'printDialog.css'));
 await copyFile(ENGINE, join(PUBLISH, 'engine_lib.wasm'));
 await cp('../data/icons', join(PUBLISH, 'icons'), { recursive: true });
-const publishExampleFiles = new Set(PUBLISH_EXAMPLES.flatMap(({ layout, sources }) => sources.concat(layout)));
+const publishExampleFiles = new Set(PUBLISH_EXAMPLES().flatMap(({ layout, sources }) => sources.concat(layout)));
 await copyExamples(PUBLISH, publishExampleFiles);
 await installable(
   PUBLISH,
@@ -166,7 +166,7 @@ await cp('../data/icons', join(MEASUREMENTS, 'icons'), { recursive: true });
 await copyFile('../data/measurement-catalogue.json', join(MEASUREMENTS, 'measurement-catalogue.json'));
 await copyExamples(
   MEASUREMENTS,
-  MEASUREMENT_EXAMPLES.map(({ path }) => path),
+  MEASUREMENT_EXAMPLES().map(({ path }) => path),
 );
 await installable(
   MEASUREMENTS,

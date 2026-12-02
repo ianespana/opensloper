@@ -39,7 +39,7 @@ import { listenForSaved, newLink, openAppWith, type HandedFile, type SavedSet } 
 import { CanvasRulers } from '../ui/ruler.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
-import { STRINGS } from '../ui/strings.ts';
+import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { VariablesPanel } from '../ui/variablesPanel.ts';
 
 // The names of the texts and files kept as work in progress
@@ -1791,6 +1791,8 @@ async function main(): Promise<void> {
     new URL('./worker.js', import.meta.url),
     new URL('./engine_lib.wasm', import.meta.url),
   );
+  // Before anything shows its text
+  await loadStrings(engine);
   const app = new DesignApp(engine, parseTables(await engine.call('editor_tables')));
   await app.start();
   document.body.dataset.ready = 'true';

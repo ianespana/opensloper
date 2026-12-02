@@ -24,18 +24,18 @@ export interface OutputTabEvents {
 }
 
 // The engine's names, in the desktop's order, with their captions
-const KINDS: [string, string][] = [
+const KINDS = (): [string, string][] => [
   ['tiled', STRINGS.outputTiled],
   ['large', STRINGS.outputLarge],
   ['projector', STRINGS.outputProjector],
   ['material', STRINGS.outputMaterial],
 ];
-const MARKS: [string, string][] = [
+const MARKS = (): [string, string][] => [
   ['diamond', STRINGS.marksDiamond],
   ['none', STRINGS.marksNone],
   ['halfCircle', STRINGS.marksHalfCircle],
 ];
-const FILLS: [string, string][] = [
+const FILLS = (): [string, string][] => [
   ['none', STRINGS.fillNone],
   ['tint', STRINGS.fillTint],
   ['hatch', STRINGS.fillHatch],
@@ -165,9 +165,9 @@ export class OutputTab implements SideTabContent {
       exports.append(button);
     }
     this.element.append(output, paper, content, exports);
-    fillChoices(this.select('kind'), KINDS);
-    fillChoices(this.select('marks'), MARKS);
-    fillChoices(this.select('fill'), FILLS);
+    fillChoices(this.select('kind'), KINDS());
+    fillChoices(this.select('marks'), MARKS());
+    fillChoices(this.select('fill'), FILLS());
     layoutDocument.addListener(this.listener);
   }
 

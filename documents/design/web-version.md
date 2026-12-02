@@ -334,7 +334,13 @@ A fix or feature then lands in the same place in both. Names follow TypeScript's
 - **The document is a proxy.** `PatternDocument` in TypeScript sends JSON-RPC to the worker. It gets back the same change set as the desktop (`pattern`, `objectsReplaced`, `measurements`, `history`, `file`, `view`), and passes it to listeners as the desktop's `AddListener` does. The engine's editor server listens to its document and gathers the changes. `editor_changes` gives what gathered since it last answered, with the undo and redo names and the modified flag. The worker asks after each call, so every answer is followed by its changes without the API's replies changing shape. Every call is asynchronous; during a drag only the latest request counts, and older answers are dropped.
 - **Widgets are ours.** A small control base wraps a DOM element, standing in for the LCL's `TCustomControl` and `TPanel`. The list grid is our own, on a table. Nothing from npm is in the shipped editor.
 - **No `Free`, but listeners are removed** when a panel goes, through a `dispose` method, so a closed panel is never kept alive by the document.
-- **Shared tables come from the engine**, not copied. Shortcuts, commands and their captions are read from it as JSON, so the two editors cannot drift. User-visible text sits in one strings module, as `resourcestring` does on the desktop.
+- **Shared tables come from the engine**, not copied. Shortcuts, commands and their captions are read from it as JSON, so the two editors cannot drift. User-visible text sits in one strings module (`ui/strings.ts`), with one source with the desktop's (issue #156):
+  - An entry names the Pascal `resourcestring` that holds its text, as `Unit.rsName`. `loadStrings` asks the engine for every OpenSloper resourcestring (`editor_strings`, from the RTL's own tables by `SetResourceStrings`) and puts the text in place of the names, wherever they sit, before the app shows anything.
+  - A template is a function that calls `fill(name, …)`, which fills `%s`, `%d`, `%n:s` and `%.ng` as Pascal's `Format` does. A list is joined, and a plural chosen between two resourcestrings, in that function.
+  - Captions in tables built when a module loads would keep the names, so those tables are functions, built when used.
+  - The linker leaves out a resourcestring no engine code reads, so `Sloper.API.WebText` reads every one the web names; `web/tests/strings.test.ts` runs the engine under Node and names any that is missing.
+  - Text shown before the engine has loaded (Loading…, a failure to load) stays written in TypeScript.
+  - Moving the rest is under way: text the desktop keeps in its LCL forms moves to a unit the engine compiles, and text only the web shows becomes resourcestrings too.
 
 ### The Publish editor
 

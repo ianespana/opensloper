@@ -21,7 +21,7 @@ export interface NotesTabEvents {
 
 // As the desktop's spin edit, in points
 const MAX_NOTE_SIZE = 200;
-const ALIGNS: [string, string][] = [
+const ALIGNS = (): [string, string][] => [
   ['left', STRINGS.noteAlignLeft],
   ['centre', STRINGS.noteAlignCentre],
   ['right', STRINGS.noteAlignRight],
@@ -110,7 +110,7 @@ export class NotesTab implements SideTabContent {
     });
     this.align = document.createElement('select');
     this.align.name = 'align';
-    for (const [value, caption] of ALIGNS) {
+    for (const [value, caption] of ALIGNS()) {
       this.align.add(new Option(caption, value));
     }
     this.align.addEventListener('change', () => {

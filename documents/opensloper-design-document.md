@@ -237,6 +237,7 @@ Not started; planned for the community release. Already in place: user text is i
 - **The catalogue's** names, descriptions and how-tos get their own `.pot`, keyed by measurement.
 - **Never translated:** formulas (keys, functions and the `.` decimal point, so a pattern means the same everywhere), saved files, API method and field names and error codes, and CLI output meant for scripts.
 - **Exported text** (labels, information blocks) follows a language chosen in the output profile.
+- **The web apps** take their text from the same resourcestrings, served by the engine by name (`editor_strings`; see the web version's design), so one `.po` translates both.
 - **Rules for code now:** messages built with `Format` and placeholders, never by joining pieces; one resourcestring per sentence, plurals included; room for longer text (German runs about 30% longer); units, numbers and dates kept out of resourcestrings.
 
 ## Privacy
