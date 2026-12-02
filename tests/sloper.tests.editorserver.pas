@@ -1355,15 +1355,18 @@ begin
   Call('add_edge', '{"type": "line", "start": "A", "end": "B"}');
   Curve := IntToStr(IdOf('Curve_A_B'));
   Line := IntToStr(IdOf('Line_A_B'));
-  Call('editor_insert_node', '{"id": ' + Line + ', "x": 50, "y": 0}');
-  AssertFalse('a line has none', Answer.Booleans['done']);
-  Call('editor_insert_node', '{"id": ' + Curve + ', "x": 50, "y": -20}');
+  Call('editor_edge_double_click', '{"id": ' + Curve + ', "x": 50, "y": -20}');
   AssertTrue(Answer.Booleans['done']);
   AssertEquals(1, Answer.Arrays['select'].Count);
   AssertEquals(StrToInt(Curve), IdOf('Path_A_B'));
-  Call('editor_insert_node', '{"id": ' + Curve + ', "x": 0, "y": 0}');
+  Call('editor_edge_double_click', '{"id": ' + Curve + ', "x": 0, "y": 0}');
   AssertFalse('at its end', Answer.Booleans['done']);
   AssertTrue(Answer.Strings['message'] <> '');
+  Call('editor_edge_double_click', '{"id": ' + Line + ', "x": 40, "y": 1}');
+  AssertTrue('a line is split', Answer.Booleans['done']);
+  AssertEquals('into two', 2, Answer.Arrays['select'].Count);
+  Call('editor_changes');
+  AssertEquals('one step', 'Split edge', Answer.Strings['undo']);
 end;
 
 procedure TTestEditorServer.TestReconnectDrag;

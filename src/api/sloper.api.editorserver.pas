@@ -126,7 +126,7 @@ type
     function DoSeamMake(Params: TJSONObject): TJSONData;
     function DoDelete(Params: TJSONObject): TJSONData;
     function DoDeletePlan(Params: TJSONObject): TJSONData;
-    function DoInsertNodeAt(Params: TJSONObject): TJSONData;
+    function DoEdgeDoubleClick(Params: TJSONObject): TJSONData;
     function DoNudge(Params: TJSONObject): TJSONData;
     function DoConvertPoint(Params: TJSONObject): TJSONData;
     function DoSelectionCommand(Params: TJSONObject): TJSONData;
@@ -328,10 +328,11 @@ resourcestring
   rsEditorDelete = 'Deletes the selected objects, as the Delete key on the canvas, as one undo step; refused, changing ' +
     'nothing, while another object uses one of them, unless `inUse` says what to do.';
   rsEditorDeleteInUse = 'What to do when others use what is deleted, as for the `delete` method; refuse unless given';
-  rsEditorInsertNode = 'Adds a node to a curve or curve path where it was double-clicked, as one undo step; its shape stays.';
-  rsEditorInsertNodeReturns = '`done`, false for what has no nodes; `message`, why not; `select`, the selection afterwards, ' +
-    'or null to leave it';
-  rsEditorInsertNodeTarget = 'The curve';
+  rsEditorInsertNode = 'What a double-click on an edge already selected does, as one undo step: a curve or curve path gets ' +
+    'a node there, keeping its shape; a straight edge is split in two at a new point there.';
+  rsEditorInsertNodeReturns = '`done`, false for an edge it does not change; `message`, why not; `select`, the selection ' +
+    'afterwards, or null to leave it';
+  rsEditorInsertNodeTarget = 'The edge';
   rsEditorInsertNodeX = 'Where it was double-clicked across, in mm';
   rsEditorInsertNodeY = 'Where it was double-clicked down, in mm';
   rsEditorDeletePlan = 'What the delete box says before objects or a variable are deleted; changes nothing.';
@@ -756,7 +757,7 @@ begin
     AddApiParam(Built, 'inUse', apChoice, False, rsEditorDeleteInUse, string.Join(', ', IN_USE_CHOICE_NAMES));
     AddApiMethod(Built, 'editor_delete_plan', rsEditorDeletePlan, rsEditorDeletePlanReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
-    AddApiMethod(Built, 'editor_insert_node', rsEditorInsertNode, rsEditorInsertNodeReturns);
+    AddApiMethod(Built, 'editor_edge_double_click', rsEditorInsertNode, rsEditorInsertNodeReturns);
     AddApiParam(Built, 'id', apTarget, True, rsEditorInsertNodeTarget);
     AddApiParam(Built, 'x', apNumber, True, rsEditorInsertNodeX);
     AddApiParam(Built, 'y', apNumber, True, rsEditorInsertNodeY);
@@ -3133,14 +3134,14 @@ begin
     'detach', OptionToJSON(Choice.Detach)]);
 end;
 
-function TEditorApiServer.DoInsertNodeAt(Params: TJSONObject): TJSONData;
+function TEditorApiServer.DoEdgeDoubleClick(Params: TJSONObject): TJSONData;
 var
   Key: string;
 begin
   Key := FindTarget(Params).Key;
   if Document.ChangeOpen then
     raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
-  Result := EditToJSON(InsertNodeAtPlace(Document, Key, Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y'))));
+  Result := EditToJSON(EditEdgeAtPlace(Document, Key, Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y'))));
 end;
 
 function TEditorApiServer.DoNudge(Params: TJSONObject): TJSONData;
@@ -3277,7 +3278,7 @@ begin
     'editor_seam_pick': Result := DoSeamPick(Params);
     'editor_seam_make': Result := DoSeamMake(Params);
     'editor_delete': Result := DoDelete(Params);
-    'editor_insert_node': Result := DoInsertNodeAt(Params);
+    'editor_edge_double_click': Result := DoEdgeDoubleClick(Params);
     'editor_delete_plan': Result := DoDeletePlan(Params);
     'editor_nudge': Result := DoNudge(Params);
     'editor_convert_point': Result := DoConvertPoint(Params);

@@ -1510,12 +1510,13 @@ begin
       FOnNoteEdit(Self);
     Exit;
   end;
-  // Double-clicking a curve that was selected already adds a node there; its
-  // first click may have gone on to another edge lying there
+  // Double-clicking a curve that was selected already adds a node there, and
+  // a line is split there; its first click may have gone on to another edge
+  // lying there
   if (ssDouble in Shift) and (FSelectedBefore <> '') and (Length(FSelection) = 1) and (FSelection[0] = FSelectedBefore) and
-    (ObjectKeyAt(X, Y) = FSelectedBefore) and HasNodes(FDocument.Pattern, FSelectedBefore) then
+    (ObjectKeyAt(X, Y) = FSelectedBefore) and EditsAtPlace(FDocument.Pattern, FSelectedBefore) then
   begin
-    ApplyEdit(InsertNodeAtPlace(FDocument, FSelectedBefore, ModelAt(X, Y)));
+    ApplyEdit(EditEdgeAtPlace(FDocument, FSelectedBefore, ModelAt(X, Y)));
     Exit;
   end;
   if not (ssDouble in Shift) then
