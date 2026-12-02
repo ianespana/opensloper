@@ -75,6 +75,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | --- | --- |
 | `editor_tool_snap`, `editor_tool_click` | A tool's snap and click (`ToolEdits`) |
 | `editor_seam_pick`, `editor_seam_make` | The Seam tool |
+| `editor_seam_suggestions`, `editor_add_seams` | Tools > Suggest Seams: the pairs `SuggestSeams` finds, worded as the desktop's list (`SuggestionCaption`), then those ticked added as one undo step and selected (`AddSuggestedSeams` in `Sloper.Editor.ToolEdits`, which the desktop runs too). The button's caption, hint and icon are `editor_tables`' `suggestSeams` |
 | `editor_transform_aim`, `editor_transform_click` | Rotate, Mirror and Move Copy placed on the canvas, the gesture so far passed back on each call (`Sloper.Editor.TransformPlace`); `editor_tables`' `transforms` put them in the *Tools…* box |
 | `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted, unless `inUse` says what to do |
 | `editor_edge_double_click` | A double-click on the selected edge: a node on a curve, or a straight edge split there (`EditEdgeAtPlace`) |
@@ -234,6 +235,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - Delete or Backspace deletes the selection, as do the Objects tab and the Delete button, disabled while nothing is selected. What is in use is asked about in a box (`ui/deleteDialog.ts`), as on the desktop; the Variables tab's Delete asks too.
 - The *Tools…* box on the toolbar runs the desktop's Arc and its Tools > Edge, Offset, Points and Markings commands on the selection, grouped as the menu is, with Go to Source, which brings what it selects into view (double-clicking a copy does it too), and Edit > Lock and Unlock. It is disabled while nothing is selected and goes back to its caption once a command is chosen.
 - After the tools, in the same list down the left, come the commands the desktop has on its toolbar down the left (issue #254). The list goes on in a second column when the window is too short for it (a grid filled column by column), and a line parts each group: Arc, Split Edge, Round Corner, the two Offsets, Merge and Break Point, Repeat Points, the Markings, and Rotate, Mirror and Move Copy, grouped as the Tools menu. `editor_tables` marks them (`button`, with each command's `icon`). They are disabled while nothing is selected.
+- Suggest Seams is last in that list, in a group of its own, and works with nothing selected. It opens a box listing the pairs, none ticked (`ui/seamsDialog.ts`); Add Seams adds those ticked. With no pairs, the status bar says so.
 - Three boxes sit over the Properties tab's rows, laid out as rows, as the desktop's choice rows (issue #253). Each shows only while it applies (`showBoxes` in `design/main.ts`):
   - *Draw as*: the role new edges get. Shown while the Line, Curve, Circle or Rectangle tool is chosen.
   - *Pieces*: the View menu's piece commands. Shown while a piece is selected, or while pieces are hidden or one is isolated, so Show All stays at hand.

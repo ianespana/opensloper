@@ -33,7 +33,7 @@ uses
   SysUtils, fpjson, Sloper.API.Methods, Sloper.API.Server, Sloper.Document.PatternDocument, Sloper.Core.TextFields,
   Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.SelectionDrag, Sloper.Editor.PanelEdits,
   Sloper.Editor.SuggestionGrade, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
-  Sloper.Editor.TransformPlace;
+  Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest;
 
 type
   TEditorApiServer = class(TApiServer)
@@ -125,6 +125,8 @@ type
     function DoLabelKeys(Params: TJSONObject): TJSONData;
     function DoSeamPick(Params: TJSONObject): TJSONData;
     function DoSeamMake(Params: TJSONObject): TJSONData;
+    function DoSeamSuggestions: TJSONData;
+    function DoAddSeams(Params: TJSONObject): TJSONData;
     function TransformPlaceParam(Params: TJSONObject): TTransformPlace;
     function DoTransformAim(Params: TJSONObject): TJSONData;
     function DoTransformClick(Params: TJSONObject): TJSONData;
@@ -328,6 +330,14 @@ resourcestring
   rsEditorSeamPickReturns = '`picked`, false when there was no edge there; `sideA` and `sideB` as they now are; ' +
     '`lines`, each side''s edges as flat lists x, y, x, y to draw; `message`, the progress or why nothing was picked';
   rsEditorSeamMake = 'Makes the seam between the sides picked, as one undo step.';
+  rsEditorSeamSuggestions = 'Pairs of piece edges that look sewn together, as Tools > Suggest Seams lists them: ' +
+    'edges two pieces share first, then edges by how close their lengths are; changes nothing.';
+  rsEditorSeamSuggestionsReturns = '`suggestions`, each with `caption`, as the list shows it, and `sideA` and `sideB`, ' +
+    'one edge each with `piece` and `edge`, to pass back to editor_add_seams; `message` when there are none';
+  rsEditorAddSeams = 'Adds a seam for each pair chosen from editor_seam_suggestions, all as one undo step.';
+  rsEditorAddSeamsList = 'The pairs, each with `sideA` and `sideB` as editor_seam_suggestions gives them';
+  rsEditorAddSeamsReturns = 'As editor_tool_click gives it, the new seams selected';
+  rsEditorBadSuggestion = 'Each seam needs one edge on each side';
   rsEditorTransformAim = 'What a pointer at the place does while Rotate, Mirror or Move Copy is being placed on the ' +
     'canvas; changes nothing. Rotate takes the pivot, then turns the sources'' centre to face the pointer, snapping so a ' +
     'copied point lands on the line to another point or a copied straight edge lies along another, else to whole ' +
@@ -630,7 +640,8 @@ resourcestring
     'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, empty for Tools itself, `hint`, what it does, `icon`, and `button`, true for those the desktop has on its toolbar down the left. `pieceViews`, what editor_piece_view runs, ' +
     'each with its `name`, `caption` and `hint`. `transforms`, Rotate, Mirror and Move Copy, placed with ' +
     'editor_transform_aim and editor_transform_click, each with its `name`, `caption`, `hint`, `message`, what to ' +
-    'click first, and `icon`; all are on the desktop''s toolbar down the left.';
+    'click first, and `icon`; all are on the desktop''s toolbar down the left. `suggestSeams`, Tools > Suggest Seams, ' +
+    'with its `caption`, `hint` and `icon`, run with editor_seam_suggestions and editor_add_seams.';
 
 implementation
 
@@ -789,6 +800,9 @@ begin
     AddApiMethod(Built, 'editor_seam_make', rsEditorSeamMake, rsEditorSeamMakeReturns);
     AddApiParam(Built, 'sideA', apList, True, rsEditorSideA);
     AddApiParam(Built, 'sideB', apList, True, rsEditorSideB);
+    AddApiMethod(Built, 'editor_seam_suggestions', rsEditorSeamSuggestions, rsEditorSeamSuggestionsReturns, True);
+    AddApiMethod(Built, 'editor_add_seams', rsEditorAddSeams, rsEditorAddSeamsReturns);
+    AddApiParam(Built, 'seams', apList, True, rsEditorAddSeamsList);
     AddApiMethod(Built, 'editor_transform_aim', rsEditorTransformAim, rsEditorTransformAimReturns, True);
     AddTransformParams(Built);
     AddApiMethod(Built, 'editor_transform_click', rsEditorTransformClick, rsEditorTransformClickReturns);
@@ -3139,6 +3153,62 @@ begin
   Result := EditToJSON(AddSeamFromSides(Document, SideA, SideB));
 end;
 
+function TEditorApiServer.DoSeamSuggestions: TJSONData;
+var
+  Answer, Item: TJSONObject;
+  List: TJSONArray;
+  Suggestion: TSeamSuggestion;
+begin
+  Answer := TJSONObject.Create;
+  try
+    List := TJSONArray.Create;
+    Answer.Add('suggestions', List);
+    for Suggestion in SuggestSeams(Document.Pattern) do
+    begin
+      Item := TJSONObject.Create;
+      List.Add(Item);
+      Item.Add('caption', SuggestionCaption(Document.Pattern, Suggestion));
+      Item.Add('sideA', SideToJSON([Suggestion.First]));
+      Item.Add('sideB', SideToJSON([Suggestion.Second]));
+    end;
+    if List.Count = 0 then
+      Answer.Add('message', rsToolNoSuggestions);
+  except
+    FreeAndNil(Answer);
+    raise;
+  end;
+  Result := Answer;
+end;
+
+function TEditorApiServer.DoAddSeams(Params: TJSONObject): TJSONData;
+var
+  List: TJSONData;
+  Chosen: TSeamSuggestionArray;
+  SideA, SideB: TSeamSide;
+  Index: integer;
+begin
+  List := Params.Find('seams');
+  if not Assigned(List) or (List.JSONType <> jtArray) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['seams']));
+  Chosen := nil;
+  SetLength(Chosen, List.Count);
+  for Index := 0 to List.Count - 1 do
+  begin
+    if List.Items[Index].JSONType <> jtObject then
+      raise EApiError.Create(RPC_INVALID_PARAMS, rsEditorBadSuggestion);
+    SideA := SeamSideParam(TJSONObject(List.Items[Index]), 'sideA');
+    SideB := SeamSideParam(TJSONObject(List.Items[Index]), 'sideB');
+    if (Length(SideA) <> 1) or (Length(SideB) <> 1) then
+      raise EApiError.Create(RPC_INVALID_PARAMS, rsEditorBadSuggestion);
+    Chosen[Index] := Default(TSeamSuggestion);
+    Chosen[Index].First := SideA[0];
+    Chosen[Index].Second := SideB[0];
+  end;
+  if Document.ChangeOpen then
+    raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
+  Result := EditToJSON(AddSuggestedSeams(Document, Chosen));
+end;
+
 function TEditorApiServer.TransformPlaceParam(Params: TJSONObject): TTransformPlace;
 var
   Data: TJSONData;
@@ -3436,6 +3506,8 @@ begin
     'editor_label_keys': Result := DoLabelKeys(Params);
     'editor_seam_pick': Result := DoSeamPick(Params);
     'editor_seam_make': Result := DoSeamMake(Params);
+    'editor_seam_suggestions': Result := DoSeamSuggestions;
+    'editor_add_seams': Result := DoAddSeams(Params);
     'editor_transform_aim': Result := DoTransformAim(Params);
     'editor_transform_click': Result := DoTransformClick(Params);
     'editor_delete': Result := DoDelete(Params);
@@ -3486,7 +3558,8 @@ begin
     'editor_drag_cancel': Result := DoDragEnd(True);
     'editor_tables': Result := TJSONObject.Create(['tools', ToolsToJSON, 'commands', CommandsToJSON, 'shortcuts', ShortcutsToJSON(saDesign),
         'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON, 'transforms', TransformsToJSON,
-        'pieceViews', PieceViewsToJSON]);
+        'pieceViews', PieceViewsToJSON, 'suggestSeams', TJSONObject.Create(['caption', rsIconSuggestSeams, 'hint',
+        rsIconSuggestSeamsText, 'icon', APP_ICON_NAMES[aiSuggestSeams]])]);
     else
       if StartsStr(PUBLISH_PREFIX, Method) then
       begin

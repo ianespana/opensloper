@@ -30,7 +30,7 @@ interface
 
 uses
   SysUtils, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Pattern, Sloper.Core.Seam, Sloper.Document.PatternDocument,
-  Sloper.Core.Note, Sloper.Core.Stamp, Sloper.Editor.Snap, Sloper.Editor.SelectionEdits;
+  Sloper.Core.Note, Sloper.Core.Stamp, Sloper.Core.SeamSuggest, Sloper.Editor.Snap, Sloper.Editor.SelectionEdits;
 
 const
   // A line or curve shorter than this (mm) is ignored
@@ -83,6 +83,9 @@ function PickSeamEntry(Pattern: TPattern; const At: TVec2; Radius: double; var S
 function SeamProgressText(Pattern: TPattern; const SideA, SideB: TSeamSide; OnB: boolean): string;
 // The seam between the sides picked; refused while either is empty
 function AddSeamFromSides(Document: TPatternDocument; const SideA, SideB: TSeamSide): TSelectionEdit;
+// A seam for each pair chosen from Suggest Seams, all one undo step, the new
+// seams selected; refused when none is chosen
+function AddSuggestedSeams(Document: TPatternDocument; const Chosen: TSeamSuggestionArray): TSelectionEdit;
 // A note saying "Text", hung from where the Text tool's click at Click snapped
 function AddNoteFromSnap(Document: TPatternDocument; const Snap: TSnap; const Click: TVec2): TSelectionEdit;
 // Why the Callout tool's first click at Click cannot be its tip, as when it
@@ -117,6 +120,9 @@ resourcestring
   rsToolSeamProgress = 'Side %s: A %s, B %s, difference %s. Tab changes side, Enter makes the seam';
   rsToolSeamSides = 'Pick edges for both sides first';
   rsToolAddSeam = 'Add seam';
+  rsToolNoSuggestions = 'No more seams to suggest';
+  rsToolAddSuggestedSeams = 'Add seams';
+  rsToolChooseSeams = 'Tick the seams to add first';
   rsToolAddNote = 'Add note';
   rsToolNewNoteText = 'Text';
   rsToolCalloutBox = 'Click where the callout''s text goes';
@@ -470,6 +476,28 @@ begin
     Result := Committed(Document, True, [Seam.Key])
   else
     Result := Committed(Document, False, []);
+end;
+
+function AddSuggestedSeams(Document: TPatternDocument; const Chosen: TSeamSuggestionArray): TSelectionEdit;
+var
+  Item: TSeamSuggestion;
+  Seam: TSeamObject;
+  Keys: TStringArray;
+  Done: boolean;
+begin
+  if Length(Chosen) = 0 then
+    Exit(Refused(rsToolChooseSeams));
+  Keys := nil;
+  Done := True;
+  Document.BeginChange(rsToolAddSuggestedSeams);
+  for Item in Chosen do
+  begin
+    Seam := Document.Pattern.AddSeam('', [Item.First], [Item.Second]);
+    Done := Done and Assigned(Seam);
+    if Assigned(Seam) then
+      Insert(Seam.Key, Keys, Length(Keys));
+  end;
+  Result := Committed(Document, Done, Keys);
 end;
 
 function AddStampStep(Document: TPatternDocument; const Drawing: TStampDrawing; const AText: string; const Selected: TStringArray;

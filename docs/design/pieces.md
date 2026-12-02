@@ -127,7 +127,8 @@ piece's fold cannot be in a seam.
 
 **Tools → Suggest Seams…** lists likely pairs, none ticked: edges two pieces
 share first, then edges of different pieces within 1 mm of the same length.
-Tick the ones that are sewn; accepting them is one undo step.
+Tick the ones that are sewn; accepting them is one undo step. In the web app,
+Suggest Seams is the last button in the list down the left.
 
 Seams are not drawn on the canvas: select one in the Objects tab, under Pieces.
 Its properties show:
