@@ -57,6 +57,7 @@ type
     procedure TestInsertNode;
     procedure TestInsertNodeNeedsCurveAndPoint;
     procedure TestRemoveNode;
+    procedure TestCornerNode;
     procedure TestInsertNodeAtPlace;
     procedure TestDeleteDetaches;
     procedure TestDeleteTakesUsers;
@@ -323,6 +324,27 @@ begin
   AssertEquals(2, Length(TCurvePathObject(Pattern.FindNode(Path)).NodeKeys));
   AssertNotNull(Pattern.FindNode(FE));
   AssertOneStep('remove', Edit, rsSelectionRemoveNode);
+end;
+
+procedure TTestSelectionEdits.TestCornerNode;
+var
+  Edit: TSelectionEdit;
+  Path: string;
+begin
+  Path := Pattern.AddCurvePath([FA, FE, FC], ['50', '330', '260'], ['', '30', '25'], ['40', '20', '']).Key;
+  Pattern.Evaluate;
+  AssertRefused('an end', CornerNodeSelection(FDocument, [Path, FA], True), Format(rsNodeNotInner, ['A', 'Path_A_C']));
+  AssertRefused('smooth already', CornerNodeSelection(FDocument, [Path, FE], False), Format(rsNodeAlreadySmooth, ['E', 'Path_A_C']));
+  Edit := RunSelectionCommand(FDocument, [FE, Path], scCornerNode, erConstruction);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertEquals(Path, Edit.Selection[0]);
+  AssertTrue('a corner', TCurvePathObject(Pattern.FindNode(Path)).IsCorner(1));
+  AssertOneStep('corner', Edit, rsSelectionCornerNode);
+  Edit := RunSelectionCommand(FDocument, [Path, FE], scSmoothNode, erConstruction);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertFalse('smooth', TCurvePathObject(Pattern.FindNode(Path)).IsCorner(1));
+  AssertTrue('undo', FDocument.Undo);
+  AssertTrue('a corner again', TCurvePathObject(Pattern.FindNode(Path)).IsCorner(1));
 end;
 
 procedure TTestSelectionEdits.TestInsertNodeAtPlace;

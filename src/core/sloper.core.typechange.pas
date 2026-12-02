@@ -719,6 +719,7 @@ function ExtendCurve(Pattern: TPattern; Edge: TEdgeObject; const PointId: string
 var
   Users: TEvalNodeArray;
   Nodes, Names, Texts: TStringArray;
+  Corners: array of boolean;
   Count, Index: integer;
   Before, Last, Next: TVec2;
   Handle: double;
@@ -787,6 +788,9 @@ begin
   Formats.DecimalSeparator := '.';
   Names := nil;
   Texts := nil;
+  // The nodes kept stay corners
+  Corners := nil;
+  SetLength(Corners, Count + 1);
   if Edge is TCurveObject then
   begin
     Keep('node1.angle', 'angle1');
@@ -800,6 +804,11 @@ begin
         Keep(Format('node%d.lengthIn', [Index]), Format('node%d.lengthIn', [Index]));
       if Index < Count then
       begin
+        if TCurvePathObject(Edge).IsCorner(Index - 1) then
+        begin
+          Corners[Index - 1] := True;
+          Keep(Format('node%d.angleIn', [Index]), Format('node%d.angleIn', [Index]));
+        end;
         Keep(Format('node%d.angle', [Index]), Format('node%d.angle', [Index]));
         Keep(Format('node%d.lengthOut', [Index]), Format('node%d.lengthOut', [Index]));
       end;
@@ -810,7 +819,7 @@ begin
   Put(Format('node%d.lengthIn', [Count + 1]), RoundLengthFormulaText(Handle, Pattern.Units));
   Put(Format('node%d.angle', [Count + 1]), Text(AngleBetween(Last, Next)));
   Insert(PointId, Nodes, Length(Nodes));
-  Result := TCurvePathObject.Create(Edge.Key, Nodes);
+  Result := TCurvePathObject.Create(Edge.Key, Nodes, Corners);
   if not Pattern.ReplaceEdge(Edge, Result, Names, Texts) then
     Result := nil;
 end;

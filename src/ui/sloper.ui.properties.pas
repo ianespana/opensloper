@@ -322,15 +322,20 @@ type
   TCommonSection = class(TPropertySection)
   private
     FLockBox: TCheckBox;
+    // A curve path's Corner boxes, each tagged with its node's index
+    FCornerBoxes: array of TCheckBox;
     FMadeByText: TGridLabel;
     FResult: TGridLabel;
     FProblem: TLabel;
     procedure AddFieldRows(Node: TEvalNode);
+    procedure AddCornerRow(Node: TEvalNode; const FieldName: string);
     procedure AddResultRows(Node: TEvalNode);
     procedure LockClick(Sender: TObject);
+    procedure CornerClick(Sender: TObject);
   public
     procedure Build(Node: TEvalNode; Place: TSectionPlace); override;
     procedure Refresh(Node: TEvalNode); override;
+    procedure QueuedChangeDue(Change, Data: integer); override;
   end;
 
   // A line, curve or arc: its type when it can change, its role and the
@@ -458,6 +463,8 @@ const
   QUEUED_OFFSET_MODE = 2;
   QUEUED_MEASURE_MODE = 3;
   QUEUED_MEASURE_END = 4;
+  // Data is the node's index, doubled, plus 1 for a corner
+  QUEUED_CORNER = 5;
 
 function SameNames(const First, Second: TStringArray): boolean;
 var
@@ -1652,6 +1659,7 @@ begin
   for Index := 0 to Node.FieldCount - 1 do
   begin
     FieldName := Node.Fields[Index].Name;
+    AddCornerRow(Node, FieldName);
     if (FieldName = MARKER_SIZE_FIELD) or Panel.SectionOwnsField(Node, FieldName) then
       Continue;
     Caption := '';
@@ -1662,6 +1670,51 @@ begin
       Caption := FieldCaption(FieldName);
     Panel.AddEditRow(Caption, frFormula, FieldName);
   end;
+end;
+
+// An inner node's Corner box, before its handle in, as PropertyRows has it
+procedure TCommonSection.AddCornerRow(Node: TEvalNode; const FieldName: string);
+var
+  Index: integer;
+  Box: TCheckBox;
+begin
+  if not (Node is TCurvePathObject) then
+    Exit;
+  for Index := 1 to High(TCurvePathObject(Node).NodeKeys) - 1 do
+    if FieldName = Format('node%d.lengthIn', [Index + 1]) then
+    begin
+      Box := TCheckBox.Create(Panel);
+      Box.Tag := Index;
+      Box.Hint := rsPropNodeCornerHint;
+      Box.ShowHint := True;
+      Box.Checked := TCurvePathObject(Node).IsCorner(Index);
+      Box.OnClick := @CornerClick;
+      Panel.AddRow(Format(rsPropNodeCorner, [Index + 1]), Box);
+      Insert(Box, FCornerBoxes, Length(FCornerBoxes));
+    end;
+end;
+
+// The commit changes the fields, so the panel is rebuilt, freeing the box
+procedure TCommonSection.CornerClick(Sender: TObject);
+begin
+  if not FFilling then
+    Panel.QueueChange(Self, QUEUED_CORNER, 2 * TCheckBox(Sender).Tag + Ord(TCheckBox(Sender).Checked));
+end;
+
+// Only the panel is used after the commit, which frees this section
+procedure TCommonSection.QueuedChangeDue(Change, Data: integer);
+var
+  APanel: TPropertiesPanel;
+  Reason: string;
+begin
+  if Change <> QUEUED_CORNER then
+    Exit;
+  APanel := Panel;
+  if SetCornerStep(APanel.Document, APanel.SelectedNode, Data div 2, Odd(Data), Reason) then
+    Exit;
+  // The box goes back to what the node still is
+  APanel.Rebuild;
+  APanel.Report(Reason);
 end;
 
 procedure TCommonSection.AddResultRows(Node: TEvalNode);
@@ -1702,6 +1755,7 @@ end;
 procedure TCommonSection.Refresh(Node: TEvalNode);
 var
   Pattern: TPattern;
+  Box: TCheckBox;
 begin
   Pattern := Panel.Document.Pattern;
   if Assigned(FLockBox) then
@@ -1710,6 +1764,11 @@ begin
     FLockBox.Checked := Pattern.IsLocked(Node);
     FFilling := False;
   end;
+  FFilling := True;
+  for Box in FCornerBoxes do
+    if Node is TCurvePathObject then
+      Box.Checked := TCurvePathObject(Node).IsCorner(Box.Tag);
+  FFilling := False;
   if Assigned(FMadeByText) then
     FMadeByText.Caption := Pattern.FindNode(CopyTransformKey(Node)).DisplayName;
   if Assigned(FResult) then

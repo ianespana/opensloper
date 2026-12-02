@@ -1572,6 +1572,10 @@
                 "description": "The direction of travel at the point",
                 "type": "string"
               },
+              "angleIn": {
+                "description": "A corner's direction of travel arriving at the point, the angle being the one leaving it; only on an inner point, and left out where the curve is smooth",
+                "type": "string"
+              },
               "lengthIn": {
                 "description": "How far the handle reaches back; not on the first point",
                 "type": "string"

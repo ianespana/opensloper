@@ -213,7 +213,7 @@ Formulas can read: `.length`, `.angle1`, `.angle2`.
 
 ### Curve path (`curvePath`)
 
-A smooth curve through several points: armholes, necklines, crotch curves. Each point has one direction, so the joins stay smooth. Formulas read a node's fields as node2.angle, node2.lengthIn and node2.lengthOut, numbered from the start.
+A smooth curve through several points: armholes, necklines, crotch curves. Each point has one direction, so the joins stay smooth, unless it is a corner, with an angle in of its own. Formulas read a node's fields as node2.angle, node2.angleIn, node2.lengthIn and node2.lengthOut, numbered from the start.
 
 Formulas can read: `.length`, `.angle1`, `.angle2`, `.node1.angle`, `.node1.lengthOut`, `.node2.lengthIn`.
 
@@ -222,6 +222,7 @@ Formulas can read: `.length`, `.angle1`, `.angle2`, `.node1.angle`, `.node1.leng
 | `nodes` | list | The points it passes through, in order |
 | `nodes[].point` | point ID | The point |
 | `nodes[].angle` | angle formula | The direction of travel at the point |
+| `nodes[].angleIn` | angle formula | A corner's direction of travel arriving at the point, the angle being the one leaving it; only on an inner point, and left out where the curve is smooth |
 | `nodes[].lengthIn` | length formula | How far the handle reaches back; not on the first point |
 | `nodes[].lengthOut` | length formula | How far the handle reaches on; not on the last point |
 

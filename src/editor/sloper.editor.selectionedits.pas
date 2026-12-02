@@ -44,13 +44,15 @@ type
 
   // The Tools and Edit menus' commands that need nothing but the selection,
   // in menu order, for the web editor's Tools box
-  TSelectionCommand = (scArc, scSplitEdge, scRoundCorner, scToLine, scToCurve, scInsertNode, scRemoveNode, scOffsetLeft, scOffsetRight, scOffsetInside,
+  TSelectionCommand = (scArc, scSplitEdge, scRoundCorner, scToLine, scToCurve, scInsertNode, scRemoveNode, scCornerNode,
+    scSmoothNode, scOffsetLeft, scOffsetRight, scOffsetInside,
     scOffsetOutside, scMergePoints, scBreakPoint, scRepeat, scMarkHole, scAttachMarking, scStitchHoles, scRemoveMarking,
     scGoToSource, scLock, scUnlock);
 
 const
   // As the API names them
-  SELECTION_COMMAND_NAMES: array[TSelectionCommand] of string = ('arc', 'splitEdge', 'roundCorner', 'toLine', 'toCurve', 'insertNode', 'removeNode', 'offsetLeft',
+  SELECTION_COMMAND_NAMES: array[TSelectionCommand] of string =
+    ('arc', 'splitEdge', 'roundCorner', 'toLine', 'toCurve', 'insertNode', 'removeNode', 'cornerNode', 'smoothNode', 'offsetLeft',
     'offsetRight', 'offsetInside', 'offsetOutside', 'mergePoints', 'breakPoint', 'repeat', 'markHole', 'attachMarking',
     'stitchHoles', 'removeMarking', 'goToSource', 'lock', 'unlock');
 
@@ -86,6 +88,8 @@ function ConvertSelection(Document: TPatternDocument; const Selection: TStringAr
 // A curve and the points it is to run through, or not to
 function InsertNodeSelection(Document: TPatternDocument; const Selection: TStringArray): TSelectionEdit;
 function RemoveNodeSelection(Document: TPatternDocument; const Selection: TStringArray): TSelectionEdit;
+// A curve path and the inner nodes to make corners, or smooth again
+function CornerNodeSelection(Document: TPatternDocument; const Selection: TStringArray; Corner: boolean): TSelectionEdit;
 // A node on the curve Key nearest At, as a double-click there makes; it must
 // be a curve or curve path (HasNodes)
 function HasNodes(Pattern: TPattern; const Key: string): boolean;
@@ -183,6 +187,8 @@ resourcestring
   rsSelectionBreakPoint = 'Break point';
   rsSelectionInsertNode = 'Insert node';
   rsSelectionRemoveNode = 'Remove node';
+  rsSelectionCornerNode = 'Corner node';
+  rsSelectionSmoothNode = 'Smooth node';
   rsSelectionPickCurveAndPoint = 'Select one curve and the points first';
   rsSelectionPickPointToBreak = 'Select the point to break first';
   rsSelectionBroken = 'Broke %s into %d points';
@@ -691,6 +697,21 @@ begin
   Result := CommitSelecting(Document, Assigned(Document.Pattern.RemoveNodes(TEdgeObject(Document.Pattern.FindNode(EdgeKey)), Points)), [EdgeKey]);
 end;
 
+function CornerNodeSelection(Document: TPatternDocument; const Selection: TStringArray; Corner: boolean): TSelectionEdit;
+var
+  EdgeKey: string;
+  Points: TStringArray;
+begin
+  if not CurveAndPoints(Document.Pattern, Selection, EdgeKey, Points) then
+    Exit(Refused(rsSelectionPickCurveAndPoint));
+  if Corner then
+    Document.BeginChange(rsSelectionCornerNode)
+  else
+    Document.BeginChange(rsSelectionSmoothNode);
+  Result := CommitSelecting(Document, Assigned(Document.Pattern.SetCorner(TEdgeObject(Document.Pattern.FindNode(EdgeKey)), Points, Corner)),
+    [EdgeKey]);
+end;
+
 function HasNodes(Pattern: TPattern; const Key: string): boolean;
 var
   Node: TEvalNode;
@@ -980,6 +1001,8 @@ begin
     scToCurve: Result := ConvertSelection(Document, Selection, True);
     scInsertNode: Result := InsertNodeSelection(Document, Selection);
     scRemoveNode: Result := RemoveNodeSelection(Document, Selection);
+    scCornerNode: Result := CornerNodeSelection(Document, Selection, True);
+    scSmoothNode: Result := CornerNodeSelection(Document, Selection, False);
     scOffsetLeft: Result := OffsetSelection(Document, Selection, osLeft);
     scOffsetRight: Result := OffsetSelection(Document, Selection, osRight);
     scOffsetInside: Result := OffsetSelectionInPiece(Document, Selection, True);
@@ -1007,6 +1030,8 @@ begin
     scToCurve: Result := rsIconToCurve;
     scInsertNode: Result := rsIconInsertNode;
     scRemoveNode: Result := rsIconRemoveNode;
+    scCornerNode: Result := rsIconCornerNode;
+    scSmoothNode: Result := rsIconSmoothNode;
     scOffsetLeft: Result := rsIconOffsetLeft;
     scOffsetRight: Result := rsIconOffsetRight;
     scOffsetInside: Result := rsIconOffsetInside;
@@ -1028,7 +1053,7 @@ function SelectionCommandGroup(Command: TSelectionCommand): string;
 begin
   case Command of
     scArc: Result := '';
-    scSplitEdge..scRemoveNode: Result := rsSelectionGroupEdge;
+    scSplitEdge..scSmoothNode: Result := rsSelectionGroupEdge;
     scOffsetLeft..scOffsetOutside: Result := rsSelectionGroupOffset;
     scMergePoints..scRepeat: Result := rsSelectionGroupPoints;
     scMarkHole..scRemoveMarking: Result := rsSelectionGroupMarkings;
@@ -1047,6 +1072,8 @@ begin
     scToCurve: Result := rsIconToCurveText;
     scInsertNode: Result := rsIconInsertNodeText;
     scRemoveNode: Result := rsIconRemoveNodeText;
+    scCornerNode: Result := rsIconCornerNodeText;
+    scSmoothNode: Result := rsIconSmoothNodeText;
     scOffsetLeft: Result := rsIconOffsetLeftText;
     scOffsetRight: Result := rsIconOffsetRightText;
     scOffsetInside: Result := rsIconOffsetInsideText;

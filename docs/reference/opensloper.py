@@ -967,6 +967,24 @@ class OpenSloper:
             "point": point,
         })
 
+    def set_corner_node(self, target: int | str, point: int | str, corner: bool) -> Any:
+        """Makes an inner node of a curve path a corner, with an angle in (node2.angleIn) beside its
+        angle, so each handle turns on its own; it starts as the angle, so nothing moves. Or makes
+        it smooth again: the angle in goes, and the segment arriving turns to the angle.
+
+        Args:
+            target: The object, by its ID or its name.
+            point: The point of the node.
+            corner: True for a corner, false for smooth.
+
+        Returns:
+            The object, as `get_object` gives it.
+        """
+        return self._send("set_corner_node", _target(target), {
+            "point": point,
+            "corner": corner,
+        })
+
     def reconnect_edge(
         self,
         target: int | str,

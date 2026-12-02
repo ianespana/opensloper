@@ -204,7 +204,7 @@ begin
   AssertTrue('offsetPoint members: ' + Text, Pos('offsetPoint: base, mode (polar | cartesian)', Text) > 0);
   AssertEquals('no Markdown links', 0, Pos('](', Text));
   Text := FindTool('add_edge').Get('description', '');
-  AssertTrue('curve path nodes: ' + Text, Pos('nodes (a list, each with point, angle, lengthIn, lengthOut)', Text) > 0);
+  AssertTrue('curve path nodes: ' + Text, Pos('nodes (a list, each with point, angle, angleIn, lengthIn, lengthOut)', Text) > 0);
 end;
 
 procedure TTestMCP.TestReadOnlyHint;

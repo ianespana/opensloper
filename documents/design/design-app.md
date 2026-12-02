@@ -65,7 +65,7 @@ Nine point operations and the edge types cover bodice, skirt and trouser blocks;
 
 - Geometry in mm, formula numbers in the pattern unit.
 - x right and y down, as on screen and in Valentina and Seamly2D. Angles in degrees, 0° right, positive anticlockwise on screen, so 90° points up. PDF and DXF, which are y up, flip on export.
-- Points read `.x`, `.y`; every edge `.length`, `.angle1` (start handle) and `.angle2` (end handle, pointing back); straight edges also `.angle`. A curve path's nodes have `.node2.angle`, `.node2.lengthIn` and `.node2.lengthOut`, numbered from 1, those its node has as fields (#245). An angle is read from 0 up to 360.
+- Points read `.x`, `.y`; every edge `.length`, `.angle1` (start handle) and `.angle2` (end handle, pointing back); straight edges also `.angle`. A curve path's nodes have `.node2.angle`, `.node2.lengthIn` and `.node2.lengthOut`, numbered from 1, those its node has as fields (#245). Every inner node also has `.node2.angleIn`: a corner's own field, else its angle. An angle is read from 0 up to 360.
 - Curve handles are formulas (`length1 = @neck/6`). A curve path shares one tangent per node, keeping joins smooth. Shift+click with the Curve tool carries the curve on through the next point (`TPattern.ExtendCurve`), keeping the edge's ID.
 
 **Crossings.** `extend` runs an edge on past its ends, so construction lines are not needed just to find a crossing. `pick` stores which crossing, counted along the first edge, so the result stays the same crossing when measurements change.
@@ -173,6 +173,14 @@ The canvas feels like Inkscape, but every point records how it was placed relati
   - Refused: copies, parts and other edges, a locked edge, a point that reads the curve or is a node, a place at an end, and a removal that would leave a point next to itself.
   - Formulas that read a node go on reading it under its new number; one that read a removed node keeps its value. A handle an insertion shortens is read at its new length.
   - Double-clicking a curve that was selected before inserts there, so one not selected is only selected; Tools → Edge has Insert Node and Remove Node.
+- **Corner nodes** (#218, `TPattern.SetCorner` in `Sloper.Core.CurveNodes`): an inner node of a curve path with an angle on each side.
+  - The node gets the field `node2.angleIn`, only while it is a corner, saved as `angleIn` on the node. The segment arriving uses it; the angle is the direction leaving.
+  - A new corner's angle in is the angle's formula text, so nothing moves. Back to smooth drops the field, and the side before turns to the angle.
+  - Like insertion, it replaces the edge (`ReplaceEdge`), keeping its ID, name and users. Inserting, removing and extending keep the other nodes' corners; a new node is smooth.
+  - Refused: an edge not a curve path, an end node, a locked edge, and a node already so. A file with `angleIn` on an end node does not load.
+  - The handle in drags `angleIn` at a corner (`CurveHandles`).
+  - Offset edges and allowances need nothing new: they already join each segment to the next with a mitre outside and a trim inside.
+  - Tools → Edge has Corner Node and Smooth Node; the Properties tab has a Corner box before each inner node's handle in (`PROPERTY_ROW_CORNER`), in both apps. The API has `set_corner_node`, and `add_edge` takes `angleIn`.
 - **Reconnecting an end** (#217, `TPattern.ReconnectEdge` in `Sloper.Core.Reconnect`) moves one end of a line, curve or curve path to another point.
   - The edge keeps its ID, role, formulas and users. Curve handles keep their angles and lengths. The old point stays.
   - A split part's outer end moves its whole edge's. The parts and offsets that remember the end follow, and so does a transform's copy, to its copy of the new point.

@@ -222,6 +222,8 @@ type
     procedure ConvertClick(Sender: TObject);
     procedure InsertNodeClick(Sender: TObject);
     procedure RemoveNodeClick(Sender: TObject);
+    procedure CornerNodeClick(Sender: TObject);
+    procedure SmoothNodeClick(Sender: TObject);
     procedure ConvertPointClick(Sender: TObject);
     procedure MarkingClick(Sender: TObject);
     procedure RemoveMarkingClick(Sender: TObject);
@@ -410,6 +412,8 @@ resourcestring
   rsMenuToolsToCurve = 'Change to Curv&e';
   rsMenuToolsInsertNode = '&Insert Node';
   rsMenuToolsRemoveNode = '&Remove Node';
+  rsMenuToolsCornerNode = '&Corner Node';
+  rsMenuToolsSmoothNode = 'S&mooth Node';
   rsMenuToolsMerge = 'Merge &Points';
   rsMenuToolsBreak = '&Break Point';
   rsMenuToolsChangeTo = '&Change To';
@@ -1249,6 +1253,8 @@ begin
   FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsToCurve, aiToCurve, @ConvertClick, 0, Ord(True)));
   FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsInsertNode, aiInsertNode, @InsertNodeClick));
   FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsRemoveNode, aiRemoveNode, @RemoveNodeClick));
+  FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsCornerNode, aiCornerNode, @CornerNodeClick));
+  FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsSmoothNode, aiSmoothNode, @SmoothNodeClick));
   SubMenu := AddSubmenu(rsMenuToolsOffset);
   OffsetAction := FCommands.NewAction(rsMenuToolsOffsetLeft, aiOffsetLeft, @OffsetClick, 0, Ord(osLeft));
   AddShortItem(SubMenu, OffsetAction, rsMenuOffsetLeft);
@@ -1384,6 +1390,16 @@ procedure TMainForm.InsertNodeClick(Sender: TObject);
 begin
   FCanvas.InsertNodeSelection;
   FCanvas.SetFocus;
+end;
+
+procedure TMainForm.CornerNodeClick(Sender: TObject);
+begin
+  FCanvas.CornerNodeSelection(True);
+end;
+
+procedure TMainForm.SmoothNodeClick(Sender: TObject);
+begin
+  FCanvas.CornerNodeSelection(False);
 end;
 
 procedure TMainForm.RemoveNodeClick(Sender: TObject);

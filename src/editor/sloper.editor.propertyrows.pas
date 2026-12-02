@@ -108,6 +108,8 @@ const
   PROPERTY_ROW_MIRROR_ENDS = 'mirrorEnds';
   // Followed by the edge's index in the piece's path
   PROPERTY_ROW_EDGE_ENDS = 'edgeEnds';
+  // Followed by a curve path's inner node's index, from 0
+  PROPERTY_ROW_CORNER = 'corner';
   PROPERTY_ROW_GRAIN = 'grain';
   PROPERTY_ROW_GRAIN_FROM = 'grainFrom';
   PROPERTY_ROW_GRAIN_TO = 'grainTo';
@@ -204,6 +206,8 @@ function PropertyFieldText(Pattern: TPattern; Node: TEvalNode; const FieldName: 
 // The steps the other rows make, each one undo step, or none when the object
 // already is so. False refuses, with Reason: the pattern's, or a lock's.
 function SetLockedStep(Document: TPatternDocument; Node: TEvalNode; Lock: boolean; out Reason: string): boolean;
+// Makes a curve path's inner node at Index (from 0) a corner, or smooth again
+function SetCornerStep(Document: TPatternDocument; Node: TEvalNode; Index: integer; Corner: boolean; out Reason: string): boolean;
 // Makes the edge a line or curve, as Choice in EdgeTypeChoices says. The
 // edge is replaced by one with the same ID.
 function ConvertEdgeStep(Document: TPatternDocument; Node: TEvalNode; Choice: integer; out Reason: string): boolean;
@@ -340,6 +344,10 @@ resourcestring
   rsPropRename = 'Rename';
   rsPropChangeRole = 'Change role';
   rsPropLocked = 'Locked';
+  rsPropNodeCorner = 'Point %d corner';
+  rsPropNodeCornerHint = 'A corner has an angle in of its own, so its two handles turn apart; untick to make it smooth again';
+  rsPropCornerNode = 'Corner node';
+  rsPropSmoothNode = 'Smooth node';
   rsPropLockedHint = 'A locked object cannot be moved, edited or deleted, but its formulas still run';
   rsPropLock = 'Lock';
   rsPropUnlock = 'Unlock';
@@ -433,7 +441,7 @@ resourcestring
 implementation
 
 uses
-  Math, Sloper.Core.EvalTypes, Sloper.Core.Transform, Sloper.Core.PatternMaterials, Sloper.Editor.ObjectList,
+  Math, Sloper.Core.EvalTypes, Sloper.Core.FormulaLexer, Sloper.Core.Transform, Sloper.Core.PatternMaterials, Sloper.Editor.ObjectList,
   Sloper.Editor.EndGrips, Sloper.Editor.PropertyText, Sloper.Editor.SelectionEdits, Sloper.Core.Stamp;
 
 function PropertyKey(Pattern: TPattern; const Key: string): string;
@@ -665,6 +673,22 @@ begin
     Builder.AddChoice(PROPERTY_ROW_MEASURE_MODE, rsPropMeasureBy, PointMeasureChoices, Ord(TBetweenPoint(Node).Mode));
 end;
 
+// An inner node's Corner box, before its first field, its handle in
+procedure AddCornerRow(var Builder: TRowBuilder; Node: TEvalNode; const FieldName: string);
+var
+  Index: integer;
+begin
+  if not (Node is TCurvePathObject) then
+    Exit;
+  for Index := 1 to High(TCurvePathObject(Node).NodeKeys) - 1 do
+    if FieldName = Format('%s%d.%s', [NODE_PREFIX, Index + 1, NODE_LENGTH_IN]) then
+    begin
+      Builder.AddCheck(PROPERTY_ROW_CORNER + IntToStr(Index), Format(rsPropNodeCorner, [Index + 1]), '',
+        TCurvePathObject(Node).IsCorner(Index));
+      Builder.Last^.Hint := rsPropNodeCornerHint;
+    end;
+end;
+
 procedure AddCommonRows(var Builder: TRowBuilder; Pattern: TPattern; Node: TEvalNode; Place: TSectionPlace);
 var
   Index: integer;
@@ -691,6 +715,7 @@ begin
       for Index := 0 to Node.FieldCount - 1 do
       begin
         FieldName := Node.Fields[Index].Name;
+        AddCornerRow(Builder, Node, FieldName);
         if not FieldShownApart(Node, FieldName) then
           Builder.Add(FieldName, prkFormula, FieldRowCaption(Pattern, Node, FieldName), Pattern.FormulaText(Node, FieldName));
       end;
@@ -1209,6 +1234,26 @@ begin
   else
     Document.BeginChange(rsPropUnlock);
   Result := FinishStep(Document, Document.Pattern.SetLocked(Node, Lock), Reason);
+end;
+
+// Ticks or unticks an inner node's Corner box
+function SetCornerStep(Document: TPatternDocument; Node: TEvalNode; Index: integer; Corner: boolean; out Reason: string): boolean;
+var
+  Path: TCurvePathObject;
+begin
+  Reason := '';
+  if not (Node is TCurvePathObject) then
+    Exit(Refuse(Reason));
+  Path := TCurvePathObject(Node);
+  if (Index < 1) or (Index >= High(Path.NodeKeys)) then
+    Exit(Refuse(Reason));
+  if Path.IsCorner(Index) = Corner then
+    Exit(True);
+  if Corner then
+    Document.BeginChange(rsPropCornerNode)
+  else
+    Document.BeginChange(rsPropSmoothNode);
+  Result := FinishStep(Document, Assigned(Document.Pattern.SetCorner(Path, [Path.NodeKeys[Index]], Corner)), Reason);
 end;
 
 function ConvertEdgeStep(Document: TPatternDocument; Node: TEvalNode; Choice: integer; out Reason: string): boolean;
@@ -1875,6 +1920,8 @@ begin
   end
   else if RowId = PROPERTY_ROW_FLIP then
     Result := FlipSeamStep(Document, Node, Reason)
+  else if RowNumber(RowId, PROPERTY_ROW_CORNER) >= 0 then
+    Result := SetCornerStep(Document, Node, RowNumber(RowId, PROPERTY_ROW_CORNER), Value <> 0, Reason)
   else if Node is TPieceObject then
     Result := CommitPieceRow(Document, TPieceObject(Node), RowId, Value, Reason)
   else if Node is TNoteObject then

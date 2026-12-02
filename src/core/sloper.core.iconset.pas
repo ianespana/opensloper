@@ -34,6 +34,7 @@ type
     aiZoomIn, aiZoomOut, aiFit, aiTrueSize, aiZoomArea, aiSidePanel, aiLabels, aiPieceFills, aiAbout, aiUserGuide,
     aiSelect, aiPoint, aiLine, aiCurve, aiPiece, aiNotch, aiSeam,
     aiSplit, aiCircle, aiArc, aiRectangle, aiRoundCorner, aiOffsetLeft, aiOffsetRight, aiToLine, aiToCurve, aiInsertNode, aiRemoveNode,
+    aiCornerNode, aiSmoothNode,
     aiMergePoints, aiBreakPoint, aiRepeat,
     aiHole, aiPlacement, aiStitchHoles, aiRemoveMarking,
     aiRotate, aiMirror, aiMove, aiSuggestSeams,
@@ -66,6 +67,7 @@ const
     'zoom-in', 'zoom-out', 'zoom-scan', 'zoom-reset', 'zoom-in-area', 'layout-sidebar-right', 'tag', 'bucket', 'info-circle', 'help-circle',
     'pointer', 'point', 'line', 'vector-bezier', 'polygon', 'triangle-inverted', 'needle-thread',
     'scissors', 'circle', 'rainbow', 'rectangle', 'border-corner-rounded', 'arrow-bar-left', 'arrow-bar-right', 'line', 'vector-bezier', 'point', 'eraser',
+    'angle', 'vector-spline',
     'arrows-join', 'arrows-split', 'dots',
     'circle-dot', 'line-dashed', 'line-dotted', 'eraser',
     'rotate', 'flip-vertical', 'arrows-move', 'sparkles',
@@ -184,6 +186,8 @@ resourcestring
   rsIconToCurve = 'Change to Curve';
   rsIconInsertNode = 'Insert Node';
   rsIconRemoveNode = 'Remove Node';
+  rsIconCornerNode = 'Corner Node';
+  rsIconSmoothNode = 'Smooth Node';
   rsIconOffsetLeft = 'Offset Edge Left';
   rsIconOffsetRight = 'Offset Edge Right';
   rsIconOffsetInside = 'Offset Inside Piece';
@@ -306,6 +310,8 @@ resourcestring
   rsIconToCurveText = 'Make the selected line a curve';
   rsIconInsertNodeText = 'Run the selected curve through the selected point; a double-click on a selected curve adds a node there';
   rsIconRemoveNodeText = 'Take the selected point out of the selected curve path, which runs on without it';
+  rsIconCornerNodeText = 'Make the selected curve path a corner at the selected point, where each handle turns on its own';
+  rsIconSmoothNodeText = 'Make the selected curve path smooth again at the selected corner, its handle in turning to the angle out';
   rsIconOffsetLeftText = 'A line following the selected edges, at a distance on their left';
   rsIconOffsetRightText = 'A line following the selected edges, at a distance on their right';
   rsIconOffsetInsideText = 'A line following the selected edges, inside the selected piece';
@@ -509,6 +515,8 @@ begin
   // As they would look like the Point tool and Remove Marking
   Add(aiInsertNode, rsIconInsertNode, rsIconInsertNodeText);
   Add(aiRemoveNode, rsIconRemoveNode, rsIconRemoveNodeText);
+  Add(aiCornerNode, rsIconCornerNode, rsIconCornerNodeText);
+  Add(aiSmoothNode, rsIconSmoothNode, rsIconSmoothNodeText);
   Menu := rsIconMenuToolsOffset;
   Add(aiOffsetRight, rsIconOffsetInside, rsIconOffsetInsideText);
   Add(aiOffsetLeft, rsIconOffsetOutside, rsIconOffsetOutsideText);

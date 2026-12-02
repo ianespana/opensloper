@@ -411,21 +411,30 @@ type
   // segments either side so the joins are smooth; and handle lengths before
   // (lengthIn) and after (lengthOut) it. Fields are node1.angle,
   // node1.lengthOut, node2.lengthIn, node2.angle and so on; the first node
-  // has no lengthIn and the last no lengthOut.
+  // has no lengthIn and the last no lengthOut. An inner node may be a corner,
+  // with its own angle (angleIn) for the segment arriving, so each handle
+  // turns on its own; the field is there only while it is a corner.
   TCurvePathObject = class(TEdgeObject)
   private
     FNodeKeys: TStringArray;
-    // Last good values of each node's fields
-    FAngles, FLengthsIn, FLengthsOut: TNodeValues;
+    // Last good values of each node's fields; an angle in is the angle at a
+    // smooth node
+    FAngles, FAnglesIn, FLengthsIn, FLengthsOut: TNodeValues;
     function FindNodeProperty(const Prop: string; out Index: integer; out Part: string): boolean;
   public
     // Each node also has node2.angle, node2.lengthIn and node2.lengthOut,
-    // those it has as fields
+    // those it has as fields; and an inner node node2.angleIn, its angle
+    // when it is smooth
     function HasProperty(const Prop: string): boolean; override;
     function PropertyValue(const Prop: string): double; override;
     // Every node's properties, in order
     function NodeProperties: TStringArray;
-    constructor Create(const AKey: string; const ANodeKeys: array of string);
+    constructor Create(const AKey: string; const ANodeKeys: array of string); overload;
+    // ACorners says which nodes are corners, from the first; those past its
+    // end and the end nodes are smooth
+    constructor Create(const AKey: string; const ANodeKeys: array of string; const ACorners: array of boolean); overload;
+    // Whether the node at Index, from 0, is a corner
+    function IsCorner(Index: integer): boolean;
     function InputKeys: TStringArray; override;
     procedure RedirectPoint(const OldKey, NewKey: string); override;
     procedure SetEndKey(AtStart: boolean; const AKey: string); override;
@@ -732,7 +741,7 @@ begin
       Result := fkAngle;
     else
       // A curve path's node fields: node1.angle, node1.lengthIn, node1.lengthOut
-      if AName.EndsWith('.angle') then
+      if AName.EndsWith('.angle') or AName.EndsWith('.angleIn') then
         Result := fkAngle
       else if AName.EndsWith('.lengthIn') or AName.EndsWith('.lengthOut') then
         Result := fkLength
@@ -2928,6 +2937,11 @@ end;
 { TCurvePathObject }
 
 constructor TCurvePathObject.Create(const AKey: string; const ANodeKeys: array of string);
+begin
+  Create(AKey, ANodeKeys, []);
+end;
+
+constructor TCurvePathObject.Create(const AKey: string; const ANodeKeys: array of string; const ACorners: array of boolean);
 var
   Index: integer;
   NodeName: string;
@@ -2940,6 +2954,8 @@ begin
     NodeName := 'node' + IntToStr(Index + 1);
     if Index > 0 then
       AddField(NodeName + '.lengthIn');
+    if (Index > 0) and (Index < High(ANodeKeys)) and (Index <= High(ACorners)) and ACorners[Index] then
+      AddField(NodeName + '.' + NODE_ANGLE_IN);
     AddField(NodeName + '.angle');
     if Index < High(ANodeKeys) then
       AddField(NodeName + '.lengthOut');
@@ -2959,6 +2975,14 @@ begin
   Index := StrToIntDef(Copy(Prop, System.Length(NODE_PREFIX) + 1, Dot - System.Length(NODE_PREFIX) - 1), 0) - 1;
   Part := Copy(Prop, Dot + 1, MaxInt);
   Result := (Index >= 0) and (Index <= High(FNodeKeys)) and Assigned(Field(CanonicalProperty(Prop)));
+  // Every inner node has an angle in
+  if not Result and SameText(Part, NODE_ANGLE_IN) then
+    Result := (Index > 0) and (Index < High(FNodeKeys));
+end;
+
+function TCurvePathObject.IsCorner(Index: integer): boolean;
+begin
+  Result := Assigned(Field(Format('%s%d.%s', [NODE_PREFIX, Index + 1, NODE_ANGLE_IN])));
 end;
 
 function TCurvePathObject.HasProperty(const Prop: string): boolean;
@@ -2981,6 +3005,8 @@ begin
     Exit(0);
   if SameText(Part, NODE_LENGTH_IN) then
     Result := FLengthsIn[Index]
+  else if SameText(Part, NODE_ANGLE_IN) then
+    Result := NormalizeAngle(FAnglesIn[Index])
   else if SameText(Part, NODE_LENGTH_OUT) then
     Result := FLengthsOut[Index]
   else
@@ -3035,13 +3061,15 @@ function TCurvePathObject.Compute(Context: TEvalContext): TEvalState;
 var
   Index: integer;
   Positions: TVec2Array;
-  Angles, LengthsIn, LengthsOut: TNodeValues;
+  Angles, AnglesIn, LengthsIn, LengthsOut: TNodeValues;
   NodeName: string;
 begin
   Positions := nil;
   SetLength(Positions, System.Length(FNodeKeys));
   Angles := nil;
   SetLength(Angles, System.Length(FNodeKeys));
+  AnglesIn := nil;
+  SetLength(AnglesIn, System.Length(FNodeKeys));
   LengthsIn := nil;
   SetLength(LengthsIn, System.Length(FNodeKeys));
   LengthsOut := nil;
@@ -3055,6 +3083,9 @@ begin
     NodeName := 'node' + IntToStr(Index + 1);
     if not EvalField(Context, NodeName + '.angle', Angles[Index]) then
       Exit(esError);
+    AnglesIn[Index] := Angles[Index];
+    if IsCorner(Index) and not EvalField(Context, NodeName + '.' + NODE_ANGLE_IN, AnglesIn[Index]) then
+      Exit(esError);
     if (Index > 0) and not EvalLength(Context, NodeName + '.lengthIn', LengthsIn[Index]) then
       Exit(esError);
     if (Index < High(FNodeKeys)) and not EvalLength(Context, NodeName + '.lengthOut', LengthsOut[Index]) then
@@ -3063,11 +3094,13 @@ begin
       Exit(Fail(esInvalid, rsDraftNegativeHandle));
   end;
   FSegments := nil;
-  // The handle into node i+1 points back along its tangent
+  // The handle into node i+1 points back along its tangent, or its angle in
+  // at a corner
   for Index := 0 to High(FNodeKeys) - 1 do
     AddSegment(FSegments, CurveSegment(BezierFromHandles(Positions[Index], Angles[Index], LengthsOut[Index],
-      Positions[Index + 1], Angles[Index + 1] + 180, LengthsIn[Index + 1])));
+      Positions[Index + 1], AnglesIn[Index + 1] + 180, LengthsIn[Index + 1])));
   FAngles := Angles;
+  FAnglesIn := AnglesIn;
   FLengthsIn := LengthsIn;
   FLengthsOut := LengthsOut;
   Result := esValid;

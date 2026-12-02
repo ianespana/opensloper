@@ -16,12 +16,12 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// Inserting and removing the nodes of a curve path. A node inserted on the
-// curve keeps its shape, and one removed that was just inserted gives it back.
-// A plain curve becomes a curve path. The edge keeps its ID, name and users,
-// and formulas go on reading the nodes they read, though their numbers change.
-// TPattern's InsertNode, InsertNodeAt and RemoveNodes call these. No LCL
-// dependency.
+// Inserting and removing the nodes of a curve path, and making them corners
+// or smooth. A node inserted on the curve keeps its shape, and one removed
+// that was just inserted gives it back. A plain curve becomes a curve path.
+// The edge keeps its ID, name and users, and formulas go on reading the nodes
+// they read, though their numbers change. TPattern's InsertNode,
+// InsertNodeAt, RemoveNodes and SetCorner call these. No LCL dependency.
 unit Sloper.Core.CurveNodes;
 
 {$mode ObjFPC}{$H+}
@@ -45,6 +45,13 @@ function InsertNodeAt(Pattern: TPattern; Edge: TEdgeObject; Position: double): T
 function RemoveNodes(Pattern: TPattern; Edge: TEdgeObject; const PointIds: TStringArray): TCurvePathObject;
 // Why RemoveNodes would refuse, or ''
 function RemoveNodesRefusal(Pattern: TPattern; Edge: TEdgeObject; const PointIds: TStringArray): string;
+// Makes the inner nodes at these points corners, each with an angle in that
+// starts as its angle, so nothing moves; or smooth again, dropping it, so the
+// segment arriving turns to the angle. Nil, with the reason, for a node that
+// is not inner or is already so.
+function SetCorner(Pattern: TPattern; Edge: TEdgeObject; const PointIds: TStringArray; Corner: boolean): TCurvePathObject;
+// Why SetCorner would refuse, or ''
+function SetCornerRefusal(Pattern: TPattern; Edge: TEdgeObject; const PointIds: TStringArray; Corner: boolean): string;
 
 resourcestring
   rsNodeNotACurve = '%s is not a curve, so it has no nodes to change';
@@ -56,6 +63,9 @@ resourcestring
   rsNodeTooNear = 'This is too near a node of %s';
   rsNodeNotInner = '%s is not an inner node of %s';
   rsNodeLeavesPair = 'Without it, %s would run from %s to itself';
+  rsNodeNotAPath = '%s is not a curve path, so it has no inner nodes';
+  rsNodeAlreadyCorner = '%s is already a corner of %s';
+  rsNodeAlreadySmooth = '%s is already smooth on %s';
 
 implementation
 
@@ -86,8 +96,9 @@ type
     Key: string;
     // Its number before, from 1; 0 for a new one
     Number: integer;
-    // Direction of travel, and the handles' lengths, in stored form
-    Angle, LengthIn, LengthOut: string;
+    // Direction of travel, and the handles' lengths, in stored form; the
+    // angle in only at a corner
+    Angle, AngleIn, LengthIn, LengthOut: string;
     // Their lengths now, in mm
     InNow, OutNow: double;
     At: TVec2;
@@ -221,6 +232,8 @@ begin
     Result[Index].Key := TCurvePathObject(Edge).NodeKeys[Index];
     Result[Index].Number := Index + 1;
     Result[Index].Angle := Edge.Field(Name + 'angle').StoredText;
+    if TCurvePathObject(Edge).IsCorner(Index) then
+      Result[Index].AngleIn := Edge.Field(Name + NODE_ANGLE_IN).StoredText;
     if Index > 0 then
       Result[Index].LengthIn := Edge.Field(Name + 'lengthIn').StoredText;
     if Index < High(Result) then
@@ -270,7 +283,7 @@ var
           if not Edge.HasProperty(Prop) then
             Continue;
           Value := Edge.PropertyValue(Prop);
-          if Part = NODE_ANGLE then
+          if (Part = NODE_ANGLE) or (Part = NODE_ANGLE_IN) then
             Prop := NumberText(Value, ANGLE_DECIMALS)
           else
             Prop := LengthText(Pattern, Value);
@@ -297,6 +310,7 @@ end;
 function Replaced(Pattern: TPattern; Edge: TEdgeObject; const Nodes: TNodes): TCurvePathObject;
 var
   Keys, Names, Texts: TStringArray;
+  Corners: array of boolean;
   Index: integer;
   Name: string;
 
@@ -310,10 +324,15 @@ begin
   Keys := nil;
   Names := nil;
   Texts := nil;
+  Corners := nil;
+  SetLength(Corners, Length(Nodes));
   for Index := 0 to High(Nodes) do
   begin
     Insert(Nodes[Index].Key, Keys, Length(Keys));
     Name := Format('node%d.', [Index + 1]);
+    Corners[Index] := (Index > 0) and (Index < High(Nodes)) and (Nodes[Index].AngleIn <> '');
+    if Corners[Index] then
+      Put(NODE_ANGLE_IN, Nodes[Index].AngleIn);
     Put('angle', Nodes[Index].Angle);
     if Index > 0 then
       Put('lengthIn', Nodes[Index].LengthIn);
@@ -323,7 +342,7 @@ begin
   // While the edge still has the values of what goes
   if Edge is TCurvePathObject then
     FollowNumbers(Pattern, Edge, Nodes, Length(TCurvePathObject(Edge).NodeKeys));
-  Result := TCurvePathObject.Create(Edge.Key, Keys);
+  Result := TCurvePathObject.Create(Edge.Key, Keys, Corners);
   if not Pattern.ReplaceEdge(Edge, Result, Names, Texts) then
     Result := nil;
 end;
@@ -510,6 +529,61 @@ var
   Reason: string;
 begin
   Nodes := NodesWithout(Pattern, Edge, PointIds, Reason);
+  if Reason = '' then
+    Exit(Replaced(Pattern, Edge, Nodes));
+  Pattern.SetError(Reason);
+  Result := nil;
+end;
+
+// The nodes changed, or the reason
+function NodesCornered(Pattern: TPattern; Edge: TEdgeObject; const PointIds: TStringArray; Corner: boolean;
+  out Reason: string): TNodes;
+var
+  Id: string;
+  Index: integer;
+  Found: boolean;
+begin
+  Result := nil;
+  Reason := CheckCurve(Pattern, Edge);
+  if (Reason = '') and not (Edge is TCurvePathObject) then
+    Reason := Format(rsNodeNotAPath, [Edge.DisplayName]);
+  if Reason <> '' then
+    Exit;
+  Result := NodesOf(Edge);
+  for Id in PointIds do
+  begin
+    Found := False;
+    for Index := 1 to High(Result) - 1 do
+      if Result[Index].Key = Id then
+      begin
+        Found := True;
+        if Corner and (Result[Index].AngleIn <> '') then
+          Reason := Format(rsNodeAlreadyCorner, [Pattern.FindNode(Id).DisplayName, Edge.DisplayName])
+        else if not Corner and (Result[Index].AngleIn = '') then
+          Reason := Format(rsNodeAlreadySmooth, [Pattern.FindNode(Id).DisplayName, Edge.DisplayName])
+        else if Corner then
+          Result[Index].AngleIn := Result[Index].Angle
+        else
+          Result[Index].AngleIn := '';
+      end;
+    if not Found then
+      Reason := Format(rsNodeNotInner, [Pattern.FindNode(Id).DisplayName, Edge.DisplayName]);
+    if Reason <> '' then
+      Exit;
+  end;
+end;
+
+function SetCornerRefusal(Pattern: TPattern; Edge: TEdgeObject; const PointIds: TStringArray; Corner: boolean): string;
+begin
+  NodesCornered(Pattern, Edge, PointIds, Corner, Result);
+end;
+
+function SetCorner(Pattern: TPattern; Edge: TEdgeObject; const PointIds: TStringArray; Corner: boolean): TCurvePathObject;
+var
+  Nodes: TNodes;
+  Reason: string;
+begin
+  Nodes := NodesCornered(Pattern, Edge, PointIds, Corner, Reason);
   if Reason = '' then
     Exit(Replaced(Pattern, Edge, Nodes));
   Pattern.SetError(Reason);

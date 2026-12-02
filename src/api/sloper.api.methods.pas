@@ -305,6 +305,10 @@ resourcestring
   rsApiInsertNodePosition = 'How far along the curve the new point goes, in mm from its start';
   rsApiRemoveNode = 'Takes an inner node out of a curve path, which runs on without it. The point stays.';
   rsApiRemoveNodePoint = 'The point of the node';
+  rsApiSetCornerNode = 'Makes an inner node of a curve path a corner, with an angle in (node2.angleIn) beside its angle, so each ' +
+    'handle turns on its own; it starts as the angle, so nothing moves. Or makes it smooth again: the angle in goes, and the ' +
+    'segment arriving turns to the angle.';
+  rsApiSetCornerNodeCorner = 'True for a corner, false for smooth';
   rsApiReconnect = 'Moves one end of a line, curve or curve path to another point. The edge keeps its ID, role, formulas and ' +
     'users, and the point it left stays. A split part''s outer end moves its whole edge''s. Refused when the point reads the edge.';
   rsApiReconnectEnd = 'The end to move';
@@ -731,6 +735,10 @@ begin
   Method('remove_node', agDrafting, rsApiRemoveNode, rsApiReturnsObject);
   Target;
   P('point', apReference, True, rsApiRemoveNodePoint);
+  Method('set_corner_node', agDrafting, rsApiSetCornerNode, rsApiReturnsObject);
+  Target;
+  P('point', apReference, True, rsApiRemoveNodePoint);
+  P('corner', apFlag, True, rsApiSetCornerNodeCorner);
   Method('reconnect_edge', agDrafting, rsApiReconnect, rsApiReturnsObject);
   Target;
   P('end', apChoice, True, rsApiReconnectEnd, 'start, end');
