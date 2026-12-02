@@ -46,8 +46,9 @@ you can draft a whole outline with the Line or Curve tool alone:
 With
 the Curve tool, hold ++shift++ as you click to carry the last curve on through
 the point instead, as one smooth [curve path](shaping.md#curve-paths). New
-edges are outlines; choose another kind first in Tools → Draw As, or change an
-edge's role in its properties. Outlines are what pieces are made of;
+edges are outlines; choose another kind first in Tools → Draw As (in the web
+app, the *Draw as* box in the Properties tab while a drawing tool is chosen),
+or change an edge's role in its properties. Outlines are what pieces are made of;
 construction lines are thin, grey and dashed, and are only guides.
 
 In desktop Design, open **Preferences → Design → Line Styles** to choose a
@@ -190,8 +191,8 @@ The point stays on the bisector when the measurements move the lines.
 
 In the web app, Arc, the Edge, Offset and Markings commands, Merge Points,
 Break Point, Repeat Points and Go to Source are in the *Tools…* box on the
-toolbar, and Change To is the *Change point to…*
-box. Select the objects first.
+toolbar, and Change To is the *Change to* box in the Properties tab, shown
+while a point is selected. Select the objects first.
 
 [Curves, copies and repeats](shaping.md) explains curve paths, offsets,
 rounded corners, transforms and repeats. Every operation and its settings are

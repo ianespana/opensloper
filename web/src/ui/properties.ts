@@ -209,6 +209,9 @@ export interface PropertiesEvents {
 
 export class PropertiesPanel implements SideTabContent {
   readonly element: HTMLElement;
+  // Above the rows: boxes the app puts there for the selection or the tool
+  // chosen, as the role new edges get
+  readonly boxes: HTMLElement;
   private readonly document: PatternDocument;
   private readonly events: PropertiesEvents;
   private readonly grid: HTMLElement;
@@ -238,9 +241,11 @@ export class PropertiesPanel implements SideTabContent {
     this.events = events;
     this.element = window.document.createElement('div');
     this.element.className = 'properties';
+    this.boxes = window.document.createElement('div');
+    this.boxes.className = 'property-boxes';
     this.grid = window.document.createElement('div');
     this.grid.className = 'property-grid';
-    this.element.append(this.grid);
+    this.element.append(this.boxes, this.grid);
     const failed = (error: unknown): void => {
       events.failed(error);
     };

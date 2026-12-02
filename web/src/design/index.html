@@ -94,9 +94,8 @@
       #examples {
         max-width: 170px;
       }
-      /* As wide as their captions, not their longest commands */
-      #selection-command,
-      #piece-view {
+      /* As wide as its caption, not its longest command */
+      #selection-command {
         width: 90px;
       }
       #piece-view.chosen {
@@ -221,6 +220,23 @@
         padding: 6px;
       }
       .properties[hidden] {
+        display: none;
+      }
+      /* Boxes for the selection or the tool, over the object's rows and laid out as them */
+      .property-boxes {
+        display: grid;
+        grid-template-columns: minmax(80px, 35%) minmax(0, 1fr);
+        gap: 4px 8px;
+        align-items: start;
+        margin-bottom: 6px;
+        padding-bottom: 6px;
+        border-bottom: 1px solid #d8d6cf;
+      }
+      .property-box-row {
+        display: contents;
+      }
+      .property-boxes[hidden],
+      .property-box-row[hidden] {
         display: none;
       }
       .property-grid {
