@@ -74,6 +74,7 @@ export const STRINGS = {
   deleteDetach: 'Detach',
   deleteCancel: 'Cancel',
   addSeams: 'Add Seams',
+  newPatternMade: (units: string): string => `New pattern in ${units}`,
   undoStep: (step: string): string => `Undo ${step}`,
   redoStep: (step: string): string => `Redo ${step}`,
   fit: 'Fit',

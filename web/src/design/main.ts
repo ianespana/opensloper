@@ -34,6 +34,7 @@ import { fetchExampleFile } from '../ui/examples.ts';
 import { MeasurementsPanel } from '../ui/measurementsPanel.ts';
 import { ObjectsPanel } from '../ui/objectsPanel.ts';
 import { PropertiesPanel } from '../ui/properties.ts';
+import { chooseNewUnit } from '../ui/newPatternDialog.ts';
 import { CanvasRulers } from '../ui/ruler.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
@@ -603,6 +604,9 @@ class DesignApp {
       button.classList.add('icon-only');
     }
     toolbar.append(
+      iconButton(tables.newPattern.icon, tables.newPattern.caption, tables.newPattern.hint, () => {
+        this.run(this.newPattern());
+      }),
       iconButton(ICONS.open, STRINGS.open, STRINGS.openHint, () => {
         this.open();
       }),
@@ -854,6 +858,25 @@ class DesignApp {
         showFailure(error);
       }
     });
+  }
+
+  // File > New, in the unit asked for, the open pattern's at first; the file,
+  // measurement file and folder of the pattern open are forgotten
+  private async newPattern(): Promise<void> {
+    if (!this.mayDropChanges()) {
+      return;
+    }
+    const units = await chooseNewUnit(this.tables.newPattern, this.shownScene?.unit ?? 'mm');
+    if (units === undefined) {
+      return;
+    }
+    await this.document.call('editor_new', { units });
+    this.patternHandle = undefined;
+    this.measurementsHandle = undefined;
+    this.wantedMeasurements = '';
+    this.document.fileName = '';
+    this.updateState();
+    showMessage(STRINGS.newPatternMade(units));
   }
 
   private open(): void {

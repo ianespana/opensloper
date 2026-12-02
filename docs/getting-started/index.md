@@ -84,7 +84,8 @@ If you cloned without `--recursive`, fetch the libraries first with
 Edit → Preferences… sets the unit you work in (mm, cm or inches), the grid
 spacing and the printer calibration. The apps share them. A new pattern
 takes the unit from Preferences; a pattern keeps the unit it was made in, and
-Tools → Convert Pattern Units… changes it.
+Tools → Convert Pattern Units… changes it. The web app has no Preferences yet:
+its New button asks for the unit.
 
 Settings are kept in `~/.config/opensloper/` on Linux, `%APPDATA%\OpenSloper`
 on Windows and `~/Library/Application Support/OpenSloper` on macOS, or in the
