@@ -57,6 +57,7 @@ import {
 } from './canvasTools.ts';
 import { askDelete } from './deleteDialog.ts';
 import { chooseSeams } from './seamsDialog.ts';
+import { chooseConversion } from './convertDialog.ts';
 import { LatestOnly } from './latestOnly.ts';
 import { NoteEditor } from './noteEditor.ts';
 import {
@@ -490,6 +491,18 @@ export class PatternCanvas implements CanvasToolHost {
     const chosen = await chooseSeams(this.tables.suggestSeams.caption.replace(/…$/, ''), suggestions);
     if (chosen !== undefined && chosen.length > 0) {
       this.applyEdit(await this.document.call('editor_add_seams', { seams: chosen }));
+    }
+  }
+
+  // Tools > Convert Pattern Units: the unit and the open numbers' roles chosen
+  // in a box, then the pattern converted, as one undo step
+  async convertUnits(): Promise<void> {
+    if (this.mode !== 'idle') {
+      return;
+    }
+    const conversion = await chooseConversion(this.document);
+    if (conversion !== undefined) {
+      this.applyEdit(await this.document.call('editor_convert_units', { ...conversion }));
     }
   }
 

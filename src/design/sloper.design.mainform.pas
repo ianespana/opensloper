@@ -274,7 +274,7 @@ uses
   Sloper.Core.AppPaths, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.UnitConvert,
   Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
   Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.Core.Pattern,
-  Sloper.Editor.SelectionEdits, Sloper.Editor.ToolEdits;
+  Sloper.Editor.SelectionEdits, Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice;
 
 const
   // The Claude tab's key in the side panel, and in the settings
@@ -439,7 +439,6 @@ resourcestring
   rsMenuToolsGoToSource = '&Go to Source';
   rsMenuToolsSuggest = 'Suggest &Seams...';
   rsMenuToolsConvertUnits = 'Convert Pattern &Units...';
-  rsConvertUnitsChange = 'Convert pattern units';
   rsHintKey = '%s (%s)';
   rsMenuHelp = '&Help';
   rsMenuHelpAbout = '&About OpenSloper';
@@ -1480,20 +1479,10 @@ end;
 procedure TMainForm.ConvertUnitsClick(Sender: TObject);
 var
   ToUnits: TMeasureUnit;
-  Numbers: TUnitNumberArray;
-  Err: string;
+  Marks: TUnitMarkArray;
 begin
-  if not ChooseUnitConversion(Self, FDocument.Pattern, ToUnits, Numbers) then
-    Exit;
-  // Converting rewrites every formula, locked objects' too
-  FDocument.BeginChange(rsConvertUnitsChange, False);
-  if not ConvertPatternUnits(FDocument.Pattern, ToUnits, Numbers, Err) then
-  begin
-    FDocument.CancelChange;
-    MessageDlg(Err, mtError, [mbOK], 0);
-    Exit;
-  end;
-  FDocument.EndChange;
+  if ChooseUnitConversion(Self, FDocument.Pattern, ToUnits, Marks) then
+    FCanvas.ApplyEdit(ConvertUnitsStep(FDocument, ToUnits, Marks));
 end;
 
 procedure TMainForm.ToolClick(Sender: TObject);

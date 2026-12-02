@@ -82,6 +82,7 @@ type
     // Picking a seam's sides edge by edge, then making it as one step
     procedure TestSeamTool;
     procedure TestSuggestSeams;
+    procedure TestConvertUnits;
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
     procedure TestInsertNode;
@@ -1965,6 +1966,44 @@ begin
   Call('editor_seam_suggestions');
   AssertTrue('the shared edge no longer listed',
     Answer.Arrays['suggestions'].Objects[0].Arrays['sideA'].Objects[0].Integers['edge'] <> IdOf('Line_B_C'));
+end;
+
+// Convert Pattern Units in the web app: 400 * 2 leaves both numbers open;
+// marking 2 a number settles 400 as a length, and the conversion is one step
+procedure TTestEditorServer.TestConvertUnits;
+var
+  Rows: TJSONArray;
+  Mark: string;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "A", "x": "400 * 2", "y": "0"}');
+  Call('editor_convert_plan');
+  AssertFalse('not ready', Answer.Booleans['ready']);
+  AssertEquals('to cm or in', 2, Answer.Arrays['targets'].Count);
+  AssertEquals('cm first', 'cm', Answer.Arrays['targets'].Objects[0].Strings['name']);
+  AssertTrue('says the unit', Pos('mm', Answer.Strings['from']) > 0);
+  Rows := Answer.Arrays['rows'];
+  AssertEquals('both numbers open', 2, Rows.Count);
+  AssertEquals('open', 'open', Rows.Objects[0].Strings['role']);
+  AssertTrue('the number marked', Pos('«400»', Rows.Objects[0].Strings['caption']) > 0);
+  Mark := Format('[{"id": %d, "field": "x", "token": %d, "role": "number"}]',
+    [Rows.Objects[1].Integers['id'], Rows.Objects[1].Integers['token']]);
+  Call('editor_convert_units', '{"units": "cm"}');
+  AssertFalse('refused while open', Answer.Booleans['done']);
+  AssertTrue('with the reason', Answer.Strings['message'] <> '');
+  Call('editor_convert_plan', '{"marks": ' + Mark + '}');
+  AssertTrue('ready', Answer.Booleans['ready']);
+  Rows := Answer.Arrays['rows'];
+  AssertEquals('400 follows', 'length', Rows.Objects[0].Strings['role']);
+  AssertFalse('not by hand', Rows.Objects[0].Booleans['byHand']);
+  AssertEquals('2 marked', 'number', Rows.Objects[1].Strings['role']);
+  AssertTrue('by hand', Rows.Objects[1].Booleans['byHand']);
+  Call('editor_convert_units', '{"units": "cm", "marks": ' + Mark + '}');
+  AssertTrue('converted', Answer.Booleans['done']);
+  AssertTrue('says so', Pos('cm', Answer.Strings['message']) > 0);
+  Call('editor_changes');
+  AssertEquals('one step', 'Convert pattern units', Answer.Strings['undo']);
+  Call('get_object', '{"name": "A"}');
+  AssertTrue('400 mm is 40 cm', Pos('40 * 2', Answer.AsJSON) > 0);
 end;
 
 procedure TTestEditorServer.TestImportStamp;
