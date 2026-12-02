@@ -5,6 +5,7 @@ import {
   stringsField,
   booleanField,
   idField,
+  isRecord,
   numberField,
   numbersField,
   recordsField,
@@ -208,6 +209,13 @@ export interface TransformInfo {
   icon: string;
 }
 
+// A command run as it is, with its button's icon
+export interface CommandInfo {
+  caption: string;
+  hint: string;
+  icon: string;
+}
+
 // A View command on the selected pieces (editor_piece_view)
 export interface PieceViewInfo {
   name: string;
@@ -222,6 +230,8 @@ export interface Tables {
   selectionCommands: SelectionCommandInfo[];
   transforms: TransformInfo[];
   pieceViews: PieceViewInfo[];
+  // Tools > Suggest Seams (editor_seam_suggestions)
+  suggestSeams: CommandInfo;
   // Each command's keys, as undo gives Mod+Z
   shortcuts: Map<string, string>;
 }
@@ -370,6 +380,14 @@ export function parseNote(record: JsonRecord): SceneNote {
   });
 }
 
+function commandInfo(record: JsonRecord): CommandInfo {
+  return {
+    caption: stringField(record, 'caption') ?? '',
+    hint: stringField(record, 'hint') ?? '',
+    icon: stringField(record, 'icon') ?? '',
+  };
+}
+
 export function parseTables(result: JsonRecord): Tables {
   return {
     tools: recordsField(result, 'tools').map((record) => ({
@@ -391,6 +409,7 @@ export function parseTables(result: JsonRecord): Tables {
       message: stringField(record, 'message') ?? '',
       icon: stringField(record, 'icon') ?? '',
     })),
+    suggestSeams: commandInfo(isRecord(result.suggestSeams) ? result.suggestSeams : {}),
     pieceViews: recordsField(result, 'pieceViews').map((record) => ({
       name: stringField(record, 'name') ?? '',
       caption: stringField(record, 'caption') ?? '',

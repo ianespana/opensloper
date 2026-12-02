@@ -73,6 +73,7 @@ export const STRINGS = {
   deleteAll: 'Delete All',
   deleteDetach: 'Detach',
   deleteCancel: 'Cancel',
+  addSeams: 'Add Seams',
   undoStep: (step: string): string => `Undo ${step}`,
   redoStep: (step: string): string => `Redo ${step}`,
   fit: 'Fit',

@@ -144,7 +144,6 @@ type
     procedure SetDocument(ADocument: TPatternDocument);
     procedure DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
     procedure ShowMessageText(const AText: string);
-    procedure ApplyEdit(const Edit: TSelectionEdit);
     function PaintState: TPaintState;
     function ModelAt(X, Y: integer): TVec2;
     function ObjectKeyAt(X, Y: integer): string;
@@ -197,6 +196,8 @@ type
     procedure DoExit; override;
   public
     constructor Create(AOwner: TComponent); override;
+    // Selects what an edit says to and shows its message
+    procedure ApplyEdit(const Edit: TSelectionEdit);
     destructor Destroy; override;
     procedure ZoomIn;
     procedure ZoomOut;

@@ -119,6 +119,7 @@ await copyFile('src/ui/sidePanel.css', 'out/design/sidePanel.css');
 await copyFile('src/ui/listPanel.css', 'out/design/listPanel.css');
 await copyFile('src/ui/printDialog.css', 'out/design/printDialog.css');
 await copyFile('src/ui/deleteDialog.css', 'out/design/deleteDialog.css');
+await copyFile('src/ui/seamsDialog.css', 'out/design/seamsDialog.css');
 await copyFile(ENGINE, 'out/design/engine_lib.wasm');
 await cp('../data/icons', 'out/design/icons', { recursive: true });
 // Patterns and measurement files, laid out as in the guide so each finds its

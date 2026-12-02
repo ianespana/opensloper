@@ -56,6 +56,7 @@ import {
   type CanvasToolHost,
 } from './canvasTools.ts';
 import { askDelete } from './deleteDialog.ts';
+import { chooseSeams } from './seamsDialog.ts';
 import { LatestOnly } from './latestOnly.ts';
 import { NoteEditor } from './noteEditor.ts';
 import {
@@ -471,6 +472,24 @@ export class PatternCanvas implements CanvasToolHost {
     this.applyEdit(answer);
     if (command === GO_TO_SOURCE && booleanField(answer, 'done') === true) {
       await this.revealSelection();
+    }
+  }
+
+  // Tools > Suggest Seams: the pairs listed in a box, and those ticked made
+  // seams, as one undo step, and selected
+  async suggestSeams(): Promise<void> {
+    if (this.mode !== 'idle') {
+      return;
+    }
+    const answer = await this.document.read('editor_seam_suggestions', {});
+    const suggestions = recordsField(answer, 'suggestions');
+    if (suggestions.length === 0) {
+      this.events.message(stringField(answer, 'message') ?? '');
+      return;
+    }
+    const chosen = await chooseSeams(this.tables.suggestSeams.caption.replace(/…$/, ''), suggestions);
+    if (chosen !== undefined && chosen.length > 0) {
+      this.applyEdit(await this.document.call('editor_add_seams', { seams: chosen }));
     }
   }
 

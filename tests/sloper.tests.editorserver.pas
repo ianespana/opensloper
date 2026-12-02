@@ -81,6 +81,7 @@ type
     procedure TestDependencyArrows;
     // Picking a seam's sides edge by edge, then making it as one step
     procedure TestSeamTool;
+    procedure TestSuggestSeams;
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
     procedure TestInsertNode;
@@ -1924,6 +1925,46 @@ begin
   AssertTrue('made', Answer.Booleans['done']);
   Call('editor_changes');
   AssertEquals('one step', 'Add seam', Answer.Strings['undo']);
+end;
+
+// Suggest Seams in the web app: the pairs listed, then the chosen ones added
+// as one undo step and selected, and no longer listed
+procedure TTestEditorServer.TestSuggestSeams;
+var
+  Pair: TJSONObject;
+  Params: string;
+begin
+  AddSquare;
+  Call('editor_seam_suggestions');
+  AssertEquals('one piece: none', 0, Answer.Arrays['suggestions'].Count);
+  AssertTrue('says so', Answer.Strings['message'] <> '');
+  // A second square sharing B to C
+  Call('add_point', '{"type": "freePoint", "name": "E", "x": 200, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "F", "x": 200, "y": 100}');
+  Call('add_edge', '{"type": "line", "start": "B", "end": "E", "role": "outline"}');
+  Call('add_edge', '{"type": "line", "start": "E", "end": "F", "role": "outline"}');
+  Call('add_edge', '{"type": "line", "start": "F", "end": "C", "role": "outline"}');
+  Call('create_piece', '{"x": 150, "y": 50, "name": "Flap2"}');
+  Call('editor_seam_suggestions');
+  AssertTrue('pairs', Answer.Arrays['suggestions'].Count > 1);
+  AssertNull('no message', Answer.Find('message'));
+  Pair := Answer.Arrays['suggestions'].Objects[0];
+  AssertTrue('captioned', Pair.Strings['caption'] <> '');
+  AssertEquals('one edge on A', 1, Pair.Arrays['sideA'].Count);
+  AssertEquals('one edge on B', 1, Pair.Arrays['sideB'].Count);
+  AssertEquals('the shared edge first', IdOf('Line_B_C'), Pair.Arrays['sideA'].Objects[0].Integers['edge']);
+  Params := '{"seams": [{"sideA": ' + Pair.Arrays['sideA'].AsJSON + ', "sideB": ' + Pair.Arrays['sideB'].AsJSON + '}]}';
+  Call('editor_add_seams', '{"seams": []}');
+  AssertFalse('none chosen', Answer.Booleans['done']);
+  AssertTrue('with the reason', Answer.Strings['message'] <> '');
+  Call('editor_add_seams', Params);
+  AssertTrue('added', Answer.Booleans['done']);
+  AssertEquals('the seam selected', 1, Answer.Arrays['select'].Count);
+  Call('editor_changes');
+  AssertEquals('one step', 'Add seams', Answer.Strings['undo']);
+  Call('editor_seam_suggestions');
+  AssertTrue('the shared edge no longer listed',
+    Answer.Arrays['suggestions'].Objects[0].Arrays['sideA'].Objects[0].Integers['edge'] <> IdOf('Line_B_C'));
 end;
 
 procedure TTestEditorServer.TestImportStamp;

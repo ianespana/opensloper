@@ -273,7 +273,8 @@ uses
   Sloper.Core.Seam, Sloper.Core.SeamSuggest, Sloper.Core.Version, Sloper.UI.About, Sloper.UI.Help,
   Sloper.Core.AppPaths, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.UnitConvert,
   Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
-  Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.Core.Pattern, Sloper.Editor.SelectionEdits;
+  Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.Core.Pattern,
+  Sloper.Editor.SelectionEdits, Sloper.Editor.ToolEdits;
 
 const
   // The Claude tab's key in the side panel, and in the settings
@@ -439,8 +440,6 @@ resourcestring
   rsMenuToolsSuggest = 'Suggest &Seams...';
   rsMenuToolsConvertUnits = 'Convert Pattern &Units...';
   rsConvertUnitsChange = 'Convert pattern units';
-  rsNoSuggestions = 'No more seams to suggest';
-  rsAddSuggestedSeams = 'Add seams';
   rsHintKey = '%s (%s)';
   rsMenuHelp = '&Help';
   rsMenuHelpAbout = '&About OpenSloper';
@@ -1461,32 +1460,21 @@ begin
   FCanvas.SplitSelection;
 end;
 
-// All the seams ticked are one undo step
+// All the seams ticked are one undo step (AddSuggestedSeams), as in the web app
 procedure TMainForm.SuggestSeamsClick(Sender: TObject);
 var
   Suggestions, Chosen: TSeamSuggestionArray;
-  Item: TSeamSuggestion;
-  Done: boolean;
-  SideA, SideB: TSeamSide;
 begin
   Suggestions := SuggestSeams(FDocument.Pattern);
   if Length(Suggestions) = 0 then
   begin
-    CanvasMessage(Self, rsNoSuggestions);
+    CanvasMessage(Self, rsToolNoSuggestions);
     Exit;
   end;
   Chosen := ChooseSeams(Self, FDocument.Pattern, Suggestions);
   if Length(Chosen) = 0 then
     Exit;
-  FDocument.BeginChange(rsAddSuggestedSeams);
-  Done := True;
-  for Item in Chosen do
-  begin
-    SideA := [Item.First];
-    SideB := [Item.Second];
-    Done := Done and Assigned(FDocument.Pattern.AddSeam('', SideA, SideB));
-  end;
-  FDocument.Commit(Done);
+  FCanvas.ApplyEdit(AddSuggestedSeams(FDocument, Chosen));
 end;
 
 procedure TMainForm.ConvertUnitsClick(Sender: TObject);

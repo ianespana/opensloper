@@ -83,6 +83,8 @@ const ICONS = {
 const DEFAULT_FILE_NAME = 'pattern.sloper';
 // The Tools box's value for Rotate, Mirror or Move Copy, before its name
 const TRANSFORM_PREFIX = 'transform:';
+// The Suggest Seams button's command, in a group of its own
+const SUGGEST_SEAMS = 'suggestSeams';
 
 // What a problem is about: an object on the canvas (or a seam) or a variable
 // by ID, a measurement by key, or nothing
@@ -1200,7 +1202,8 @@ class DesignApp {
   // The Tools commands the desktop has as buttons beside its tools, grouped as
   // its Tools menu, with Rotate, Mirror and Move Copy last; each group's first
   // is marked, for the line that parts it from the tools or the group before.
-  // They act on the selection, so they join Buttons, which nothing selected disables.
+  // Those that act on the selection join Buttons, which nothing selected
+  // disables; Suggest Seams, last, does not.
   private commandButtons(buttons: HTMLButtonElement[]): HTMLButtonElement[] {
     const made: HTMLButtonElement[] = [];
     let group: string | undefined;
@@ -1211,13 +1214,16 @@ class DesignApp {
       icon: string,
       inGroup: string,
       action: () => void,
+      needsSelection = true,
     ): void => {
       const button = iconButton(icon, caption, `${caption}: ${hint}`, action);
       button.classList.toggle('group-start', inGroup !== group);
       group = inGroup;
       button.dataset.command = name;
-      button.disabled = true;
-      buttons.push(button);
+      if (needsSelection) {
+        button.disabled = true;
+        buttons.push(button);
+      }
       made.push(button);
     };
     for (const command of this.tables.selectionCommands.filter((each) => each.button)) {
@@ -1238,6 +1244,19 @@ class DesignApp {
         },
       );
     }
+    // Last, as on the desktop: it looks at the whole pattern, not the selection
+    const suggest = this.tables.suggestSeams;
+    add(
+      SUGGEST_SEAMS,
+      suggest.caption,
+      suggest.hint,
+      suggest.icon,
+      SUGGEST_SEAMS,
+      () => {
+        this.run(this.canvas.suggestSeams());
+      },
+      false,
+    );
     return made;
   }
 

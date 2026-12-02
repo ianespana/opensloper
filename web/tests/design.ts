@@ -311,6 +311,24 @@ try {
   await page.click('#toolbar button[title="Fit everything in the window"]');
   await new Promise((resolve) => setTimeout(resolve, 500));
   assert.equal(await inkedPixels(page), inked, 'opened fitted to the window');
+  // Suggest Seams, enabled with nothing selected: the two pairs listed, none
+  // ticked, so Add Seams waits for one; the one ticked added as one undo step
+  // and selected, then undone
+  const openedStep = await bodyData(page, 'undo');
+  const suggestButton = '#tools button[data-command="suggestSeams"]';
+  assert.ok(!(await isDisabled(page, suggestButton)), 'Suggest Seams needs no selection');
+  await page.click(suggestButton);
+  await page.waitForSelector('.seams-dialog', { timeout: TIMEOUT_MS });
+  assert.equal(await page.$$eval('.seams-list input', (boxes) => boxes.length), 2, 'the pairs listed');
+  assert.ok(await isDisabled(page, '.seams-buttons button.default'), 'nothing ticked yet');
+  await page.click('.seams-list input');
+  await page.click('.seams-buttons button.default');
+  await waitForData(page, 'undo', 'Add seams');
+  assert.notEqual(await bodyData(page, 'selection'), '', 'the seam selected');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', openedStep);
+  await page.keyboard.press('Escape');
+  await waitForData(page, 'selection', '');
   // The Zoom tool's box, its clicks, and the zoom keys and buttons change the view; Fit puts it back
   const fitted = async (): Promise<void> => {
     await page.click('#toolbar button[title="Fit everything in the window"]');
@@ -907,10 +925,11 @@ try {
   await pressWithMod(page, 'z');
   await waitForData(page, 'undo', 'Add line');
   await clickAt(page, box, 130, 120);
-  // The Tools commands are also buttons beside the tools, as on the desktop
+  // The Tools commands are also buttons beside the tools, as on the desktop,
+  // Suggest Seams last
   assert.equal(
     await page.$$eval('#tools button[data-command]', (buttons) => buttons.length),
-    15,
+    16,
     "the desktop's buttons",
   );
   assert.ok(!(await isDisabled(page, '#tools button[data-command="arc"]')), 'something to act on');
