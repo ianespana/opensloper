@@ -46,22 +46,33 @@
       #update[hidden] {
         display: none;
       }
-      /* The tools, and beside them the Tools commands, as the desktop's toolbar down the left */
+      /* The tools, then the Tools commands, as the desktop's toolbar down the
+         left: one list, going on in another column when the window is too short */
       #tools {
-        display: flex;
-        gap: 2px;
+        display: grid;
+        grid-auto-flow: column;
+        /* As many rows as fit, which fitToolRows sets: auto-fill would take one row,
+           the width being worked out before the height */
+        grid-template-rows: repeat(var(--tool-rows, 1000), 30px);
+        align-content: start;
+        gap: 3px 2px;
+        min-height: 0;
         padding: 4px;
         border-right: 1px solid #d8d6cf;
         overflow-y: auto;
       }
-      .tool-column {
-        display: flex;
-        flex-direction: column;
-        gap: 2px;
+      #tools button {
+        position: relative;
+        height: 30px;
       }
-      .tool-divider {
-        margin: 3px 4px;
+      /* A line in the gap above each group of commands */
+      #tools button.group-start::before {
+        position: absolute;
+        top: -2px;
+        right: 4px;
+        left: 4px;
         border-top: 1px solid #d8d6cf;
+        content: '';
       }
       button {
         display: flex;

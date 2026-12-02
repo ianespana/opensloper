@@ -93,6 +93,24 @@ const NO_SUBJECT: ProblemSubject = { kind: 'none' };
 // The tools that draw edges, in the role the Draw as box gives
 const EDGE_TOOLS: ReadonlySet<string> = new Set(['line', 'curve', 'circle', 'rectangle']);
 
+// The height of a tool's button and the gap between them, as the page's style has them
+const TOOL_ROW_PX = 30;
+const TOOL_GAP_PX = 3;
+
+// The tools list down the left takes as many rows as its height holds, and
+// goes on in another column; a grid's auto-fill would not, its width being
+// worked out before its height
+function fitToolRows(list: HTMLElement): void {
+  const fit = (): void => {
+    const style = getComputedStyle(list);
+    const height = list.clientHeight - Number.parseFloat(style.paddingTop) - Number.parseFloat(style.paddingBottom);
+    const rows = Math.max(1, Math.floor((height + TOOL_GAP_PX) / (TOOL_ROW_PX + TOOL_GAP_PX)));
+    list.style.setProperty('--tool-rows', String(rows));
+  };
+  new ResizeObserver(fit).observe(list);
+  fit();
+}
+
 // A box over the Properties tab's rows, laid out as a row: its caption on
 // the left and the box on the right, as the desktop's choice rows
 function propertyBoxRow(caption: string, hint: string, box: HTMLSelectElement): HTMLElement {
@@ -617,9 +635,8 @@ class DesignApp {
       this.labelBox(),
       this.toolsSelect,
     );
-    const toolColumn = document.createElement('div');
-    toolColumn.className = 'tool-column';
-    toolsBar.append(toolColumn, this.commandColumn(selectionButtons));
+    // The tools, then the commands, in one list down the left that goes on in
+    // a second column when the window is too short for it
     for (const tool of tables.tools.filter((each) => this.canvas.hasTool(each.name))) {
       const button = iconButton(
         tool.icon,
@@ -630,8 +647,10 @@ class DesignApp {
         },
       );
       this.toolButtons.set(tool.name, button);
-      toolColumn.append(button);
+      toolsBar.append(button);
     }
+    toolsBar.append(...this.commandButtons(selectionButtons));
+    fitToolRows(toolsBar);
     openInput.addEventListener('change', () => {
       this.run(this.openFiles([...(openInput.files ?? [])].map((file) => ({ file, handle: undefined }))));
       openInput.value = '';
@@ -1179,11 +1198,11 @@ class DesignApp {
   }
 
   // The Tools commands the desktop has as buttons beside its tools, grouped as
-  // its Tools menu, with Rotate, Mirror and Move Copy last. They act on the
-  // selection, so they join Buttons, which nothing selected disables.
-  private commandColumn(buttons: HTMLButtonElement[]): HTMLElement {
-    const column = document.createElement('div');
-    column.className = 'tool-column';
+  // its Tools menu, with Rotate, Mirror and Move Copy last; each group's first
+  // is marked, for the line that parts it from the tools or the group before.
+  // They act on the selection, so they join Buttons, which nothing selected disables.
+  private commandButtons(buttons: HTMLButtonElement[]): HTMLButtonElement[] {
+    const made: HTMLButtonElement[] = [];
     let group: string | undefined;
     const add = (
       name: string,
@@ -1193,17 +1212,13 @@ class DesignApp {
       inGroup: string,
       action: () => void,
     ): void => {
-      if (group !== undefined && inGroup !== group) {
-        const divider = document.createElement('div');
-        divider.className = 'tool-divider';
-        column.append(divider);
-      }
-      group = inGroup;
       const button = iconButton(icon, caption, `${caption}: ${hint}`, action);
+      button.classList.toggle('group-start', inGroup !== group);
+      group = inGroup;
       button.dataset.command = name;
       button.disabled = true;
       buttons.push(button);
-      column.append(button);
+      made.push(button);
     };
     for (const command of this.tables.selectionCommands.filter((each) => each.button)) {
       add(command.name, command.caption, command.hint, command.icon, command.group, () => {
@@ -1223,7 +1238,7 @@ class DesignApp {
         },
       );
     }
-    return column;
+    return made;
   }
 
   // The View menu's commands for overlapping pieces, as a box that goes back
