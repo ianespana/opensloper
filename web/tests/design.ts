@@ -93,7 +93,10 @@ async function waitForBox(page: Page, selector: string, shown: boolean): Promise
 
 async function isDisabled(page: Page, selector: string): Promise<boolean> {
   return page.$eval(selector, (control) =>
-    control instanceof HTMLInputElement || control instanceof HTMLButtonElement || control instanceof HTMLSelectElement
+    control instanceof HTMLInputElement ||
+    control instanceof HTMLButtonElement ||
+    control instanceof HTMLSelectElement ||
+    control instanceof HTMLOptionElement
       ? control.disabled
       : false,
   );
@@ -329,6 +332,23 @@ try {
   await waitForData(page, 'undo', openedStep);
   await page.keyboard.press('Escape');
   await waitForData(page, 'selection', '');
+  // Convert Pattern Units, last in the Tools box, which stays usable with
+  // nothing selected while its commands on the selection are disabled; this
+  // pattern leaves no number open, so Convert can go at once
+  assert.ok(await isDisabled(page, '#selection-command option[value="toCurve"]'), 'nothing selected to change');
+  await page.select('#selection-command', 'convertUnits');
+  await page.waitForSelector('.convert-dialog', { timeout: TIMEOUT_MS });
+  assert.equal(
+    await page.$eval('#convert-units', (select) => (select instanceof HTMLSelectElement ? select.value : '')),
+    'cm',
+    'cm first, the pattern being in mm',
+  );
+  assert.ok(!(await isDisabled(page, '.convert-buttons button.default')), 'nothing open');
+  await page.click('.convert-buttons button.default');
+  await waitForData(page, 'undo', 'Convert pattern units');
+  await waitForStatus(page, 'Converted the pattern to cm');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', openedStep);
   // The Zoom tool's box, its clicks, and the zoom keys and buttons change the view; Fit puts it back
   const fitted = async (): Promise<void> => {
     await page.click('#toolbar button[title="Fit everything in the window"]');
@@ -880,7 +900,7 @@ try {
   await chooseTool(page, 'Select');
   await clickAt(page, box, 130, 120);
   await page.waitForFunction(() => /^\d+$/.test(document.body.dataset.selection ?? ''));
-  assert.ok(!(await isDisabled(page, '#selection-command')), 'an edge to change');
+  assert.ok(!(await isDisabled(page, '#selection-command option[value="toCurve"]')), 'an edge to change');
   assert.deepEqual(
     await page.$$eval('#selection-command optgroup', (groups) => groups.map((group) => group.getAttribute('label'))),
     ['Edge', 'Offset', 'Points', 'Markings', 'Transform', 'Edit'],

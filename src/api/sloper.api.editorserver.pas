@@ -33,7 +33,7 @@ uses
   SysUtils, fpjson, Sloper.API.Methods, Sloper.API.Server, Sloper.Document.PatternDocument, Sloper.Core.TextFields,
   Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.SelectionDrag, Sloper.Editor.PanelEdits,
   Sloper.Editor.SuggestionGrade, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
-  Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest;
+  Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest, Sloper.Core.UnitConvert;
 
 type
   TEditorApiServer = class(TApiServer)
@@ -126,6 +126,9 @@ type
     function DoSeamPick(Params: TJSONObject): TJSONData;
     function DoSeamMake(Params: TJSONObject): TJSONData;
     function DoSeamSuggestions: TJSONData;
+    function MarksParam(Params: TJSONObject): TUnitMarkArray;
+    function DoConvertPlan(Params: TJSONObject): TJSONData;
+    function DoConvertUnits(Params: TJSONObject): TJSONData;
     function DoAddSeams(Params: TJSONObject): TJSONData;
     function TransformPlaceParam(Params: TJSONObject): TTransformPlace;
     function DoTransformAim(Params: TJSONObject): TJSONData;
@@ -338,6 +341,19 @@ resourcestring
   rsEditorAddSeamsList = 'The pairs, each with `sideA` and `sideB` as editor_seam_suggestions gives them';
   rsEditorAddSeamsReturns = 'As editor_tool_click gives it, the new seams selected';
   rsEditorBadSuggestion = 'Each seam needs one edge on each side';
+  rsEditorConvertPlan = 'What Tools > Convert Pattern Units shows: the units to convert to, its texts, and a row for ' +
+    'each number the formulas leave open, with its role as the marks given settle it; changes nothing.';
+  rsEditorConvertPlanReturns = '`title`, `from`, `intro`, `rowsText` and `skippedText` (empty when no formula has an ' +
+    'error), the box''s texts; `targets`, each with `name` and `caption`; `roles`, the captions of open, length and ' +
+    'number; `convert`, the button''s caption; `rows`, each with `id`, `field`, `token`, `caption`, its object, field ' +
+    'and formula with the number in «», `role` (open, length or number) and `byHand`, true when a mark gives it; ' +
+    'and `ready`, true when no number is open';
+  rsEditorConvertMarks = 'The user''s marks: each with `id`, `field`, `token` and `role`, length or number';
+  rsEditorConvertUnits = 'Converts the pattern to another unit, the marks deciding the numbers left open, as one ' +
+    'undo step; refused while a number is open.';
+  rsEditorConvertUnitsTo = 'The unit to convert to';
+  rsEditorConvertUnitsReturns = 'As editor_tool_click gives it, with what was done in `message`';
+  rsEditorBadMark = 'Each mark needs `id`, `field`, `token` and `role`';
   rsEditorTransformAim = 'What a pointer at the place does while Rotate, Mirror or Move Copy is being placed on the ' +
     'canvas; changes nothing. Rotate takes the pivot, then turns the sources'' centre to face the pointer, snapping so a ' +
     'copied point lands on the line to another point or a copied straight edge lies along another, else to whole ' +
@@ -641,7 +657,8 @@ resourcestring
     'each with its `name`, `caption` and `hint`. `transforms`, Rotate, Mirror and Move Copy, placed with ' +
     'editor_transform_aim and editor_transform_click, each with its `name`, `caption`, `hint`, `message`, what to ' +
     'click first, and `icon`; all are on the desktop''s toolbar down the left. `suggestSeams`, Tools > Suggest Seams, ' +
-    'with its `caption`, `hint` and `icon`, run with editor_seam_suggestions and editor_add_seams.';
+    'with its `caption`, `hint` and `icon`, run with editor_seam_suggestions and editor_add_seams. `convertUnits`, ' +
+    'Tools > Convert Pattern Units, with its `caption` and `hint`, run with editor_convert_plan and editor_convert_units.';
 
 implementation
 
@@ -649,7 +666,7 @@ uses
   TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.DeleteInUse, Sloper.Editor.DeleteChoice, Sloper.Editor.EndGrips,
   Sloper.Core.Reconnect, Sloper.Core.EvalTypes, Sloper.Core.Draft,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Transform, Sloper.Core.PatternCheck, Sloper.Core.Materials,
-  Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Editor.Scene, Sloper.Editor.Completion, Sloper.Editor.ObjectList,
+  Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.Editor.UnitChoice, Sloper.Editor.Scene, Sloper.Editor.Completion, Sloper.Editor.ObjectList,
   Sloper.Editor.Suggestion, Sloper.Editor.Tools, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.Editor.ToolEdits, Sloper.Editor.PropertyText,
   Sloper.Core.Note, Sloper.Core.Stamp, Sloper.Core.Seam, Sloper.Core.Settings, Sloper.Core.Measurements, Sloper.Editor.PropertyRows,
   Sloper.Editor.FeatureForms, Sloper.Editor.MaterialList, Sloper.Core.Units, base64, Sloper.Core.PatternSources, Sloper.Core.Fragment,
@@ -803,6 +820,11 @@ begin
     AddApiMethod(Built, 'editor_seam_suggestions', rsEditorSeamSuggestions, rsEditorSeamSuggestionsReturns, True);
     AddApiMethod(Built, 'editor_add_seams', rsEditorAddSeams, rsEditorAddSeamsReturns);
     AddApiParam(Built, 'seams', apList, True, rsEditorAddSeamsList);
+    AddApiMethod(Built, 'editor_convert_plan', rsEditorConvertPlan, rsEditorConvertPlanReturns, True);
+    AddApiParam(Built, 'marks', apList, False, rsEditorConvertMarks);
+    AddApiMethod(Built, 'editor_convert_units', rsEditorConvertUnits, rsEditorConvertUnitsReturns);
+    AddApiParam(Built, 'units', apChoice, True, rsEditorConvertUnitsTo, string.Join(', ', MEASURE_UNIT_NAMES));
+    AddApiParam(Built, 'marks', apList, False, rsEditorConvertMarks);
     AddApiMethod(Built, 'editor_transform_aim', rsEditorTransformAim, rsEditorTransformAimReturns, True);
     AddTransformParams(Built);
     AddApiMethod(Built, 'editor_transform_click', rsEditorTransformClick, rsEditorTransformClickReturns);
@@ -3209,6 +3231,82 @@ begin
   Result := EditToJSON(AddSuggestedSeams(Document, Chosen));
 end;
 
+function TEditorApiServer.MarksParam(Params: TJSONObject): TUnitMarkArray;
+var
+  List: TJSONData;
+  Item: TJSONObject;
+  Mark: TUnitMark;
+  Index: integer;
+begin
+  Result := nil;
+  List := Params.Find('marks');
+  if not Assigned(List) or (List.JSONType = jtNull) then
+    Exit;
+  if List.JSONType <> jtArray then
+    raise EApiError.Create(RPC_INVALID_PARAMS, rsEditorBadMark);
+  for Index := 0 to List.Count - 1 do
+  begin
+    if List.Items[Index].JSONType <> jtObject then
+      raise EApiError.Create(RPC_INVALID_PARAMS, rsEditorBadMark);
+    Item := TJSONObject(List.Items[Index]);
+    Mark := Default(TUnitMark);
+    Mark.NodeKey := FindTarget(Item).Key;
+    if not GetJSONString(Item, 'field', Mark.FieldName) or not GetJSONInteger(Item, 'token', Mark.Token) or not Assigned(Item.Find('role')) then
+      raise EApiError.Create(RPC_INVALID_PARAMS, rsEditorBadMark);
+    Mark.IsLength := ChoiceParam(Item, 'role', [CONVERT_ROLE_NAMES[crLength], CONVERT_ROLE_NAMES[crNumber]]) = 0;
+    Insert(Mark, Result, Length(Result));
+  end;
+end;
+
+function TEditorApiServer.DoConvertPlan(Params: TJSONObject): TJSONData;
+var
+  Plan: TConvertPlan;
+  Answer: TJSONObject;
+  Targets, Roles, Rows: TJSONArray;
+  AUnit: TMeasureUnit;
+  Role: TConvertRole;
+  Row: TConvertRow;
+  Skipped: string;
+begin
+  Plan := PlanConversion(Document.Pattern, MarksParam(Params));
+  Skipped := '';
+  if Plan.Skipped > 0 then
+    Skipped := Format(rsConvertSkipped, [Plan.Skipped]);
+  Answer := TJSONObject.Create(['title', rsConvertTitle, 'from', ConvertFromText(Document.Pattern), 'intro', rsConvertIntro,
+    'rowsText', ConvertRowsText(Plan), 'skippedText', Skipped, 'convert', rsConvertButton, 'ready', Plan.Ready]);
+  try
+    Targets := TJSONArray.Create;
+    Answer.Add('targets', Targets);
+    for AUnit in ConvertTargets(Document.Pattern) do
+      Targets.Add(TJSONObject.Create(['name', MEASURE_UNIT_NAMES[AUnit], 'caption', CONVERT_UNIT_CAPTIONS[AUnit]]));
+    Roles := TJSONArray.Create;
+    Answer.Add('roles', Roles);
+    for Role := Low(TConvertRole) to High(TConvertRole) do
+      Roles.Add(CONVERT_ROLE_CAPTIONS[Role]);
+    Rows := TJSONArray.Create;
+    Answer.Add('rows', Rows);
+    for Row in Plan.Rows do
+      Rows.Add(TJSONObject.Create(['id', KeyToJSON(Row.Number.NodeKey), 'field', Row.Number.FieldName, 'token',
+        Row.Number.Token, 'caption', Row.Caption, 'role', CONVERT_ROLE_NAMES[Row.Role], 'byHand', Row.ByHand]));
+  except
+    FreeAndNil(Answer);
+    raise;
+  end;
+  Result := Answer;
+end;
+
+function TEditorApiServer.DoConvertUnits(Params: TJSONObject): TJSONData;
+var
+  ToUnits: TMeasureUnit;
+  Marks: TUnitMarkArray;
+begin
+  ToUnits := TMeasureUnit(ChoiceParam(Params, 'units', MEASURE_UNIT_NAMES));
+  Marks := MarksParam(Params);
+  if Document.ChangeOpen then
+    raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
+  Result := EditToJSON(ConvertUnitsStep(Document, ToUnits, Marks));
+end;
+
 function TEditorApiServer.TransformPlaceParam(Params: TJSONObject): TTransformPlace;
 var
   Data: TJSONData;
@@ -3508,6 +3606,8 @@ begin
     'editor_seam_make': Result := DoSeamMake(Params);
     'editor_seam_suggestions': Result := DoSeamSuggestions;
     'editor_add_seams': Result := DoAddSeams(Params);
+    'editor_convert_plan': Result := DoConvertPlan(Params);
+    'editor_convert_units': Result := DoConvertUnits(Params);
     'editor_transform_aim': Result := DoTransformAim(Params);
     'editor_transform_click': Result := DoTransformClick(Params);
     'editor_delete': Result := DoDelete(Params);
@@ -3559,7 +3659,8 @@ begin
     'editor_tables': Result := TJSONObject.Create(['tools', ToolsToJSON, 'commands', CommandsToJSON, 'shortcuts', ShortcutsToJSON(saDesign),
         'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON, 'transforms', TransformsToJSON,
         'pieceViews', PieceViewsToJSON, 'suggestSeams', TJSONObject.Create(['caption', rsIconSuggestSeams, 'hint',
-        rsIconSuggestSeamsText, 'icon', APP_ICON_NAMES[aiSuggestSeams]])]);
+        rsIconSuggestSeamsText, 'icon', APP_ICON_NAMES[aiSuggestSeams]]), 'convertUnits', TJSONObject.Create(['caption',
+        rsConvertMenu, 'hint', rsConvertHint])]);
     else
       if StartsStr(PUBLISH_PREFIX, Method) then
       begin

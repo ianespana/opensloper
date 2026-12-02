@@ -112,7 +112,8 @@ are fine, as in `Hem.length / 10cm` or `atan2(5cm, Hem.length)`.
 
 Tools → Convert Pattern Units… changes a pattern's unit. It rewrites only the
 numbers that are lengths, not counts, ratios or angles, and asks about any
-number it cannot tell, such as `400 * 2`.
+number it cannot tell, such as `400 * 2`. In the web app it is the last item
+in the *Tools…* box.
 
 ## When something goes wrong
 

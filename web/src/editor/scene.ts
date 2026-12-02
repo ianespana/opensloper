@@ -232,6 +232,8 @@ export interface Tables {
   pieceViews: PieceViewInfo[];
   // Tools > Suggest Seams (editor_seam_suggestions)
   suggestSeams: CommandInfo;
+  // Tools > Convert Pattern Units (editor_convert_plan), with no icon
+  convertUnits: CommandInfo;
   // Each command's keys, as undo gives Mod+Z
   shortcuts: Map<string, string>;
 }
@@ -410,6 +412,7 @@ export function parseTables(result: JsonRecord): Tables {
       icon: stringField(record, 'icon') ?? '',
     })),
     suggestSeams: commandInfo(isRecord(result.suggestSeams) ? result.suggestSeams : {}),
+    convertUnits: commandInfo(isRecord(result.convertUnits) ? result.convertUnits : {}),
     pieceViews: recordsField(result, 'pieceViews').map((record) => ({
       name: stringField(record, 'name') ?? '',
       caption: stringField(record, 'caption') ?? '',

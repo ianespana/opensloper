@@ -53,7 +53,7 @@ A small recursive-descent parser of our own (`Sloper.Core.Formula`, on `Sloper.C
 
 **Unit suffixes.** `400mm`, `1.5cm` or `2in` keep their meaning in any pattern and are never rewritten by a conversion. **A unit where none belongs is refused** (`Sloper.Core.UnitCheck`): a suffixed length in an angle or plain-number field (`45mm`), inside `sin` and the like, or added to a plain number. A formula's power of length is worked out from what is certain (suffixed numbers, measurements, length properties); only formulas with a suffix are judged, and loading a file does not check.
 
-**Converting a pattern** (Tools → Convert Pattern Units…, `Sloper.Core.UnitConvert`) rewrites only lengths (`400` mm → `15.75` in), so each plain number's power of length must be known: the field fixes the result's power (`FieldUnitKind`), and the expression tree gives linear equations between the unknowns, solved by Gauss–Jordan elimination. Numbers still open (`400 * 2` in a length field) are listed for the user to choose. One undo step; geometry moves only by rounding.
+**Converting a pattern** (Tools → Convert Pattern Units…, `Sloper.Core.UnitConvert`) rewrites only lengths (`400` mm → `15.75` in), so each plain number's power of length must be known: the field fixes the result's power (`FieldUnitKind`), and the expression tree gives linear equations between the unknowns, solved by Gauss–Jordan elimination. Numbers still open (`400 * 2` in a length field) are listed for the user to choose; the rows, their captions and what the marks settle are `Sloper.Editor.UnitChoice`'s, shared with the web. One undo step; geometry moves only by rounding.
 
 ## Operations
 

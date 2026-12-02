@@ -85,6 +85,18 @@ const DEFAULT_FILE_NAME = 'pattern.sloper';
 const TRANSFORM_PREFIX = 'transform:';
 // The Suggest Seams button's command, in a group of its own
 const SUGGEST_SEAMS = 'suggestSeams';
+// The Tools box's item for Convert Pattern Units, which needs no selection
+const CONVERT_UNITS = 'convertUnits';
+
+// The Tools box's commands on the selection are disabled while nothing is
+// selected; the box stays usable for Convert Pattern Units
+function showToolsBox(box: HTMLSelectElement, hasSelection: boolean): void {
+  for (const option of box.options) {
+    if (option.value !== '' && option.value !== CONVERT_UNITS) {
+      option.disabled = !hasSelection;
+    }
+  }
+}
 
 // What a problem is about: an object on the canvas (or a seam) or a variable
 // by ID, a measurement by key, or nothing
@@ -346,7 +358,7 @@ class DesignApp {
         for (const button of selectionButtons) {
           button.disabled = ids.length === 0;
         }
-        toolsSelect.disabled = ids.length === 0;
+        showToolsBox(toolsSelect, ids.length > 0);
         this.selected = [...ids];
         this.showBoxes();
         this.objects.showSelection(ids);
@@ -1152,7 +1164,6 @@ class DesignApp {
     const box = document.createElement('select');
     box.id = 'selection-command';
     box.title = STRINGS.toolsBoxHint;
-    box.disabled = true;
     box.add(new Option(STRINGS.toolsBox, '', true, true));
     const groups = new Map<string, HTMLOptGroupElement>();
     for (const command of this.tables.selectionCommands) {
@@ -1185,10 +1196,17 @@ class DesignApp {
         transformGroup.insertBefore(option, before);
       }
     }
+    // Last, as on the desktop's Tools menu: it acts on the whole pattern
+    const convert = new Option(this.tables.convertUnits.caption, CONVERT_UNITS);
+    convert.title = this.tables.convertUnits.hint;
+    box.add(convert);
+    showToolsBox(box, false);
     box.addEventListener('change', () => {
       const command = box.value;
       box.value = '';
-      if (command.startsWith(TRANSFORM_PREFIX)) {
+      if (command === CONVERT_UNITS) {
+        this.run(this.canvas.convertUnits());
+      } else if (command.startsWith(TRANSFORM_PREFIX)) {
         // Placed over the select tool, which it goes back to, as on the desktop
         this.useTool(SELECT_TOOL);
         this.canvas.startTransform(command.slice(TRANSFORM_PREFIX.length));
