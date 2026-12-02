@@ -325,7 +325,7 @@ resourcestring
   rsIconRemoveMarkingText = 'Take the selected marking off its piece';
   rsIconRotateText = 'Copies of the selection turned about a point, which follow it';
   rsIconMirrorText = 'Copies of the selection reflected in a line, which follow it';
-  rsIconMoveText = 'Copies of the selection moved aside, which follow it';
+  rsIconMoveText = 'Copies of the selection moved from one point to another, which follow it';
   rsIconSuggestSeamsText = 'List edges of different pieces that look sewn together, to make seams';
   rsIconSuggestFormulaText = 'Beside a formula: formulas that give its value, from the measurements';
   rsIconNewSetFileText = 'Start a measurement set';

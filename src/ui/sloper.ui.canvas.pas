@@ -34,7 +34,7 @@ uses
   Sloper.Core.PatternCheck, Sloper.Document.PatternDocument, Sloper.Editor.View, Sloper.Editor.Snap,
   Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.Editor.SelectionDrag, Sloper.Editor.PieceView,
   Sloper.UI.PatternPainter, Sloper.UI.CanvasTools,
-  Sloper.Editor.EndGrips, Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Core.Stamp;
+  Sloper.Editor.EndGrips, Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Editor.TransformPlace, Sloper.Core.Stamp;
 
 type
   TCursorMoveEvent = procedure(Sender: TObject; const ModelPos: TVec2) of object;
@@ -105,13 +105,13 @@ type
     FHorzBar, FVertBar: TScrollBar;
     // A thumb is being dragged, so its bar is left alone until it lets go
     FThumbHeld: boolean;
-    // A transform waiting for its pivot or axis to be clicked
+    // A Rotate, Mirror or Move Copy being placed, what is picked so far, and
+    // what the pointer would do now (#49)
     FPicking: boolean;
-    FPickKind: TTransformKind;
-    FPickSources: TStringArray;
+    FPlace: TTransformPlace;
+    FAim: TTransformAim;
     // The document's generation, which changes when another pattern is opened
     FGeneration: integer;
-    FPickFirst: string;
     FOnToolChange: TNotifyEvent;
     FOnCursorMove: TCursorMoveEvent;
     FOnCursorLeave: TNotifyEvent;
@@ -151,9 +151,9 @@ type
     function IsSelected(const Key: string): boolean;
     procedure SetSelection(const Keys: TStringArray);
     procedure StoreView;
-    procedure PickHere(X, Y: integer);
+    procedure PickHere(X, Y: integer; Shift: TShiftState);
+    procedure AimAt(X, Y: integer; Shift: TShiftState);
     procedure EndPicking;
-    procedure MakeTransform(const Spec: TTransformSpec);
     procedure RevealCopies(const TransformKey: string; const Sources: TStringArray);
     procedure ToggleSelected(const Key: string);
     procedure SelectBox(X, Y: integer; Adding: boolean);
@@ -214,8 +214,8 @@ type
     // Brings the selection into view at the current zoom
     procedure RevealSelection;
     procedure ZoomToSelection;
-    // Copies the selection with a transform: Move at once, Rotate and Mirror
-    // once a pivot or axis has been clicked
+    // Copies the selection with a transform, placed by clicks on the canvas
+    // with a ghost of the copies following the pointer
     procedure StartTransform(Kind: TTransformKind);
     // An arc about the selected point
     procedure AddArcHere;
@@ -321,11 +321,6 @@ type
   end;
 
 resourcestring
-  rsCanvasPickPivot = 'Rotate Copy: click the point to turn about; Escape cancels';
-  rsCanvasPickAxis = 'Mirror Copy: click a straight edge, or the first of two points; Escape cancels';
-  rsCanvasPickSecond = 'Mirror Copy: click the second point; Escape cancels';
-  rsCanvasPickPoint = 'Click a point';
-  rsCanvasPickEdge = 'Click a straight edge or a point';
   rsCanvasNothingSelected = 'Select the points and edges to copy first';
   rsCanvasHover = '%s: %s';
   rsCanvasPickItem = '%s (%s)';
@@ -492,7 +487,8 @@ begin
     else
     begin
       // An undo can take what a transform was to copy
-      if FPicking and not (AllExist(FPickSources) and ((FPickFirst = '') or AllExist([FPickFirst]))) then
+      if FPicking and not (AllExist(FPlace.Sources) and ((FPlace.PointKey = '') or AllExist([FPlace.PointKey])) and
+        ((FPlace.BaseKey = '') or AllExist([FPlace.BaseKey]))) then
         EndPicking;
       ActiveTool.ObjectsReplaced;
     end;
@@ -1008,9 +1004,11 @@ end;
 
 procedure TPatternCanvas.EndPicking;
 begin
+  if FPicking then
+    Invalidate;
   FPicking := False;
-  FPickFirst := '';
-  FPickSources := nil;
+  FPlace := Default(TTransformPlace);
+  FAim := Default(TTransformAim);
   if FTool = ctSelect then
     Cursor := crDefault;
 end;
@@ -1130,8 +1128,6 @@ begin
 end;
 
 procedure TPatternCanvas.StartTransform(Kind: TTransformKind);
-var
-  Spec: TTransformSpec;
 begin
   if not Assigned(FDocument) then
     Exit;
@@ -1140,37 +1136,11 @@ begin
     ShowMessageText(rsCanvasNothingSelected);
     Exit;
   end;
-  if Kind = tkMove then
-  begin
-    Spec := Default(TTransformSpec);
-    Spec.Kind := tkMove;
-    Spec.Sources := Copy(FSelection);
-    // Beside the originals, so the copies show at once
-    Spec.DX := MoveAsideText(FDocument.Pattern, FSelection);
-    Spec.DY := '0';
-    MakeTransform(Spec);
-    Exit;
-  end;
-  FPicking := True;
-  FPickKind := Kind;
-  FPickFirst := '';
-  FPickSources := Copy(FSelection);
-  Cursor := crCross;
-  if Kind = tkRotate then
-    ShowMessageText(rsCanvasPickPivot)
-  else
-    ShowMessageText(rsCanvasPickAxis);
-end;
-
-procedure TPatternCanvas.MakeTransform(const Spec: TTransformSpec);
-var
-  Edit: TSelectionEdit;
-begin
   EndPicking;
-  Edit := AddTransform(FDocument, Spec);
-  ApplyEdit(Edit);
-  if Edit.Done and (Length(Edit.Selection) = 1) then
-    RevealCopies(Edit.Selection[0], Spec.Sources);
+  FPicking := True;
+  FPlace := StartTransformPlace(Kind, FSelection);
+  Cursor := crCross;
+  ShowMessageText(TransformStartMessage(Kind));
 end;
 
 // Brings the sources and their new copies into view, zooming out if they do
@@ -1193,52 +1163,41 @@ begin
   Invalidate;
 end;
 
-procedure TPatternCanvas.PickHere(X, Y: integer);
+// Ctrl turns snapping off, Shift turns in steps of 15 degrees
+procedure TPatternCanvas.PickHere(X, Y: integer; Shift: TShiftState);
 var
-  At: TVec2;
-  Point: TPointObject;
-  Edge: TEdgeObject;
-  Spec: TTransformSpec;
+  Edit: TSelectionEdit;
+  Message: string;
+  Sources: TStringArray;
 begin
-  At := ModelAt(X, Y);
-  Point := PointAt(FDocument.Pattern, At, FView.PixelsToMM(POINT_HIT_RADIUS));
-  Spec := Default(TTransformSpec);
-  Spec.Kind := FPickKind;
-  Spec.Sources := FPickSources;
-  if FPickKind = tkRotate then
-  begin
-    if not Assigned(Point) then
+  Sources := FPlace.Sources;
+  case TransformClick(FDocument, FPlace, ModelAt(X, Y), FView.PixelsToMM(SNAP_RADIUS), ssModifier in Shift, ssShift in Shift,
+      Edit, Message) of
+    tcMade:
     begin
-      ShowMessageText(rsCanvasPickPoint);
-      Exit;
+      EndPicking;
+      // The aim's message goes; the edit's own, if any, takes its place
+      ShowMessageText('');
+      ApplyEdit(Edit);
+      if Edit.Done and (Length(Edit.Selection) = 1) then
+        RevealCopies(Edit.Selection[0], Sources);
     end;
-    Spec.Pivot := Point.Key;
-    Spec.Angle := '0';
-    MakeTransform(Spec);
-  end
-  else if Assigned(Point) then
-  begin
-    if FPickFirst = '' then
+    tcPicked:
     begin
-      FPickFirst := Point.Key;
-      ShowMessageText(rsCanvasPickSecond);
-      Exit;
+      ShowMessageText(Message);
+      AimAt(X, Y, Shift);
     end;
-    Spec.AxisA := FPickFirst;
-    Spec.AxisB := Point.Key;
-    MakeTransform(Spec);
-  end
-  else
-  begin
-    Edge := EdgeAt(FDocument.Pattern, At, FView.PixelsToMM(EDGE_HIT_RADIUS));
-    if not Assigned(Edge) then
-    begin
-      ShowMessageText(rsCanvasPickEdge);
-      Exit;
-    end;
-    Spec.AxisEdge := Edge.Key;
-    MakeTransform(Spec);
+    else
+      ShowMessageText(Message);
   end;
+end;
+
+procedure TPatternCanvas.AimAt(X, Y: integer; Shift: TShiftState);
+begin
+  FAim := TransformAim(FDocument.Pattern, FPlace, ModelAt(X, Y), FView.PixelsToMM(SNAP_RADIUS), ssModifier in Shift,
+    ssShift in Shift);
+  ShowMessageText(FAim.Message);
+  Invalidate;
 end;
 
 { Drawing tools }
@@ -1380,7 +1339,8 @@ function TPatternCanvas.ShownLabelKeys: TStringArray;
 begin
   Result := nil;
   if Assigned(FDocument) then
-    Result := LabelKeys(FDocument.Pattern, ShownLabelMode, FSelection, FHoverKey, Concat(ActiveTool.LabelKeys, FExtraLabelKeys));
+    Result := LabelKeys(FDocument.Pattern, ShownLabelMode, FSelection, FHoverKey, Concat(ActiveTool.LabelKeys, FExtraLabelKeys,
+      FAim.Keys));
 end;
 
 procedure TPatternCanvas.SetExtraLabelKeys(const Keys: TStringArray);
@@ -1464,7 +1424,7 @@ begin
   if FPicking then
   begin
     if Button = mbLeft then
-      PickHere(X, Y);
+      PickHere(X, Y, Shift);
     Exit;
   end;
   // The zoom tool's box is the select tool's, with nothing under it to drag
@@ -1549,6 +1509,8 @@ begin
   inherited MouseMove(Shift, X, Y);
   if Assigned(FOnCursorMove) then
     FOnCursorMove(Self, ModelAt(X, Y));
+  if FPicking and (FInput.Mode = cmIdle) and Assigned(FDocument) then
+    AimAt(X, Y, Shift);
   case FInput.Mode of
     cmPanning:
     begin
@@ -2010,6 +1972,8 @@ begin
     end;
     FPainter.DrawLabels(ShownLabelKeys);
     ActiveTool.Paint(FPainter);
+    if FPicking then
+      FPainter.DrawTransformGhost(FAim.Lines, FAim.Points, FAim.HasMark, FAim.Mark);
     if FTipDragging and FTipSnapShown then
       FPainter.DrawSnap(FTipSnap, spNone, FTipSnap.Position);
     if FGripDragging then

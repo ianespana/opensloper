@@ -142,21 +142,37 @@ To round a second corner on the same edge, select the part that is left.
 
 Tools → Transform makes copies of the selected points and edges that are
 turned, mirrored or moved, and that follow their sources when the pattern
-changes. Each leaves the sources where they are:
+changes. Each leaves the sources where they are. After choosing one, you
+place the copies with clicks on the canvas. A dashed ghost of the copies
+follows the pointer, and the status bar gives the value a click would set:
 
-| Command | After choosing it | Used for |
+| Command | Clicks | Used for |
 | --- | --- | --- |
-| Rotate Copy… | Click the point to turn about | Moving a dart, slash and spread |
-| Mirror Copy… | Click a straight edge, or two points on the line to reflect in | Making a half whole |
-| Move Copy… | Nothing: the copies start just to the right of the sources | Moving a section aside to develop it: facings, yokes, pockets |
+| Rotate Copy… | The point to turn about, then where to turn to | Moving a dart, slash and spread |
+| Mirror Copy… | A straight edge, or two points on the line to reflect in | Making a half whole |
+| Move Copy… | The point to move from, then where it goes | Moving a section aside to develop it: facings, yokes, pockets |
+
+- **Rotate** turns the copies so the middle of the sources faces the pointer.
+  - It snaps so a copied point lands on the line from the pivot to another
+    point, as when closing a dart onto its other leg. The status bar names
+    both points.
+  - It also snaps so a copied straight edge lies along another straight edge.
+  - Otherwise it turns in whole degrees. Hold ++shift++ for steps of 15°.
+- **Move** snaps to points, edges and crossings as the drawing tools do.
+  - Moving from one point onto another writes **Across** and **Down** as
+    formulas, `C.x - B.x` and `C.y - B.y`, so the copies follow both points.
+  - Click the point to move from a second time to put the copies beside the
+    sources: **Across** is then their width and a 20 mm gap, rounded up.
+- Hold ++ctrl++ to turn snapping off.
+- ++escape++ gives up, changing nothing.
 
 The transform is selected when it is made, and the view moves, zooming out if
-it must, to show the sources and the copies. A rotation starts with no turn:
-type its **Angle** in the properties. A move starts with **Across** set to the
-sources' width and a 20 mm gap, rounded up to a round number in the pattern's
-unit, so the copies sit beside them; change **Across** and **Down** to put them
-where you want. Both take formulas. A dart's angle, for example, is the
-difference between its legs' angles, `Dart_leg_2.angle - Dart_leg_1.angle`.
+it must, to show the sources and the copies. Its **Angle**, **Across** and
+**Down** can be changed in the properties afterwards, and take formulas. A
+dart's angle, for example, is the difference between its legs' angles,
+`Dart_leg_2.angle - Dart_leg_1.angle`.
+
+In the web app, the three commands are in the Tools box.
 
 The copies are named after their sources with a suffix, such as `A_r1`.
 Copied points are drawn as diamonds rather than dots. Hover over or select a

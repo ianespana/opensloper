@@ -27,6 +27,8 @@ function seamTool() {
     showMessage: () => undefined,
     showToolObjects: () => undefined,
     showSeamSides: (sideA) => shown.push(sideA),
+    showTransformGhost: () => undefined,
+    transformDone: () => undefined,
     showBox: () => undefined,
     zoomStep: () => undefined,
     zoomToBox: () => undefined,

@@ -75,6 +75,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | --- | --- |
 | `editor_tool_snap`, `editor_tool_click` | A tool's snap and click (`ToolEdits`) |
 | `editor_seam_pick`, `editor_seam_make` | The Seam tool |
+| `editor_transform_aim`, `editor_transform_click` | Rotate, Mirror and Move Copy placed on the canvas, the gesture so far passed back on each call (`Sloper.Editor.TransformPlace`); `editor_tables`' `transforms` put them in the *Tools…* box |
 | `editor_delete` | The Delete key (`DeleteSelection`). Refused, with the reason, while another object uses one deleted, unless `inUse` says what to do |
 | `editor_edge_double_click` | A double-click on the selected edge: a node on a curve, or a straight edge split there (`EditEdgeAtPlace`) |
 | `editor_delete_plan` | What the delete box says (`DeleteChoice`), for objects or a variable; changes nothing |

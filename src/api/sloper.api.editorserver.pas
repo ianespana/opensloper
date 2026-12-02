@@ -32,7 +32,8 @@ interface
 uses
   SysUtils, fpjson, Sloper.API.Methods, Sloper.API.Server, Sloper.Document.PatternDocument, Sloper.Core.TextFields,
   Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.SelectionDrag, Sloper.Editor.PanelEdits,
-  Sloper.Editor.SuggestionGrade, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer;
+  Sloper.Editor.SuggestionGrade, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
+  Sloper.Editor.TransformPlace;
 
 type
   TEditorApiServer = class(TApiServer)
@@ -124,6 +125,9 @@ type
     function DoLabelKeys(Params: TJSONObject): TJSONData;
     function DoSeamPick(Params: TJSONObject): TJSONData;
     function DoSeamMake(Params: TJSONObject): TJSONData;
+    function TransformPlaceParam(Params: TJSONObject): TTransformPlace;
+    function DoTransformAim(Params: TJSONObject): TJSONData;
+    function DoTransformClick(Params: TJSONObject): TJSONData;
     function DoDelete(Params: TJSONObject): TJSONData;
     function DoDeletePlan(Params: TJSONObject): TJSONData;
     function DoEdgeDoubleClick(Params: TJSONObject): TJSONData;
@@ -324,6 +328,24 @@ resourcestring
   rsEditorSeamPickReturns = '`picked`, false when there was no edge there; `sideA` and `sideB` as they now are; ' +
     '`lines`, each side''s edges as flat lists x, y, x, y to draw; `message`, the progress or why nothing was picked';
   rsEditorSeamMake = 'Makes the seam between the sides picked, as one undo step.';
+  rsEditorTransformAim = 'What a pointer at the place does while Rotate, Mirror or Move Copy is being placed on the ' +
+    'canvas; changes nothing. Rotate takes the pivot, then turns the sources'' centre to face the pointer, snapping so a ' +
+    'copied point lands on the line to another point or a copied straight edge lies along another, else to whole ' +
+    'degrees (15 with `coarse`). Move takes a base, then moves it to the pointer; a point there gives formulas that ' +
+    'follow both, and the base again puts the copies beside the sources. Mirror takes a straight edge, or two points.';
+  rsEditorTransformAimReturns = '`ready`, true when a click there makes the copies; `message` for the status bar; ' +
+    '`lines`, the copied edges as flat lists x, y, x, y; `points`, the copied points as one flat list; `mark`, where ' +
+    'the pointer snapped (`x`, `y`), or null; `objects`, the IDs the gesture is working with, to label';
+  rsEditorTransformClick = 'A click while Rotate, Mirror or Move Copy is being placed: picks the pivot, base or axis ' +
+    'point, or makes the copies as one undo step.';
+  rsEditorTransformClickReturns = '`result`: picked, made or missed; `point` and `base`, the gesture so far, to pass ' +
+    'back; `message`; once made, `done` and `select` as editor_tool_click gives them';
+  rsEditorTransformKind = 'rotate, mirror or move';
+  rsEditorTransformSources = 'The objects to copy, the selection when the command was chosen';
+  rsEditorTransformPoint = 'Rotate''s pivot, or Mirror''s first axis point, once picked';
+  rsEditorTransformBase = 'Move''s base once picked: `x`, `y`, and `point`, the point it snapped to, if any';
+  rsEditorTransformNoSnap = 'Snapping off (Ctrl, or Cmd on macOS)';
+  rsEditorTransformCoarse = 'Turn in steps of 15 degrees (Shift)';
   rsEditorSeamMakeReturns = 'As editor_tool_click gives it';
   rsEditorDelete = 'Deletes the selected objects, as the Delete key on the canvas, as one undo step; refused, changing ' +
     'nothing, while another object uses one of them, unless `inUse` says what to do.';
@@ -607,7 +629,9 @@ resourcestring
     'each with its `name`, `caption` and `hint`, what to select. `selectionCommands`, what editor_selection_command runs, ' +
     'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, empty for Tools itself, and `hint`, what it does. `pieceViews`, what editor_piece_view runs, '
     +
-    'each with its `name`, `caption` and `hint`.';
+    'each with its `name`, `caption` and `hint`. `transforms`, Rotate, Mirror and Move Copy, placed with ' +
+    'editor_transform_aim and editor_transform_click, each with its `name`, `caption`, `hint` and `message`, what to ' +
+    'click first.';
 
 implementation
 
@@ -653,6 +677,20 @@ const
 
 var
   Built: TApiMethodArray = nil;
+
+// What editor_transform_aim and editor_transform_click both take
+procedure AddTransformParams(var Methods: TApiMethodArray);
+begin
+  AddApiParam(Methods, 'kind', apChoice, True, rsEditorTransformKind, string.Join(', ', TRANSFORM_KIND_NAMES));
+  AddApiParam(Methods, 'sources', apReferences, True, rsEditorTransformSources);
+  AddApiParam(Methods, 'point', apReference, False, rsEditorTransformPoint);
+  AddApiParam(Methods, 'base', apGroup, False, rsEditorTransformBase);
+  AddApiParam(Methods, 'x', apNumber, True, rsEditorX);
+  AddApiParam(Methods, 'y', apNumber, True, rsEditorY);
+  AddApiParam(Methods, 'radius', apNumber, True, rsEditorRadius);
+  AddApiParam(Methods, 'noSnap', apFlag, False, rsEditorTransformNoSnap);
+  AddApiParam(Methods, 'coarse', apFlag, False, rsEditorTransformCoarse);
+end;
 
 function EditorMethods: TApiMethodArray;
 begin
@@ -752,6 +790,10 @@ begin
     AddApiMethod(Built, 'editor_seam_make', rsEditorSeamMake, rsEditorSeamMakeReturns);
     AddApiParam(Built, 'sideA', apList, True, rsEditorSideA);
     AddApiParam(Built, 'sideB', apList, True, rsEditorSideB);
+    AddApiMethod(Built, 'editor_transform_aim', rsEditorTransformAim, rsEditorTransformAimReturns, True);
+    AddTransformParams(Built);
+    AddApiMethod(Built, 'editor_transform_click', rsEditorTransformClick, rsEditorTransformClickReturns);
+    AddTransformParams(Built);
     AddApiMethod(Built, 'editor_delete', rsEditorDelete, rsEditorDeleteReturns);
     AddApiParam(Built, 'selection', apReferences, True, rsEditorDeleteSelection);
     AddApiParam(Built, 'inUse', apChoice, False, rsEditorDeleteInUse, string.Join(', ', IN_USE_CHOICE_NAMES));
@@ -2914,6 +2956,22 @@ begin
       'group', SelectionCommandGroup(Command), 'hint', SelectionCommandHint(Command)]));
 end;
 
+// Rotate, Mirror and Move Copy, for the web editor's Tools box
+function TransformsToJSON: TJSONArray;
+
+  procedure Add(Kind: TTransformKind; const Caption, Hint: string);
+  begin
+    Result.Add(TJSONObject.Create(['name', TRANSFORM_KIND_NAMES[Kind], 'caption', Caption, 'hint', Hint, 'message',
+      TransformStartMessage(Kind)]));
+  end;
+
+begin
+  Result := TJSONArray.Create;
+  Add(tkRotate, rsIconRotate, rsIconRotateText);
+  Add(tkMirror, rsIconMirror, rsIconMirrorText);
+  Add(tkMove, rsIconMove, rsIconMoveText);
+end;
+
 // The View menu's commands on pieces, for the web editor's box
 function PieceViewsToJSON: TJSONArray;
 var
@@ -3079,6 +3137,107 @@ begin
   if Document.ChangeOpen then
     raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
   Result := EditToJSON(AddSeamFromSides(Document, SideA, SideB));
+end;
+
+function TEditorApiServer.TransformPlaceParam(Params: TJSONObject): TTransformPlace;
+var
+  Data: TJSONData;
+  Base: TJSONObject;
+begin
+  Result := StartTransformPlace(TTransformKind(ChoiceParam(Params, 'kind', TRANSFORM_KIND_NAMES)), KeysParam(Params, 'sources'));
+  if Assigned(Params.Find('point')) and (Params.Find('point').JSONType <> jtNull) then
+    Result.PointKey := Reference(Params, 'point', False);
+  Data := Params.Find('base');
+  if not Assigned(Data) or (Data.JSONType = jtNull) then
+    Exit;
+  if Data.JSONType <> jtObject then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['base']));
+  Base := TJSONObject(Data);
+  Result.HasBase := True;
+  Result.Base := PlaceOf(Base);
+  if Assigned(Base.Find('point')) and (Base.Find('point').JSONType <> jtNull) then
+    Result.BaseKey := Reference(Base, 'point', False);
+end;
+
+// The gesture so far, as the next call takes it back
+procedure AddTransformPlace(Answer: TJSONObject; const Place: TTransformPlace);
+var
+  Base: TJSONObject;
+begin
+  if Place.PointKey = '' then
+    Answer.Add('point', TJSONNull.Create)
+  else
+    Answer.Add('point', KeyToJSON(Place.PointKey));
+  if not Place.HasBase then
+  begin
+    Answer.Add('base', TJSONNull.Create);
+    Exit;
+  end;
+  Base := TJSONObject.Create(['x', ReportFloat(Place.Base.X), 'y', ReportFloat(Place.Base.Y)]);
+  if Place.BaseKey = '' then
+    Base.Add('point', TJSONNull.Create)
+  else
+    Base.Add('point', KeyToJSON(Place.BaseKey));
+  Answer.Add('base', Base);
+end;
+
+function TEditorApiServer.DoTransformAim(Params: TJSONObject): TJSONData;
+var
+  Aim: TTransformAim;
+  Line: TVec2Array;
+  Lines, Points: TJSONArray;
+  Point: TVec2;
+  Answer: TJSONObject;
+begin
+  Aim := TransformAim(Document.Pattern, TransformPlaceParam(Params), Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y')),
+    RequireNumber(Params, 'radius'), BooleanParam(Params, 'noSnap'), BooleanParam(Params, 'coarse'));
+  Answer := TJSONObject.Create(['ready', Aim.Ready, 'message', Aim.Message]);
+  try
+    Lines := TJSONArray.Create;
+    Answer.Add('lines', Lines);
+    for Line in Aim.Lines do
+      Lines.Add(LineToJSON(Line));
+    Points := TJSONArray.Create;
+    Answer.Add('points', Points);
+    for Point in Aim.Points do
+    begin
+      Points.Add(ReportFloat(Point.X));
+      Points.Add(ReportFloat(Point.Y));
+    end;
+    if Aim.HasMark then
+      Answer.Add('mark', TJSONObject.Create(['x', ReportFloat(Aim.Mark.X), 'y', ReportFloat(Aim.Mark.Y)]))
+    else
+      Answer.Add('mark', TJSONNull.Create);
+    Answer.Add('objects', KeysToJSON(Aim.Keys));
+    Result := Answer;
+  except
+    FreeAndNil(Answer);
+    raise;
+  end;
+end;
+
+function TEditorApiServer.DoTransformClick(Params: TJSONObject): TJSONData;
+const
+  RESULT_NAMES: array[TTransformClickResult] of string = ('picked', 'made', 'missed');
+var
+  Place: TTransformPlace;
+  Edit: TSelectionEdit;
+  Message: string;
+  Outcome: TTransformClickResult;
+  Answer: TJSONObject;
+begin
+  if Document.ChangeOpen then
+    raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
+  Place := TransformPlaceParam(Params);
+  Outcome := TransformClick(Document, Place, Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y')),
+    RequireNumber(Params, 'radius'), BooleanParam(Params, 'noSnap'), BooleanParam(Params, 'coarse'), Edit, Message);
+  if Outcome = tcMade then
+    Answer := EditToJSON(Edit)
+  else
+    Answer := TJSONObject.Create(['done', False, 'message', Message, 'select', TJSONNull.Create]);
+  Answer.Add('result', RESULT_NAMES[Outcome]);
+  AddTransformPlace(Answer, Place);
+  Result := Answer;
 end;
 
 function TEditorApiServer.DoImportStamp(Params: TJSONObject): TJSONData;
@@ -3277,6 +3436,8 @@ begin
     'editor_label_keys': Result := DoLabelKeys(Params);
     'editor_seam_pick': Result := DoSeamPick(Params);
     'editor_seam_make': Result := DoSeamMake(Params);
+    'editor_transform_aim': Result := DoTransformAim(Params);
+    'editor_transform_click': Result := DoTransformClick(Params);
     'editor_delete': Result := DoDelete(Params);
     'editor_edge_double_click': Result := DoEdgeDoubleClick(Params);
     'editor_delete_plan': Result := DoDeletePlan(Params);
@@ -3324,7 +3485,7 @@ begin
     'editor_drag_end': Result := DoDragEnd(False);
     'editor_drag_cancel': Result := DoDragEnd(True);
     'editor_tables': Result := TJSONObject.Create(['tools', ToolsToJSON, 'commands', CommandsToJSON, 'shortcuts', ShortcutsToJSON(saDesign),
-        'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON,
+        'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON, 'transforms', TransformsToJSON,
         'pieceViews', PieceViewsToJSON]);
     else
       if StartsStr(PUBLISH_PREFIX, Method) then

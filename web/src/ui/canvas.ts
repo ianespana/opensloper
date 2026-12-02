@@ -50,6 +50,7 @@ import {
   SNAP_RADIUS,
   SeamTool,
   SnapTool,
+  TransformTool,
   ZoomTool,
   type CanvasToolHandler,
   type CanvasToolHost,
@@ -94,6 +95,8 @@ export type LabelMode = 'contextual' | 'all' | 'none';
 export const LABEL_MODES: readonly LabelMode[] = ['contextual', 'all', 'none'];
 
 export const SELECT_TOOL = 'select';
+// Placing Rotate, Mirror or Move Copy; no button of its own
+const TRANSFORM_TOOL = 'transform';
 export const ZOOM_TOOL = 'zoom';
 
 // idle; pressed: the left button is down, not yet moved; starting: a drag or
@@ -103,7 +106,7 @@ type CanvasMode =
   'idle' | 'pressed' | 'starting' | 'dragging' | 'boxing' | 'panning' | 'cancelling' | 'refused' | 'toolDragging';
 
 // The command that only finds: what it selects is brought into view
-const GO_TO_SOURCE = 'goToSource';
+export const GO_TO_SOURCE = 'goToSource';
 const NO_PROBLEMS: ReadonlySet<string> = new Set();
 
 export interface CanvasEvents {
@@ -201,6 +204,9 @@ export class PatternCanvas implements CanvasToolHost {
   private suggestionIds: string[] = [];
   private seamA: number[][] = [];
   private seamB: number[][] = [];
+  // The copies a transform being placed would make
+  private transformLines: number[][] = [];
+  private transformPoints: number[] = [];
   private readonly noteEditor: NoteEditor;
   private scene: Scene = EMPTY_SCENE;
   private selection = new Set<string>();
@@ -279,6 +285,7 @@ export class PatternCanvas implements CanvasToolHost {
     }
     this.tools.set(ZOOM_TOOL, new ZoomTool(this, ZOOM_TOOL));
     this.tools.set('seam', new SeamTool(this, 'seam'));
+    this.tools.set(TRANSFORM_TOOL, new TransformTool(this, TRANSFORM_TOOL));
     this.noteEditor = new NoteEditor(element.parentElement ?? window.document.body, document, (text) => {
       this.events.message(text);
     });
@@ -631,6 +638,31 @@ export class PatternCanvas implements CanvasToolHost {
     this.repaint();
   }
 
+  showTransformGhost(lines: number[][], points: number[]): void {
+    this.transformLines = lines;
+    this.transformPoints = points;
+    this.repaint();
+  }
+
+  transformDone(): void {
+    if (this.tool === TRANSFORM_TOOL) {
+      this.setTool(SELECT_TOOL);
+    }
+  }
+
+  // Rotate, Mirror or Move Copy of the selection, placed by clicks with a
+  // ghost of the copies following the pointer
+  startTransform(kind: string): void {
+    const info = this.tables.transforms.find((each) => each.name === kind);
+    const tool = this.tools.get(TRANSFORM_TOOL);
+    if (info === undefined || !(tool instanceof TransformTool) || this.selection.size === 0 || this.mode !== 'idle') {
+      return;
+    }
+    const sources = this.selectionParams();
+    this.setTool(TRANSFORM_TOOL);
+    tool.begin(kind, sources, info.message);
+  }
+
   showSeamSides(sideA: number[][], sideB: number[][]): void {
     this.seamA = sideA;
     this.seamB = sideB;
@@ -825,6 +857,8 @@ export class PatternCanvas implements CanvasToolHost {
       labelIds: this.labelIds,
       seamA: this.seamA,
       seamB: this.seamB,
+      transformLines: this.transformLines,
+      transformPoints: this.transformPoints,
       handles: this.handles,
       hoverHandle: this.hoverHandle,
       endGrips:
@@ -851,6 +885,7 @@ export class PatternCanvas implements CanvasToolHost {
       this.painter.drawEndGrips();
     }
     this.painter.drawLabels(this.scene);
+    this.painter.drawTransformGhost();
     this.painter.drawSnap();
     this.painter.drawBox();
     this.painter.drawFieldGuide();
@@ -1082,7 +1117,9 @@ export class PatternCanvas implements CanvasToolHost {
         if (this.tool === SELECT_TOOL) {
           this.hovers.push(at);
         } else {
-          this.tools.get(this.tool)?.move(at);
+          this.tools
+            .get(this.tool)
+            ?.move(at, { shift: event.shiftKey, modifier: isMac() ? event.metaKey : event.ctrlKey });
         }
         break;
       case 'panning':
@@ -1141,7 +1178,7 @@ export class PatternCanvas implements CanvasToolHost {
           const shift = this.pressShift;
           this.gesture = this.gesture.then(async () => this.clickSelect(at, shift));
         } else {
-          this.tools.get(this.tool)?.click(at, this.pressShift);
+          this.tools.get(this.tool)?.click(at, this.pressShift, this.pressKeep);
         }
         break;
       case 'starting':

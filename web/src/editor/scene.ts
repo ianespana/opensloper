@@ -195,6 +195,15 @@ export interface SelectionCommandInfo {
   hint: string;
 }
 
+// Rotate, Mirror or Move Copy, placed on the canvas (editor_transform_aim)
+export interface TransformInfo {
+  name: string;
+  caption: string;
+  hint: string;
+  // What to click first
+  message: string;
+}
+
 // A View command on the selected pieces (editor_piece_view)
 export interface PieceViewInfo {
   name: string;
@@ -207,6 +216,7 @@ export interface Tables {
   roles: Map<string, RoleInfo>;
   pointTypes: PointTypeInfo[];
   selectionCommands: SelectionCommandInfo[];
+  transforms: TransformInfo[];
   pieceViews: PieceViewInfo[];
   // Each command's keys, as undo gives Mod+Z
   shortcuts: Map<string, string>;
@@ -369,6 +379,12 @@ export function parseTables(result: JsonRecord): Tables {
       name: stringField(record, 'name') ?? '',
       caption: stringField(record, 'caption') ?? '',
       hint: stringField(record, 'hint') ?? '',
+    })),
+    transforms: recordsField(result, 'transforms').map((record) => ({
+      name: stringField(record, 'name') ?? '',
+      caption: stringField(record, 'caption') ?? '',
+      hint: stringField(record, 'hint') ?? '',
+      message: stringField(record, 'message') ?? '',
     })),
     pieceViews: recordsField(result, 'pieceViews').map((record) => ({
       name: stringField(record, 'name') ?? '',

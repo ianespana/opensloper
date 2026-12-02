@@ -27,21 +27,17 @@ Agreed, but not built.
 
 **Design app**
 
-- **Transforms** (#49): a live ghost while dragging, and snapping to existing angles.
+- **Changing a transform by dragging**: select a transform and drag its copies to change its angle or offset, with the same ghost and snapping as placing it.
 - **Editing as in professional CAD.** Editing a drawn draft should be as direct as in a CAD program.
   - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
     - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.
     - `TPattern.ReplaceInPath`, which the Dart feature uses, does most of it.
   - **Choosing the key** that makes a drag keep formulas (#220 has it as Ctrl, or Cmd), in Preferences: the desktop first, the web when it has preferences.
 - **The web editor's missing tools and commands** (#222): what the desktop Design app has and the web page lacks, listed in the issue. Drape stays desktop-only.
-- **Order of the editing work.** The CAD items first.
+- **How CAD items are built.**
   - The logic goes in the shared Pascal (`src/editor`, behind `editor_` methods), so the desktop and the web get it from one change.
   - Each CAD item ships in both apps in the same PR, or the PR says what the web still lacks.
   - #222's items that a CAD item changes are done with that item, not copied first as the desktop has them now.
-
-  | Step | Work | With it from #222 |
-  | --- | --- | --- |
-  | 1 | #49 Transform ghost | Move, Rotate and Mirror Copy |
 
 - **Preferences in the web editor**: the grid's step per unit, whether the rulers show (for now they show at each start) and printer calibration.
   - They wait for web accounts (see Roadmap), as they are saved in the user's account. Until then the web apps have no preferences.

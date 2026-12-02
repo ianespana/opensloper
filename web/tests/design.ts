@@ -866,6 +866,24 @@ try {
   await pressWithMod(page, 'z');
   await waitForData(page, 'undo', 'Add line');
   await clickAt(page, box, 130, 120);
+  // Move Copy is placed on the canvas: Escape gives it up, changing nothing;
+  // then a base in open space and a place below it make the copy, one step
+  await page.select('#selection-command', 'transform:move');
+  await waitForStatus(page, 'Move Copy: click the point to move from');
+  await page.keyboard.press('Escape');
+  await waitForStatus(page, '');
+  await page.select('#selection-command', 'transform:move');
+  await clickAt(page, box, 100, 160);
+  await page.mouse.move(box.x + 100, box.y + 200);
+  await waitForStatus(page, 'Move Copy: ');
+  // The ghost is dashed, so somewhere along it
+  const along = await Promise.all([110, 120, 130, 140, 150].map(async (x) => inkedNear(page, x, 160)));
+  assert.ok(along.includes(true), 'the ghost below the line');
+  await page.mouse.click(box.x + 100, box.y + 200);
+  await waitForData(page, 'undo', 'Move Copy');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', 'Add line');
+  await clickAt(page, box, 130, 120);
   await page.select('#selection-command', 'arc');
   await waitForStatus(page, 'Select the point for its centre first');
   await page.select('#selection-command', 'lock');

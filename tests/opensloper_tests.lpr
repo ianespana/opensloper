@@ -82,6 +82,7 @@ uses
   Sloper.Tests.Reconnect,
   Sloper.Tests.CurveNodes,
   Sloper.Tests.EndGrips,
+  Sloper.Tests.TransformPlace,
   Sloper.Tests.Fragment,
   Sloper.Tests.VariableImport,
   Sloper.Tests.Materials,

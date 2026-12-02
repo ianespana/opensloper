@@ -189,6 +189,8 @@ type
     procedure TestPointMeasurementEdits;
     // An inner node's Corner box
     procedure TestCornerRows;
+    // Placing Rotate and Move Copy with a ghost (#49)
+    procedure TestTransformPlace;
     // A piece's rows: cut, fold, own allowance, grainline, material and fill
     procedure TestPiecePropertyEdits;
     // A note's rows: text, size, printing, look, font and making it free
@@ -2880,6 +2882,49 @@ end;
 
 // Measure by and Measured from: the point stays, its formula becomes a
 // number, and each undo puts one change back
+procedure TTestEditorServer.TestTransformPlace;
+var
+  Gesture, Before: string;
+begin
+  AddSquare;
+  Call('editor_changes');
+  Before := Answer.Strings['undo'];
+  Call('editor_tables');
+  AssertEquals('rotate, mirror and move', 3, Answer.Arrays['transforms'].Count);
+  AssertEquals('rotate', Answer.Arrays['transforms'].Objects[0].Strings['name']);
+  Gesture := '"kind": "rotate", "sources": ["Line_A_B"], "radius": 3';
+  Call('editor_transform_click', '{' + Gesture + ', "x": 50, "y": 50}');
+  AssertEquals('open space', 'missed', Answer.Strings['result']);
+  Call('editor_transform_click', '{' + Gesture + ', "x": 1, "y": 1}');
+  AssertEquals('picked', Answer.Strings['result']);
+  AssertEquals('the pivot', IdOf('A'), Answer.Integers['point']);
+  Gesture := Gesture + ', "point": ' + IntToStr(IdOf('A'));
+  // B turns down onto the line to D
+  Call('editor_transform_aim', '{' + Gesture + ', "x": 2, "y": 98}');
+  AssertTrue(Answer.Booleans['ready']);
+  AssertEquals('one edge', 1, Answer.Arrays['lines'].Count);
+  AssertEquals('A and B', 4, Answer.Arrays['points'].Count);
+  AssertEquals('B lands on D', 100, Answer.Arrays['points'].Floats[3], 0.001);
+  AssertEquals(100, Answer.Objects['mark'].Floats['y'], 0.001);
+  Call('editor_changes');
+  AssertEquals('aiming changes nothing', Before, Answer.Strings['undo']);
+  Call('editor_transform_click', '{' + Gesture + ', "x": 2, "y": 98}');
+  AssertEquals('made', Answer.Strings['result']);
+  AssertTrue(Answer.Booleans['done']);
+  Call('get_object', '{"id": ' + IntToStr(Answer.Arrays['select'].Integers[0]) + '}');
+  AssertEquals('-90', Answer.Objects['formulas'].Strings['angle']);
+  // Move from B onto C: formulas that follow both
+  Gesture := '"kind": "move", "sources": ["Line_A_B"], "radius": 3';
+  Call('editor_transform_click', '{' + Gesture + ', "x": 99, "y": 1}');
+  AssertEquals('picked', Answer.Strings['result']);
+  AssertEquals(IdOf('B'), Answer.Objects['base'].Integers['point']);
+  Gesture := Gesture + ', "base": ' + Answer.Objects['base'].AsJSON;
+  Call('editor_transform_click', '{' + Gesture + ', "x": 99, "y": 99}');
+  AssertEquals('made', Answer.Strings['result']);
+  Call('get_object', '{"id": ' + IntToStr(Answer.Arrays['select'].Integers[0]) + '}');
+  AssertEquals('C.x - B.x', Answer.Objects['formulas'].Strings['dx']);
+end;
+
 procedure TTestEditorServer.TestCornerRows;
 var
   PathId: string;
