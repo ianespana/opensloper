@@ -18,6 +18,11 @@ is saved first, and a changed one asks whether to save. If a publish window
 already shows that layout, Publish… brings it to the front instead of opening
 another.
 
+In the web app, Publish… on the toolbar opens the Publish app in a new tab and
+starts a layout for the pattern as it stands, unsaved changes included, with
+its measurement file. If nothing opens, let the browser open pop-ups for the
+site.
+
 You can also open the publish app on its own: File → Open… takes a layout, or
 a pattern to start a layout for.
 
