@@ -181,7 +181,8 @@ try {
   const page = await browser.newPage();
   const session = await page.createCDPSession();
   await session.send('Browser.setDownloadBehavior', { behavior: 'allow', downloadPath: downloads });
-  await page.setViewport({ width: 1200, height: 800 });
+  // The canvas as wide as before the Tools commands' column, where the steps below were placed
+  await page.setViewport({ width: 1240, height: 800 });
   const problems = watchProblems(page);
   // Opening an example over unsaved changes asks first
   const dialogs: string[] = [];
@@ -884,7 +885,14 @@ try {
   await pressWithMod(page, 'z');
   await waitForData(page, 'undo', 'Add line');
   await clickAt(page, box, 130, 120);
-  await page.select('#selection-command', 'arc');
+  // The Tools commands are also buttons beside the tools, as on the desktop
+  assert.equal(
+    await page.$$eval('#tools button[data-command]', (buttons) => buttons.length),
+    15,
+    "the desktop's buttons",
+  );
+  assert.ok(!(await isDisabled(page, '#tools button[data-command="arc"]')), 'something to act on');
+  await page.click('#tools button[data-command="arc"]');
   await waitForStatus(page, 'Select the point for its centre first');
   await page.select('#selection-command', 'lock');
   await waitForData(page, 'undo', 'Lock');

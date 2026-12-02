@@ -53,6 +53,8 @@ Changed, Fixed and Removed under each version.
   Edge → Corner Node and Smooth Node, in both Design apps. Formulas read its
   angle in as `node2.angleIn`; the API has `set_corner_node`, and `add_edge`
   takes `angleIn` (#218).
+- The web Design app has buttons beside its tools for the commands the desktop
+  has on its toolbar down the left, from Arc to Move Copy (#222).
 - A double-click on a selected line splits it in two there, adding a point
   along it, in both Design apps (#249).
 - Rotate, Mirror and Move Copy are placed on the canvas with a ghost of the

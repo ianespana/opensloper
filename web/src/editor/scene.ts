@@ -193,6 +193,9 @@ export interface SelectionCommandInfo {
   group: string;
   // What it does
   hint: string;
+  icon: string;
+  // On the desktop's toolbar down the left, and so beside the web's tools
+  button: boolean;
 }
 
 // Rotate, Mirror or Move Copy, placed on the canvas (editor_transform_aim)
@@ -202,6 +205,7 @@ export interface TransformInfo {
   hint: string;
   // What to click first
   message: string;
+  icon: string;
 }
 
 // A View command on the selected pieces (editor_piece_view)
@@ -385,6 +389,7 @@ export function parseTables(result: JsonRecord): Tables {
       caption: stringField(record, 'caption') ?? '',
       hint: stringField(record, 'hint') ?? '',
       message: stringField(record, 'message') ?? '',
+      icon: stringField(record, 'icon') ?? '',
     })),
     pieceViews: recordsField(result, 'pieceViews').map((record) => ({
       name: stringField(record, 'name') ?? '',
@@ -396,6 +401,8 @@ export function parseTables(result: JsonRecord): Tables {
       caption: stringField(record, 'caption') ?? '',
       group: stringField(record, 'group') ?? '',
       hint: stringField(record, 'hint') ?? '',
+      icon: stringField(record, 'icon') ?? '',
+      button: booleanField(record, 'button') ?? false,
     })),
     roles: new Map(
       recordsField(result, 'roles').map((record) => {

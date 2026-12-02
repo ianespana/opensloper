@@ -46,12 +46,22 @@
       #update[hidden] {
         display: none;
       }
+      /* The tools, and beside them the Tools commands, as the desktop's toolbar down the left */
       #tools {
         display: flex;
-        flex-direction: column;
         gap: 2px;
         padding: 4px;
         border-right: 1px solid #d8d6cf;
+        overflow-y: auto;
+      }
+      .tool-column {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .tool-divider {
+        margin: 3px 4px;
+        border-top: 1px solid #d8d6cf;
       }
       button {
         display: flex;
