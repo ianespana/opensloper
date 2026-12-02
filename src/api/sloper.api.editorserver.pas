@@ -627,11 +627,10 @@ resourcestring
     'role with its `name`, `caption`, `color` (empty for outline and construction, drawn in ink) and `dashes`, dash and gap ' +
     'lengths in mm, empty for a solid line. `pointTypes`, what a point can be changed to with editor_convert_point, ' +
     'each with its `name`, `caption` and `hint`, what to select. `selectionCommands`, what editor_selection_command runs, ' +
-    'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, empty for Tools itself, and `hint`, what it does. `pieceViews`, what editor_piece_view runs, '
-    +
+    'each with its `name`, `caption`, `group`, the menu or submenu of Tools it is in, empty for Tools itself, `hint`, what it does, `icon`, and `button`, true for those the desktop has on its toolbar down the left. `pieceViews`, what editor_piece_view runs, ' +
     'each with its `name`, `caption` and `hint`. `transforms`, Rotate, Mirror and Move Copy, placed with ' +
-    'editor_transform_aim and editor_transform_click, each with its `name`, `caption`, `hint` and `message`, what to ' +
-    'click first.';
+    'editor_transform_aim and editor_transform_click, each with its `name`, `caption`, `hint`, `message`, what to ' +
+    'click first, and `icon`; all are on the desktop''s toolbar down the left.';
 
 implementation
 
@@ -2953,23 +2952,24 @@ begin
   Result := TJSONArray.Create;
   for Command := Low(TSelectionCommand) to High(TSelectionCommand) do
     Result.Add(TJSONObject.Create(['name', SELECTION_COMMAND_NAMES[Command], 'caption', SelectionCommandCaption(Command),
-      'group', SelectionCommandGroup(Command), 'hint', SelectionCommandHint(Command)]));
+      'group', SelectionCommandGroup(Command), 'hint', SelectionCommandHint(Command), 'icon',
+      APP_ICON_NAMES[SelectionCommandIcon(Command)], 'button', SelectionCommandOnToolbar(Command)]));
 end;
 
 // Rotate, Mirror and Move Copy, for the web editor's Tools box
 function TransformsToJSON: TJSONArray;
 
-  procedure Add(Kind: TTransformKind; const Caption, Hint: string);
+  procedure Add(Kind: TTransformKind; Icon: TAppIcon; const Caption, Hint: string);
   begin
     Result.Add(TJSONObject.Create(['name', TRANSFORM_KIND_NAMES[Kind], 'caption', Caption, 'hint', Hint, 'message',
-      TransformStartMessage(Kind)]));
+      TransformStartMessage(Kind), 'icon', APP_ICON_NAMES[Icon]]));
   end;
 
 begin
   Result := TJSONArray.Create;
-  Add(tkRotate, rsIconRotate, rsIconRotateText);
-  Add(tkMirror, rsIconMirror, rsIconMirrorText);
-  Add(tkMove, rsIconMove, rsIconMoveText);
+  Add(tkRotate, aiRotate, rsIconRotate, rsIconRotateText);
+  Add(tkMirror, aiMirror, rsIconMirror, rsIconMirrorText);
+  Add(tkMove, aiMove, rsIconMove, rsIconMoveText);
 end;
 
 // The View menu's commands on pieces, for the web editor's box

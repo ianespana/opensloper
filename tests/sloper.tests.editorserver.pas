@@ -2885,6 +2885,7 @@ end;
 procedure TTestEditorServer.TestTransformPlace;
 var
   Gesture, Before: string;
+  Buttons, Index: integer;
 begin
   AddSquare;
   Call('editor_changes');
@@ -2892,6 +2893,13 @@ begin
   Call('editor_tables');
   AssertEquals('rotate, mirror and move', 3, Answer.Arrays['transforms'].Count);
   AssertEquals('rotate', Answer.Arrays['transforms'].Objects[0].Strings['name']);
+  AssertEquals('its icon', 'rotate', Answer.Arrays['transforms'].Objects[0].Strings['icon']);
+  Buttons := 0;
+  for Index := 0 to Answer.Arrays['selectionCommands'].Count - 1 do
+    if Answer.Arrays['selectionCommands'].Objects[Index].Booleans['button'] then
+      Inc(Buttons);
+  AssertEquals('as on the desktop''s toolbar', 12, Buttons);
+  AssertEquals('scissors', Answer.Arrays['selectionCommands'].Objects[1].Strings['icon']);
   Gesture := '"kind": "rotate", "sources": ["Line_A_B"], "radius": 3';
   Call('editor_transform_click', '{' + Gesture + ', "x": 50, "y": 50}');
   AssertEquals('open space', 'missed', Answer.Strings['result']);

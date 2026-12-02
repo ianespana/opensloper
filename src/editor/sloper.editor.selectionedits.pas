@@ -29,7 +29,7 @@ interface
 
 uses
   SysUtils, Sloper.Core.Geometry, Sloper.Core.Draft, Sloper.Core.Piece, Sloper.Core.Pattern, Sloper.Core.Fragment,
-  Sloper.Core.DeleteInUse, Sloper.Document.PatternDocument;
+  Sloper.Core.DeleteInUse, Sloper.Core.IconSet, Sloper.Document.PatternDocument;
 
 type
   TSelectionEdit = record
@@ -135,6 +135,9 @@ function RunSelectionCommand(Document: TPatternDocument; const Selection: TStrin
 function SelectionCommandCaption(Command: TSelectionCommand): string;
 function SelectionCommandGroup(Command: TSelectionCommand): string;
 function SelectionCommandHint(Command: TSelectionCommand): string;
+// Its icon, and whether the desktop has it on the toolbar down the left
+function SelectionCommandIcon(Command: TSelectionCommand): TAppIcon;
+function SelectionCommandOnToolbar(Command: TSelectionCommand): boolean;
 // For the status bar: "A, B, Line_A_B"
 function ObjectNames(Pattern: TPattern; const Keys: TStringArray): string;
 
@@ -226,7 +229,7 @@ resourcestring
 implementation
 
 uses
-  StrUtils, Sloper.Core.IconSet, Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.TypeChange, Sloper.Core.Drag,
+  StrUtils, Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.TypeChange, Sloper.Core.Drag,
   Sloper.Core.Note, Sloper.Core.Transform, Sloper.Editor.DeleteChoice, Sloper.Editor.Scene, Sloper.Editor.SelectionDrag;
 
 const
@@ -1152,6 +1155,41 @@ begin
     scLock: Result := rsIconLockText;
     scUnlock: Result := rsIconUnlockText;
   end;
+end;
+
+function SelectionCommandIcon(Command: TSelectionCommand): TAppIcon;
+begin
+  case Command of
+    scArc: Result := aiArc;
+    scSplitEdge: Result := aiSplit;
+    scRoundCorner: Result := aiRoundCorner;
+    scToLine: Result := aiToLine;
+    scToCurve: Result := aiToCurve;
+    scInsertNode: Result := aiInsertNode;
+    scRemoveNode: Result := aiRemoveNode;
+    scCornerNode: Result := aiCornerNode;
+    scSmoothNode: Result := aiSmoothNode;
+    scOffsetLeft, scOffsetInside: Result := aiOffsetLeft;
+    scOffsetRight, scOffsetOutside: Result := aiOffsetRight;
+    scMergePoints: Result := aiMergePoints;
+    scBreakPoint: Result := aiBreakPoint;
+    scRepeat: Result := aiRepeat;
+    scMarkHole: Result := aiHole;
+    scAttachMarking: Result := aiPlacement;
+    scStitchHoles: Result := aiStitchHoles;
+    scRemoveMarking: Result := aiRemoveMarking;
+    scGoToSource: Result := aiSelect;
+    scLock: Result := aiLock;
+    else
+      Result := aiUnlock;
+  end;
+end;
+
+// As TMainForm's Tools menu puts them on its toolbar down the left
+function SelectionCommandOnToolbar(Command: TSelectionCommand): boolean;
+begin
+  Result := Command in [scArc, scSplitEdge, scRoundCorner, scOffsetLeft, scOffsetRight, scMergePoints, scBreakPoint, scRepeat,
+    scMarkHole, scAttachMarking, scStitchHoles, scRemoveMarking];
 end;
 
 end.

@@ -589,6 +589,9 @@ class DesignApp {
       this.piecesSelect,
       this.pointTypeSelect,
     );
+    const toolColumn = document.createElement('div');
+    toolColumn.className = 'tool-column';
+    toolsBar.append(toolColumn, this.commandColumn(selectionButtons));
     for (const tool of tables.tools.filter((each) => this.canvas.hasTool(each.name))) {
       const button = iconButton(
         tool.icon,
@@ -599,7 +602,7 @@ class DesignApp {
         },
       );
       this.toolButtons.set(tool.name, button);
-      toolsBar.append(button);
+      toolColumn.append(button);
     }
     openInput.addEventListener('change', () => {
       this.run(this.openFiles([...(openInput.files ?? [])].map((file) => ({ file, handle: undefined }))));
@@ -1130,6 +1133,54 @@ class DesignApp {
       }
     });
     return box;
+  }
+
+  // The Tools commands the desktop has as buttons beside its tools, grouped as
+  // its Tools menu, with Rotate, Mirror and Move Copy last. They act on the
+  // selection, so they join Buttons, which nothing selected disables.
+  private commandColumn(buttons: HTMLButtonElement[]): HTMLElement {
+    const column = document.createElement('div');
+    column.className = 'tool-column';
+    let group: string | undefined;
+    const add = (
+      name: string,
+      caption: string,
+      hint: string,
+      icon: string,
+      inGroup: string,
+      action: () => void,
+    ): void => {
+      if (group !== undefined && inGroup !== group) {
+        const divider = document.createElement('div');
+        divider.className = 'tool-divider';
+        column.append(divider);
+      }
+      group = inGroup;
+      const button = iconButton(icon, caption, `${caption}: ${hint}`, action);
+      button.dataset.command = name;
+      button.disabled = true;
+      buttons.push(button);
+      column.append(button);
+    };
+    for (const command of this.tables.selectionCommands.filter((each) => each.button)) {
+      add(command.name, command.caption, command.hint, command.icon, command.group, () => {
+        this.run(this.canvas.selectionCommand(command.name));
+      });
+    }
+    for (const transform of this.tables.transforms) {
+      add(
+        TRANSFORM_PREFIX + transform.name,
+        transform.caption,
+        transform.hint,
+        transform.icon,
+        TRANSFORM_PREFIX,
+        () => {
+          this.useTool(SELECT_TOOL);
+          this.canvas.startTransform(transform.name);
+        },
+      );
+    }
+    return column;
   }
 
   // The View menu's commands for overlapping pieces, as a box that goes back
