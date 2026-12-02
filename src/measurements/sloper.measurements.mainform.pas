@@ -194,15 +194,6 @@ resourcestring
   rsAddSize = 'Add size...';
   rsRenameSize = 'Rename size...';
   rsDeleteSize = 'Delete size';
-  rsGroupHeights = 'Heights and lengths';
-  rsGroupCircumferences = 'Circumferences';
-  rsGroupWidths = 'Widths';
-  rsGroupArm = 'Arm';
-  rsGroupLeg = 'Leg';
-  rsGroupCrotch = 'Crotch';
-  rsGroupHead = 'Head';
-  rsGroupHand = 'Hand';
-  rsGroupFoot = 'Foot';
   rsSearchHint = 'Search';
   rsTypicalRange = 'Typically %s to %s %s';
   rsOutsideRange = '@%s is outside the usual %s to %s %s; it is kept, in case that is right';

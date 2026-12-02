@@ -149,6 +149,17 @@ resourcestring
   rsImportTranslated = 'Renamed to our keys:';
   rsClose = 'Close';
 
+  // The measurement catalogue's groups, as the measurements window lists them
+  rsGroupHeights = 'Heights and lengths';
+  rsGroupCircumferences = 'Circumferences';
+  rsGroupWidths = 'Widths';
+  rsGroupArm = 'Arm';
+  rsGroupLeg = 'Leg';
+  rsGroupCrotch = 'Crotch';
+  rsGroupHead = 'Head';
+  rsGroupHand = 'Hand';
+  rsGroupFoot = 'Foot';
+
 implementation
 
 end.

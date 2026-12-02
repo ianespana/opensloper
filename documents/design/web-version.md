@@ -339,9 +339,10 @@ A fix or feature then lands in the same place in both. Names follow TypeScript's
   - A template is a function that calls `fill(name, …)`, which fills `%s`, `%d`, `%n:s` and `%.ng` as Pascal's `Format` does. A list is joined, and a plural chosen between two resourcestrings, in that function.
   - Captions in tables built when a module loads would keep the names, so those tables are functions, built when used.
   - The linker leaves out a resourcestring no engine code reads, so `Sloper.API.WebText` reads every one the web names; `web/tests/strings.test.ts` runs the engine under Node and names any that is missing.
-  - Text shown before the engine has loaded (Loading…, a failure to load) stays written in TypeScript.
   - Text both apps show that the desktop kept in its LCL units (its panels, dialogs and the publish and measurements windows) is in `Sloper.Editor.Captions`, which the desktop's units use and the engine compiles. A string is shared only when its meaning is the same, not just its words.
-  - Text only the web shows becomes resourcestrings too (the next step of #156).
+  - Text only the web shows is declared in `Sloper.API.WebText` beside its list, named after its `STRINGS` key (`openHint` is `rsOpenHint`), grouped as `strings.ts` groups it. A plural is two resourcestrings (`rsPiecesBoxHiddenOne`, `rsPiecesBoxHiddenMany`).
+  - Only the text shown before the engine loads (Loading…, a failure to load, the app's name) and the title's mark for changes not saved stay written in TypeScript.
+  - `web/tests/strings.test.ts` also checks each `fill` is given as many values as its text has placeholders.
 
 ### The Publish editor
 

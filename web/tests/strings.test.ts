@@ -9,6 +9,47 @@ import { test } from 'node:test';
 import { isRecord } from '../src/engine/replies.ts';
 import { fill, format } from '../src/ui/strings.ts';
 
+// The fill calls in Source, each with its name and how many values it is given
+function fillCalls(source: string): { name: string; args: number }[] {
+  return [...source.matchAll(/fill\('([^']+)'/g)].map((match) => {
+    let depth = 0;
+    let args = 0;
+    for (let at = (match.index ?? 0) + match[0].length; at < source.length; at += 1) {
+      const char = source[at];
+      if (char === '(' || char === '[') {
+        depth += 1;
+      } else if ((char === ')' || char === ']') && depth > 0) {
+        depth -= 1;
+      } else if (char === ')') {
+        break;
+      } else if (char === ',' && depth === 0) {
+        args += 1;
+      } else if (char === "'" || char === '"') {
+        // Skips a quoted argument, which may hold commas
+        const end = source.indexOf(char, at + 1);
+        at = end < 0 ? source.length : end;
+      }
+    }
+    return { name: match[1] ?? '', args };
+  });
+}
+
+// How many values a Pascal Format template takes: the highest index used, so
+// a template that repeats one by index counts it once
+function placeholders(template: string): number {
+  let next = 0;
+  let count = 0;
+  for (const match of template.matchAll(/%(?:(\d+):)?(?:\.\d+)?([sdgf%])/g)) {
+    if (match[2] === '%') {
+      continue;
+    }
+    const at = match[1] === undefined ? next : Number(match[1]);
+    next = at + 1;
+    count = Math.max(count, next);
+  }
+  return count;
+}
+
 const SERVE_WASM = new URL('../engine/out/engine_serve.wasm', import.meta.url);
 
 void test('%s and %d in turn', () => {
@@ -46,9 +87,19 @@ void test('every resourcestring strings.ts names is in the engine', { skip: !exi
     const reply: unknown = JSON.parse(run.stdout.split('\n')[0] ?? '');
     const result = isRecord(reply) ? reply.result : undefined;
     const strings = isRecord(result) ? result.strings : undefined;
-    const known = new Set(isRecord(strings) ? Object.keys(strings) : []);
-    const missing = names.filter((name) => !known.has(name.toLowerCase()));
+    const text = new Map(
+      isRecord(strings)
+        ? Object.entries(strings).flatMap(([name, value]) => (typeof value === 'string' ? [[name, value]] : []))
+        : [],
+    );
+    const missing = names.filter((name) => !text.has(name.toLowerCase()));
     assert.deepEqual(missing, [], 'names the engine does not have');
+    // Each template is given as many values as its text has placeholders
+    const mismatched = fillCalls(source).flatMap(({ name, args }) => {
+      const wanted = placeholders(text.get(name.toLowerCase()) ?? '');
+      return wanted === args ? [] : [`${name}: ${String(args)} given, ${String(wanted)} wanted`];
+    });
+    assert.deepEqual(mismatched, [], 'templates given the wrong number of values');
   } finally {
     rmSync(folder, { recursive: true });
   }
