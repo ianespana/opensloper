@@ -35,6 +35,7 @@ import { MeasurementsPanel } from '../ui/measurementsPanel.ts';
 import { ObjectsPanel } from '../ui/objectsPanel.ts';
 import { PropertiesPanel } from '../ui/properties.ts';
 import { chooseNewUnit } from '../ui/newPatternDialog.ts';
+import { openAppWith, type HandedFile } from '../ui/appHandoff.ts';
 import { CanvasRulers } from '../ui/ruler.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
@@ -49,6 +50,7 @@ const WORK_MEASUREMENTS = 'measurements';
 const ICONS = {
   open: 'folder-open',
   measurements: 'ruler-measure',
+  publish: 'printer',
   save: 'device-floppy',
   saveAs: 'file-pencil',
   exportDraft: 'file-type-svg',
@@ -638,6 +640,9 @@ class DesignApp {
       iconButton(ICONS.print, STRINGS.print, STRINGS.printHint, () => {
         this.printDialog.open();
       }),
+      iconButton(ICONS.publish, STRINGS.publish, STRINGS.publishHint, () => {
+        this.publish();
+      }),
       zoomIn,
       zoomOut,
       fit,
@@ -877,6 +882,32 @@ class DesignApp {
     this.document.fileName = '';
     this.updateState();
     showMessage(STRINGS.newPatternMade(units));
+  }
+
+  // File > Publish…: the Publish app in a new tab, given the pattern as it
+  // stands, unsaved edits and all, and its measurement file, with the files
+  // they came from, so it starts a layout for them
+  private publish(): void {
+    const opened = openAppWith(new URL('../publish/', window.location.href), async () => {
+      const snapshot = await this.document.read('editor_snapshot');
+      const files: HandedFile[] = [
+        {
+          name: this.document.fileName === '' ? DEFAULT_FILE_NAME : this.document.fileName,
+          text: stringField(snapshot, 'text') ?? '',
+          handle: this.patternHandle,
+        },
+      ];
+      const measurementsText = stringField(snapshot, 'measurementsText');
+      const measurementsFile = stringField(snapshot, 'measurementsFile') ?? '';
+      if (measurementsText !== undefined && measurementsFile !== '') {
+        // Found by the name the pattern records
+        files.push({ name: baseName(measurementsFile), text: measurementsText, handle: this.measurementsHandle });
+      }
+      return files;
+    });
+    if (!opened) {
+      showMessage(STRINGS.tabBlocked);
+    }
   }
 
   private open(): void {

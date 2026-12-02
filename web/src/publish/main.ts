@@ -30,6 +30,7 @@ import { OutputTab } from './outputTab.ts';
 import { PatternsTab } from './patternsTab.ts';
 import { PrintDialog } from './printDialog.ts';
 import { PiecesTab } from './piecesTab.ts';
+import { receiveHandedFiles } from '../ui/appHandoff.ts';
 
 // The desktop's icons for the toolbar's commands and the side panel's tabs
 // (APP_ICON_NAMES)
@@ -483,7 +484,18 @@ class PublishApp {
     keepOffline(toolbar, async () => this.autosave.flush(), showFailure).catch((error: unknown) => {
       console.warn('not kept for offline use', error);
     });
-    this.run(this.offerLeftOver());
+    this.run(this.openHanded());
+  }
+
+  // The pattern the design app handed over with Publish…, a layout started
+  // for it; else the work a closed tab left is offered
+  private async openHanded(): Promise<void> {
+    const handed = await receiveHandedFiles();
+    if (handed === undefined || handed.length === 0) {
+      await this.offerLeftOver();
+      return;
+    }
+    await this.openFiles(handed.map((each) => ({ file: new File([each.text], each.name), handle: each.handle })));
   }
 
   // The layout's base name, for the files it is saved and exported as

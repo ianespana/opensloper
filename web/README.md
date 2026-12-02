@@ -29,7 +29,7 @@ Built into `out/design`.
   - The Zoom tool zooms to a box. Zoom In, Zoom Out and True Size are on the toolbar.
   - Click or box to select; Alt+click goes through what lies in one place. A drag of a point, note, curve handle, callout tip or the selection is one undo step. The arrow keys move the selection.
 - **Every drawing tool** of the desktop's: Point, Line, Curve, Circle, Rectangle, Piece, Notch, Seam, Text and Callout.
-- **The toolbar** has New, Open, Measurements, Save, Save as, Undo, Redo, Fit, Examples, Print, Export SVG, Import SVG Stamp, the labels mode and rulers. The role box, the _Pieces_ box and _Change to_ sit in the Properties tab, each while it applies.
+- **The toolbar** has New, Open, Measurements, Save, Save as, Undo, Redo, Fit, Examples, Print, Export SVG, Import SVG Stamp, Publish… (which opens the Publish app in a new tab with the pattern), the labels mode and rulers. The role box, the _Pieces_ box and _Change to_ sit in the Properties tab, each while it applies.
 - **Editing** has cut, copy, paste and Delete.
 - **The side panel**, as the desktop's:
 
@@ -110,7 +110,7 @@ python3 -m http.server 8768 --bind 127.0.0.1 --directory web/out/measurements   
 (cd web && npm run test:browser)   # the apps in headless Chromium; SCREENSHOT=name keeps name.png
 ```
 
-- The browser tests are `design.ts`, `files.ts`, `offline.ts`, `publish.ts`, `publishFiles.ts`, `publishOffline.ts` and `measurements.ts`.
+- The browser tests are `design.ts`, `files.ts`, `offline.ts`, `publish.ts`, `publishFiles.ts`, `publishOffline.ts`, `measurements.ts`, `measurementsFiles.ts` and `appLinks.ts`, which serves the apps side by side to hand files between them.
 - They use `/usr/bin/chromium` on Linux and Google Chrome in `/Applications` on macOS. Set `CHROMIUM` to use another browser.
 - If `npm` is not found, put the `venv` on the path first: `export PATH=$PWD/../venv/bin:$PATH`.
 
