@@ -340,7 +340,8 @@ A fix or feature then lands in the same place in both. Names follow TypeScript's
   - Captions in tables built when a module loads would keep the names, so those tables are functions, built when used.
   - The linker leaves out a resourcestring no engine code reads, so `Sloper.API.WebText` reads every one the web names; `web/tests/strings.test.ts` runs the engine under Node and names any that is missing.
   - Text shown before the engine has loaded (Loading…, a failure to load) stays written in TypeScript.
-  - Moving the rest is under way: text the desktop keeps in its LCL forms moves to a unit the engine compiles, and text only the web shows becomes resourcestrings too.
+  - Text both apps show that the desktop kept in its LCL units (its panels, dialogs and the publish and measurements windows) is in `Sloper.Editor.Captions`, which the desktop's units use and the engine compiles. A string is shared only when its meaning is the same, not just its words.
+  - Text only the web shows becomes resourcestrings too (the next step of #156).
 
 ### The Publish editor
 

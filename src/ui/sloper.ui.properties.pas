@@ -304,14 +304,13 @@ type
   end;
 
 resourcestring
-  rsPropSuggestHint = 'Suggest formulas that give this value (Alt+Down)';
   // On the suggestions button when the icons are missing
   rsPropSuggestCaption = 'f';
 
 implementation
 
 uses
-  Math, Spin, Sloper.Core.EvalTypes, Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Transform,
+  Sloper.Editor.Captions, Math, Spin, Sloper.Core.EvalTypes, Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Transform,
   Sloper.Core.Note, Sloper.Core.Settings, Sloper.UI.GridColumns, Sloper.Editor.ObjectList, Sloper.UI.PieceProperties,
   Sloper.Editor.PropertyText, Sloper.UI.Spacing,
   Sloper.UI.FontBox, Sloper.Editor.Completion, Sloper.UI.Icons, Sloper.Core.IconSet, Sloper.Core.Drag, Sloper.Core.Stamp;

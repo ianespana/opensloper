@@ -268,7 +268,7 @@ var
 implementation
 
 uses
-  Math, process, Graphics, Clipbrd, Sloper.UI.Icons, Sloper.Editor.ObjectList, Sloper.Core.JSON, Sloper.Output.DraftSVG,
+  Sloper.Editor.Captions, Math, process, Graphics, Clipbrd, Sloper.UI.Icons, Sloper.Editor.ObjectList, Sloper.Core.JSON, Sloper.Output.DraftSVG,
   Sloper.Core.Stamp, Sloper.Core.SvgImport,
   Sloper.Core.Seam, Sloper.Core.SeamSuggest, Sloper.Core.Version, Sloper.UI.About, Sloper.UI.Help,
   Sloper.Core.AppPaths, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.UnitConvert,
@@ -430,7 +430,6 @@ resourcestring
   rsMenuToolsHole = 'Mark &Hole';
   rsMenuToolsAttachLine = 'Attach Marking to &Piece';
   rsMenuToolsDrawAs = 'Draw &As';
-  rsDrawRoleHint = 'The role of the lines and shapes drawn next';
   rsMenuToolsStitch = 'Mark &Stitch Holes';
   rsMenuToolsRemoveMarking = '&Remove Marking';
   rsMenuToolsRotate = '&Rotate Copy...';

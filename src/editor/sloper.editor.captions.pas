@@ -1,0 +1,154 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// Text the desktop's windows and the web apps both show (issue #156), kept
+// out of the LCL units so the engine compiles it and gives it to the web
+// (editor_strings, Sloper.API.WebText). The desktop's windows use it from here.
+unit Sloper.Editor.Captions;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+resourcestring
+  // From the design window's panels and dialogs
+  rsUntitled = 'Untitled';
+  rsProblemsNone = 'No problems';
+  rsGarmentAllMaterials = 'All materials';
+  rsGarmentFollow = 'Follow canvas';
+  rsGarmentNoPieces = 'No pieces to show. Make pieces on the canvas to see them here as sewn.';
+  rsGarmentNoPiecesOfMaterial = 'No pieces of this material.';
+  rsGarmentMaterialHint = 'Which material''s pieces to show';
+  rsGarmentFollowHint = 'Use the canvas''s zoom and pan';
+  rsMaterialEditHint = 'Add, rename, recolour or delete materials';
+  rsMaterialsNewHint = 'Add a material';
+  rsMaterialsDeleteHint = 'Delete this material, if no piece is cut from it';
+  rsMaterialsAllowanceHint = 'The seam allowance a piece takes when it goes on this material; empty for none';
+  rsMaterialsWidthHint = 'How wide the material is; empty for no size. A piece wider than this is a problem';
+  rsMaterialsLengthHint = 'How long a sheet of it is, with a width; empty for a roll';
+  rsMaterialsTurnsHint = 'Pieces may lie a quarter turn round on it, as on felt, foam or most leather boards';
+  rsMaterialsFabricHint = 'How it drapes in Blender, from the drape app: its weight and how stiff it is';
+  rsMaterialsClose = 'Close';
+  rsListSearch = 'Search';
+  rsObjectsAll = 'All objects';
+  rsObjectsEdges = 'Edges';
+  rsColumnOperation = 'Operation';
+  rsColumnValue = 'Value';
+  rsColumnState = 'State';
+  rsColumnFormulas = 'Formulas';
+  rsColumnDescription = 'Description';
+  rsVariablesImportHint = 'Import the variables of another pattern file, keeping those this pattern has';
+  rsMeasurementsKey = 'Key';
+  rsMeasurementsValue = 'Value (mm)';
+  rsMeasurementsMissing = 'Missing';
+  rsMeasurementsNoSet = 'No measurement set';
+  rsMeasurementsSize = 'Size';
+  rsMeasurementsRevertHint = 'Drop the edits in bold';
+  rsMeasurementsTestHint = 'Tries the pattern with every measurement larger or smaller, 1% a step. Nothing is saved.';
+  rsMeasurementsTestOff = '0%';
+  rsMeasurementsTestPaused = 'Save or revert the edits to try other sizes';
+  rsPropSuggestHint = 'Suggest formulas that give this value (Alt+Down)';
+
+  // From the publish window
+  rsPrintTitle = 'Print';
+  rsPaper = 'Paper';
+  rsPublishTitle = 'OpenSloper Publish';
+  rsNoProblems = 'No problems';
+  rsProblemsHint = 'Click to list the problems';
+  rsPreviewCover = 'Cover';
+  rsPreviewZoomAreaHint = 'Zoom Area: drag a box to zoom to it, click to zoom in, Shift+click to zoom out';
+  rsPatternsLabel = 'Patterns in This Layout';
+  rsPatternSet = 'Use the pattern''s own';
+  rsSourceSize = 'Size';
+  rsNeedSize = 'Size';
+  rsNeedNeeded = 'Needed';
+  rsNeedNothing = 'No pieces';
+  rsShowTitleBlock = 'Show';
+  rsEveryPage = 'On every page';
+  rsCorner = 'Corner';
+  rsCornerBottomRight = 'Bottom right';
+  rsCornerBottomLeft = 'Bottom left';
+  rsCornerTopRight = 'Top right';
+  rsFieldPattern = 'Pattern';
+  rsFieldLayout = 'Layout name';
+  rsFieldDate = 'Date';
+  rsFieldCutList = 'Cut list';
+  rsFieldMaterialNeeded = 'Material needed';
+  rsChooseNote = 'Click a note on the pages to change it.';
+  rsSheetNote = 'Sheet note';
+  rsNoteSize = 'Text size (pt)';
+  rsOutputTiled = 'Tiled pages';
+  rsOutputLarge = 'Large format';
+  rsOutputProjector = 'Projector';
+  rsOutputMaterial = 'Material sheet';
+  rsRollWidth = 'Roll width (mm)';
+  rsMaterialWidth = 'Material width (mm)';
+  rsMaterialLength = 'Material length (mm), 0 for a roll';
+  rsAllowTurns = 'Allow quarter turns (no grain)';
+  rsPaperCustom = 'Custom';
+  rsPaperWidth = 'Paper width (mm)';
+  rsPaperHeight = 'Paper height (mm)';
+  rsMargin = 'Margin (mm)';
+  rsOverlap = 'Overlap (mm)';
+  rsMarks = 'Alignment marks';
+  rsMarksDiamond = 'Diamonds';
+  rsMarksHalfCircle = 'Half circles';
+  rsContent = 'Content';
+  rsFill = 'Piece fill';
+  rsFillTint = 'Light tint';
+  rsOutputProfile = 'Output profile';
+  rsMaterialLimit = 'Material';
+  rsMaterialAll = 'All materials';
+  rsExportGroup = 'Print and Export';
+  rsSelectedPiece = 'Selected Piece';
+  rsTurn = 'Turn 90°';
+  rsRemove = 'Back to tray';
+  rsArrange = 'Arrange';
+  rsTrayGroup = 'Tray';
+  rsTray = 'Unplaced: drag onto the pages';
+  rsTrayEmpty = 'Every piece is placed';
+  rsTrayNoPieces = 'No pieces to place';
+  rsPlaceNew = 'Place new pieces';
+
+  // From the design window
+  rsDrawRoleHint = 'The role of the lines and shapes drawn next';
+
+  // From the measurements window
+  rsMeasurementsTitle = 'OpenSloper Measurements';
+  rsShowIn = 'Show in';
+  rsColumnKey = 'Key';
+  rsAdd = 'Add';
+  rsUp = 'Up';
+  rsDown = 'Down';
+  rsCatalogueTitle = 'Add From the Catalogue';
+  rsAllGroups = 'All groups';
+  rsAddKnown = 'Add to the file';
+  rsMissingTitle = 'Pattern Check';
+  rsMissingFix = 'Add or go to it';
+  rsSizeLeft = 'Size left';
+  rsSizeRight = 'Size right';
+  rsSizePrompt = 'Size name';
+  rsImportNotes = 'Notes:';
+  rsImportCorrected = 'Had to change:';
+  rsImportKept = 'Kept as custom keys:';
+  rsImportTranslated = 'Renamed to our keys:';
+  rsClose = 'Close';
+
+implementation
+
+end.

@@ -137,10 +137,6 @@ type
   end;
 
 resourcestring
-  rsGarmentAllMaterials = 'All materials';
-  rsGarmentMaterialHint = 'Which material''s pieces to show';
-  rsGarmentFollow = 'Follow canvas';
-  rsGarmentFollowHint = 'Use the canvas''s zoom and pan';
   rsGarmentExport = 'Export…';
   rsGarmentExportHint = 'Save the Garment view as SVG or PNG';
   rsGarmentExportSVG = 'SVG…';
@@ -152,13 +148,11 @@ resourcestring
   rsGarmentExported = 'Saved the Garment view as %s';
   rsGarmentExportFailed = 'The Garment view could not be saved as %s: %s';
   rsGarmentUnnamed = 'garment';
-  rsGarmentNoPieces = 'No pieces to show. Make pieces on the canvas to see them here as sewn.';
-  rsGarmentNoPiecesOfMaterial = 'No pieces of this material.';
 
 implementation
 
 uses
-  Math, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Output.GarmentSVG;
+  Sloper.Editor.Captions, Math, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Output.GarmentSVG;
 
 const
   // At 96 pixels per inch

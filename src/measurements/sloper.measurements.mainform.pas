@@ -169,7 +169,6 @@ type
   end;
 
 resourcestring
-  rsMeasurementsTitle = 'OpenSloper Measurements';
   rsMeasurementsTitleFile = '%s%s - OpenSloper Measurements';
   rsMenuFile = '&File';
   rsMenuNew = '&New';
@@ -191,19 +190,10 @@ resourcestring
   rsAboutSummary = 'Measurement sets and size tables.';
   rsName = 'Name';
   rsNotes = 'Notes';
-  rsShowIn = 'Show in';
-  rsAdd = 'Add';
   rsDelete = 'Delete';
-  rsUp = 'Up';
-  rsDown = 'Down';
   rsAddSize = 'Add size...';
   rsRenameSize = 'Rename size...';
   rsDeleteSize = 'Delete size';
-  rsSizeLeft = 'Size left';
-  rsSizeRight = 'Size right';
-  rsCatalogueTitle = 'Add From the Catalogue';
-  rsAddKnown = 'Add to the file';
-  rsAllGroups = 'All groups';
   rsGroupHeights = 'Heights and lengths';
   rsGroupCircumferences = 'Circumferences';
   rsGroupWidths = 'Widths';
@@ -218,10 +208,6 @@ resourcestring
   rsOutsideRange = '@%s is outside the usual %s to %s %s; it is kept, in case that is right';
   rsNoCatalogue = 'The measurement catalogue could not be read: %s';
   rsCatalogueMissing = 'The measurement catalogue was not found';
-  rsColumnKey = 'Key';
-  rsColumnValue = 'Value';
-  rsColumnDescription = 'Description';
-  rsSizePrompt = 'Size name';
   rsAddSizeTitle = 'Add a size';
   rsRenameSizeTitle = 'Rename size %s';
   rsDeleteSizeQuestion = 'Delete size %s and its values?';
@@ -242,20 +228,13 @@ resourcestring
   rsFilterExportSet = 'Seamly2D individual (*.smis)|*.smis|Valentina individual (*.vit)|*.vit';
   rsImportTitle = 'Imported %s';
   rsImportCounts = '%d measurements read: %d translated, %d kept, %d corrected.';
-  rsImportTranslated = 'Renamed to our keys:';
-  rsImportKept = 'Kept as custom keys:';
-  rsImportCorrected = 'Had to change:';
-  rsImportNotes = 'Notes:';
   rsImportFailed = 'Could not import %s: %s';
   rsExportTitle = 'Exported %s';
   rsExportFailed = 'Could not export %s: %s';
-  rsClose = 'Close';
   rsMissingNone = '%s has everything it needs here';
   rsMissingSome = '%s needs these, which this file cannot give it:';
   rsMissingKey = '@%s';
   rsMissingSizes = '@%s: no value for size %s';
-  rsMissingFix = 'Add or go to it';
-  rsMissingTitle = 'Pattern Check';
   rsPatternFailed = 'Could not read %s: %s';
   rsPatternReread = '%s was saved, so it was checked again';
   rsFilterPattern = 'Patterns (*.sloper)|*.sloper';
@@ -263,7 +242,7 @@ resourcestring
 implementation
 
 uses
-  Graphics, LCLType, Math, Sloper.Core.AppPaths, Sloper.Core.RecentFiles, Sloper.Core.SeamlyFormat, Sloper.Core.Settings,
+  Sloper.Editor.Captions, Graphics, LCLType, Math, Sloper.Core.AppPaths, Sloper.Core.RecentFiles, Sloper.Core.SeamlyFormat, Sloper.Core.Settings,
   Sloper.UI.About, Sloper.UI.Help, Sloper.Core.IconSet, Sloper.UI.Preferences, Sloper.UI.Spacing, Sloper.API.Endpoint;
 
 const

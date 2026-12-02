@@ -38,22 +38,16 @@ type
   end;
 
 resourcestring
-  rsObjectsAll = 'All objects';
   rsObjectsPoints = 'Points';
-  rsObjectsEdges = 'Edges';
   rsObjectsPieces = 'Pieces';
   rsObjectsNotes = 'Notes';
   rsObjectsProblems = 'Problems';
   rsColumnName = 'Name';
-  rsColumnOperation = 'Operation';
-  rsColumnValue = 'Value';
-  rsColumnState = 'State';
-  rsColumnFormulas = 'Formulas';
 
 implementation
 
 uses
-  Sloper.Editor.ObjectList;
+  Sloper.Editor.Captions, Sloper.Editor.ObjectList;
 
 constructor TObjectsPanel.Create(AOwner: TComponent);
 begin

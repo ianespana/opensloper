@@ -29,13 +29,15 @@ uses
 
 resourcestring
   rsSaveChanges = 'Save the changes to %s?';
-  rsUntitled = 'Untitled';
 
 // Yes, No or Cancel: mrYes to save first, mrNo to discard, anything else to
 // stay. DocName is the file shown; an empty name is shown as Untitled.
 function AskSaveChanges(const DocName: string): TModalResult;
 
 implementation
+
+uses
+  Sloper.Editor.Captions;
 
 function AskSaveChanges(const DocName: string): TModalResult;
 var

@@ -180,7 +180,6 @@ type
   end;
 
 resourcestring
-  rsPublishTitle = 'OpenSloper Publish';
   rsPublishTitleFile = '%s%s - OpenSloper Publish';
   rsMenuFile = '&File';
   rsMenuOpen = '&Open...';
@@ -208,84 +207,34 @@ resourcestring
   rsMenuZoomArea = '&Zoom Area (%s)';
   rsMenuReload = '&Reload Patterns';
   rsOutput = 'Output';
-  rsOutputTiled = 'Tiled pages';
-  rsOutputLarge = 'Large format';
-  rsOutputProjector = 'Projector';
-  rsOutputMaterial = 'Material sheet';
-  rsMaterialWidth = 'Material width (mm)';
-  rsMaterialLength = 'Material length (mm), 0 for a roll';
-  rsAllowTurns = 'Allow quarter turns (no grain)';
-  rsMaterialLimit = 'Material';
-  rsMaterialAll = 'All materials';
-  rsRollWidth = 'Roll width (mm)';
-  rsPaper = 'Paper';
-  rsMargin = 'Margin (mm)';
-  rsOverlap = 'Overlap (mm)';
-  rsTray = 'Unplaced: drag onto the pages';
-  rsTrayGroup = 'Tray';
-  rsSelectedPiece = 'Selected Piece';
-  rsArrange = 'Arrange';
-  rsContent = 'Content';
-  rsExportGroup = 'Print and Export';
-  rsTrayEmpty = 'Every piece is placed';
-  rsTrayNoPieces = 'No pieces to place';
-  rsRemove = 'Back to tray';
   rsTabPieces = 'Pieces';
   rsTabOutput = 'Output';
   rsTabClaude = 'Claude';
   rsTabPatterns = 'Patterns';
   rsTabMaterials = 'Materials';
   rsNeedMaterial = 'Material';
-  rsNeedSize = 'Size';
   rsNeedCopies = 'Pieces';
-  rsNeedNeeded = 'Needed';
   rsNeedNotes = 'Notes';
   rsNeedHow = 'Every piece of the patterns is counted with its cut count, whatever is placed on the sheet. Each lies with its ' +
     'grainline along the material. A roll is cut folded in half lengthwise: pieces on a fold go on the fold, and a mirrored ' +
     'pair is cut from both layers at once. A sheet is cut single layer. Pieces are packed by their bounding boxes, 10 mm ' +
     'apart, so this is an estimate on the generous side. Sizes are set in the design app''s Materials window.';
-  rsNeedNothing = 'No pieces';
-  rsPatternsLabel = 'Patterns in This Layout';
   rsAddPattern = 'Add pattern...';
   rsRemovePattern = 'Remove pattern';
   rsSourceSet = 'Measurements';
   rsChooseSet = 'Choose measurements...';
-  rsPatternSet = 'Use the pattern''s own';
-  rsSourceSize = 'Size';
   rsNoSet = 'None';
   rsSourceAdded = '%d new copies in the tray';
   rsFilterMeasurements = 'Measurements (*.slm)|*.slm';
-  rsMarks = 'Alignment marks';
-  rsMarksDiamond = 'Diamonds';
   rsMarksNone = 'None';
-  rsMarksHalfCircle = 'Half circles';
-  rsFill = 'Piece fill';
   rsFillNone = 'None';
-  rsFillTint = 'Light tint';
   rsFillHatch = 'Hatching';
-  rsPaperCustom = 'Custom';
-  rsPaperWidth = 'Paper width (mm)';
-  rsPaperHeight = 'Paper height (mm)';
   rsTabNotes = 'Notes';
   rsTabProblems = 'Problems';
   rsTabProblemsCount = 'Problems (%d)';
   rsTabInfo = 'Information Block';
-  rsShowTitleBlock = 'Show';
-  rsChooseNote = 'Click a note on the pages to change it.';
-  rsEveryPage = 'On every page';
-  rsCorner = 'Corner';
-  rsCornerBottomRight = 'Bottom right';
-  rsCornerBottomLeft = 'Bottom left';
-  rsCornerTopRight = 'Top right';
-  rsFieldPattern = 'Pattern';
   rsFieldMeasurements = 'Measurements';
-  rsFieldLayout = 'Layout name';
-  rsFieldCutList = 'Cut list';
   rsFieldMaterials = 'Materials';
-  rsFieldMaterialNeeded = 'Material needed';
-  rsFieldDate = 'Date';
-  rsSheetNote = 'Sheet note';
-  rsNoteSize = 'Text size (pt)';
   rsNoteAlign = 'Lines';
   rsNoteAlignLeft = 'Left';
   rsNoteAlignCentre = 'Centred';
@@ -297,13 +246,9 @@ resourcestring
   rsAddNote = 'Add note';
   rsDeleteNote = 'Delete note';
   rsNoteHelp = 'Fields: {pattern.name} {measurements.name} {size} {date} {page} {pages} {cutlist} {materials} {materialneeded}';
-  rsNoProblems = 'No problems';
   rsProblemCount = 'Problems: %d';
   // With how many of them stop printing and exporting
   rsProblemCountBlocking = 'Problems: %d, %d stop printing';
-  rsProblemsHint = 'Click to list the problems';
-  rsPlaceNew = 'Place new pieces';
-  rsTurn = 'Turn 90°';
   rsFlip = 'Flip';
   rsPrint = 'Print...';
   rsExportPDF = 'Export PDF...';
@@ -312,7 +257,6 @@ resourcestring
   rsExportMachineDXF = 'Export Machine DXF...';
   rsMenuProfiles = 'Output and Machine Profiles...';
   rsProfile = 'Machine profile';
-  rsOutputProfile = 'Output profile';
   rsPackPieces = 'Pack pieces';
   rsPackChange = 'Pack pieces';
   rsPackedPages = 'Packed %d copies on %d pages';
@@ -334,7 +278,8 @@ resourcestring
 implementation
 
 uses
-  LCLType, Math, StrUtils, Sloper.Core.Geometry, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles, Sloper.Core.RecentFiles, Sloper.Publish.ProfilesDialog,
+  Sloper.Editor.Captions, LCLType, Math, StrUtils, Sloper.Core.Geometry, Sloper.Core.MachineProfiles, Sloper.Core.OutputProfiles,
+  Sloper.Core.RecentFiles, Sloper.Publish.ProfilesDialog,
   Sloper.Core.Settings, Sloper.Core.IconSet, Sloper.UI.Spacing, Sloper.UI.FontBox,
   Sloper.UI.About, Sloper.UI.Help, Sloper.UI.Preferences, Sloper.UI.AssistantHosts,
   Sloper.Output.LayoutPDF, Sloper.Output.Packing, Sloper.Output.Preview, Sloper.Output.Printing, Sloper.Output.Tiling,

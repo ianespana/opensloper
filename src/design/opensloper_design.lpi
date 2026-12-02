@@ -422,6 +422,11 @@
         <UnitName Value="Sloper.Editor.UnitChoice"/>
       </Unit>
       <Unit>
+        <Filename Value="../editor/sloper.editor.captions.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Editor.Captions"/>
+      </Unit>
+      <Unit>
         <Filename Value="../editor/sloper.editor.propertyrows.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Editor.PropertyRows"/>
