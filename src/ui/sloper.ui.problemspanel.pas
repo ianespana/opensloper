@@ -86,13 +86,10 @@ type
     property OnZoom: TProblemKeyEvent read FOnZoom write FOnZoom;
   end;
 
-resourcestring
-  rsProblemsNone = 'No problems';
-
 implementation
 
 uses
-  Forms, LCLIntf, LCLType, Math, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Forms, LCLIntf, LCLType, Math, Sloper.UI.Spacing;
 
 const
   BLOCKING_INK = TColor($2020C0);

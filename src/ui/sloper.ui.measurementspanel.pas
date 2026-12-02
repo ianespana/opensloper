@@ -91,24 +91,15 @@ type
   end;
 
 resourcestring
-  rsMeasurementsNoSet = 'No measurement set';
-  rsMeasurementsSize = 'Size';
   rsMeasurementsAdd = '&Add';
   rsMeasurementsSave = '&Save';
   rsMeasurementsRevert = '&Revert';
   rsMeasurementsSaveHint = 'Write the edits in bold to the measurement file';
-  rsMeasurementsRevertHint = 'Drop the edits in bold';
-  rsMeasurementsKey = 'Key';
-  rsMeasurementsValue = 'Value (mm)';
   rsMeasurementsDescription = 'Description';
-  rsMeasurementsMissing = 'Missing';
   rsMeasurementsEdited = '%s *';
   rsMeasurementsTest = 'Test size: %s';
-  rsMeasurementsTestOff = '0%';
   rsMeasurementsTestOn = '%s%%, editing paused';
-  rsMeasurementsTestPaused = 'Save or revert the edits to try other sizes';
   rsMeasurementsTestReset = 'R&eset';
-  rsMeasurementsTestHint = 'Tries the pattern with every measurement larger or smaller, 1% a step. Nothing is saved.';
   rsMeasurementsTestTitle = 'Test Sizes';
   rsMeasurementsSetTitle = 'Measurement Set';
   rsMeasurementsPendingTitle = 'Unsaved Measurements';
@@ -121,7 +112,7 @@ resourcestring
 implementation
 
 uses
-  Sloper.Core.EvalTypes, Sloper.Core.Measurements, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Sloper.Core.EvalTypes, Sloper.Core.Measurements, Sloper.UI.Spacing;
 
 const
   // Test size steps, in percent either way

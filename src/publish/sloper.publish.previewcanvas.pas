@@ -127,14 +127,10 @@ type
     property OnDragDrop;
   end;
 
-resourcestring
-  rsPreviewCover = 'Cover';
-  rsPreviewZoomAreaHint = 'Zoom Area: drag a box to zoom to it, click to zoom in, Shift+click to zoom out';
-
 implementation
 
 uses
-  Math, LCLIntf, Forms, Menus, Sloper.Core.Draft, Sloper.Core.Shortcuts, Sloper.UI.Commands, Sloper.UI.PatternPainter;
+  Sloper.Editor.Captions, Math, LCLIntf, Forms, Menus, Sloper.Core.Draft, Sloper.Core.Shortcuts, Sloper.UI.Commands, Sloper.UI.PatternPainter;
 
 const
   FIT_MARGIN = 24;

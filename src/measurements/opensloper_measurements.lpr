@@ -29,7 +29,8 @@ uses
   Interfaces,
   Forms,
   Sloper.UI.HintPlacement,
-  Sloper.Measurements.MainForm;
+  Sloper.Measurements.MainForm,
+  Sloper.Editor.Captions;
 
   // The application icon, from opensloper-measurements.ico
   {$R *.res}

@@ -166,13 +166,10 @@ type
     property OnMessage: TListPanelMessageEvent read FOnMessage write FOnMessage;
   end;
 
-resourcestring
-  rsListSearch = 'Search';
-
 implementation
 
 uses
-  Forms, Sloper.Editor.ObjectList, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Forms, Sloper.Editor.ObjectList, Sloper.UI.Spacing;
 
 const
   PROBLEM_INK = TColor($2020C0);

@@ -59,13 +59,12 @@ type
 
 resourcestring
   rsMaterialEdit = '&Edit...';
-  rsMaterialEditHint = 'Add, rename, recolour or delete materials';
   rsMaterialCutList = 'Cut List';
 
 implementation
 
 uses
-  Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Sloper.UI.Spacing;
 
 const
   CUT_LIST_HEIGHT96 = 90;

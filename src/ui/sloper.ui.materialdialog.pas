@@ -88,29 +88,21 @@ type
 resourcestring
   rsMaterialsTitle = 'Materials';
   rsMaterialsNew = '&New';
-  rsMaterialsNewHint = 'Add a material';
   rsMaterialsDelete = '&Delete';
-  rsMaterialsDeleteHint = 'Delete this material, if no piece is cut from it';
   rsMaterialsName = '&Name';
   rsMaterialsColour = 'Colour';
   rsMaterialsChoose = '&Choose...';
   rsMaterialsFill = '&Fill';
   rsMaterialsAllowance = '&Allowance';
-  rsMaterialsAllowanceHint = 'The seam allowance a piece takes when it goes on this material; empty for none';
   rsMaterialsWidth = '&Width';
-  rsMaterialsWidthHint = 'How wide the material is; empty for no size. A piece wider than this is a problem';
   rsMaterialsLength = '&Length';
-  rsMaterialsLengthHint = 'How long a sheet of it is, with a width; empty for a roll';
   rsMaterialsTurns = 'Allow &quarter turns (no grain)';
-  rsMaterialsTurnsHint = 'Pieces may lie a quarter turn round on it, as on felt, foam or most leather boards';
   rsMaterialsFabric = 'Fa&bric';
-  rsMaterialsFabricHint = 'How it drapes in Blender, from the drape app: its weight and how stiff it is';
-  rsMaterialsClose = 'Close';
 
 implementation
 
 uses
-  Math, Types, LCLIntf, Sloper.Core.Materials, Sloper.Core.Units, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, Math, Types, LCLIntf, Sloper.Core.Materials, Sloper.Core.Units, Sloper.UI.Spacing;
 
 const
   DIALOG_WIDTH96 = 640;

@@ -51,16 +51,14 @@ resourcestring
   rsVariablesAdd = '&Add';
   rsVariablesDelete = '&Delete';
   rsVariablesImport = '&Import...';
-  rsVariablesImportHint = 'Import the variables of another pattern file, keeping those this pattern has';
   rsColumnVariableName = 'Name';
   rsColumnFormula = 'Formula';
   rsColumnVariableValue = 'Value';
-  rsColumnDescription = 'Description';
 
 implementation
 
 uses
-  Forms, Sloper.Core.DeleteInUse, Sloper.Core.Evaluator, Sloper.Core.Variables, Sloper.Editor.ObjectList, Sloper.Editor.PanelEdits,
+  Sloper.Editor.Captions, Forms, Sloper.Core.DeleteInUse, Sloper.Core.Evaluator, Sloper.Core.Variables, Sloper.Editor.ObjectList, Sloper.Editor.PanelEdits,
   Sloper.UI.DeleteDialog, Sloper.UI.Spacing;
 
 constructor TVariablesPanel.Create(AOwner: TComponent);

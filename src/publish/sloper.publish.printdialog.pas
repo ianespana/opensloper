@@ -32,7 +32,6 @@ uses
 function ChoosePrintOptions(AOwner: TComponent; Layout: TLayout; out Request: TPrintRequest): boolean;
 
 resourcestring
-  rsPrintTitle = 'Print';
   rsPrintButton = 'Print';
   rsPrintPrinter = 'Printer';
   rsPrintSystemDefault = 'The system''s default printer';
@@ -50,7 +49,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Math, Forms, Controls, StdCtrls, ExtCtrls, Spin, ButtonPanel, Sloper.UI.Spacing;
+  Sloper.Editor.Captions, SysUtils, Math, Forms, Controls, StdCtrls, ExtCtrls, Spin, ButtonPanel, Sloper.UI.Spacing;
 
 const
   DIALOG_WIDTH = 460;
