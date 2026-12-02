@@ -354,6 +354,18 @@ Takes an inner node out of a curve path, which runs on without it. The point sta
 
 Returns: The object, as `get_object` gives it.
 
+### `set_corner_node`
+
+Makes an inner node of a curve path a corner, with an angle in (node2.angleIn) beside its angle, so each handle turns on its own; it starts as the angle, so nothing moves. Or makes it smooth again: the angle in goes, and the segment arriving turns to the angle.
+
+| Parameter | Value | Required | Description |
+| --- | --- | --- | --- |
+| `id` or `name` | number or text | yes | The object, by its ID or its name |
+| `point` | ID or name | yes | The point of the node |
+| `corner` | true or false | yes | True for a corner, false for smooth |
+
+Returns: The object, as `get_object` gives it.
+
 ### `reconnect_edge`
 
 Moves one end of a line, curve or curve path to another point. The edge keeps its ID, role, formulas and users, and the point it left stays. A split part's outer end moves its whole edge's. Refused when the point reads the edge.

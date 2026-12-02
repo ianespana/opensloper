@@ -182,11 +182,13 @@ resourcestring
   rsMemberLength2 = 'How far the end''s handle reaches';
   rsOpCurvePath = 'Curve path';
   rsOpCurvePathSummary = 'A smooth curve through several points: armholes, necklines, crotch curves. Each point has one ' +
-    'direction, so the joins stay smooth. Formulas read a node''s fields as node2.angle, node2.lengthIn and node2.lengthOut, ' +
-    'numbered from the start.';
+    'direction, so the joins stay smooth, unless it is a corner, with an angle in of its own. Formulas read a node''s fields as ' +
+    'node2.angle, node2.angleIn, node2.lengthIn and node2.lengthOut, numbered from the start.';
   rsMemberNodes = 'The points it passes through, in order';
   rsMemberNodePoint = 'The point';
   rsMemberNodeAngle = 'The direction of travel at the point';
+  rsMemberNodeAngleIn = 'A corner''s direction of travel arriving at the point, the angle being the one leaving it; ' +
+    'only on an inner point, and left out where the curve is smooth';
   rsMemberNodeIn = 'How far the handle reaches back; not on the first point';
   rsMemberNodeOut = 'How far the handle reaches on; not on the last point';
   rsOpCircle = 'Circle';
@@ -459,6 +461,7 @@ begin
   M('nodes', mkList, rsMemberNodes);
   M('nodes[].point', mkPoint, rsMemberNodePoint);
   M('nodes[].angle', mkAngle, rsMemberNodeAngle);
+  M('nodes[].angleIn', mkAngle, rsMemberNodeAngleIn);
   M('nodes[].lengthIn', mkLength, rsMemberNodeIn);
   M('nodes[].lengthOut', mkLength, rsMemberNodeOut);
   Op('circle', rsOpCircle, ogEdge, rsOpCircleSummary, 'length, radius, angle1, angle2');

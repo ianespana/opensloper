@@ -100,7 +100,7 @@ implementation
 
 uses
   Math, Sloper.Core.JSON, Sloper.Core.Evaluator, Sloper.Core.Names, Sloper.Core.Piece, Sloper.Core.Seam, Sloper.Core.Transform,
-  Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.PatternMaterials, Sloper.Core.Stamp;
+  Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.PatternMaterials, Sloper.Core.Stamp, Sloper.Core.FormulaLexer;
 
 const
   TYPE_FREE_POINT = 'freePoint';
@@ -294,6 +294,8 @@ begin
       Result.Add(NodeItem);
       NodeItem.Add('point', JSONId(Path.NodeKeys[Index]));
       NodeItem.Add('angle', Path.Field(NodeName + '.angle').StoredText);
+      if Path.IsCorner(Index) then
+        NodeItem.Add(NODE_ANGLE_IN, Path.Field(NodeName + '.' + NODE_ANGLE_IN).StoredText);
       if Index > 0 then
         NodeItem.Add('lengthIn', Path.Field(NodeName + '.lengthIn').StoredText);
       if Index < High(Path.NodeKeys) then
@@ -1287,6 +1289,7 @@ var
   Nodes: TJSONData;
   NodeItems: array of TJSONObject;
   NodeKeys: TStringArray;
+  Corners: array of boolean;
   Index: integer;
   NodeName: string;
 begin
@@ -1304,8 +1307,10 @@ begin
   end;
   NodeItems := nil;
   NodeKeys := nil;
+  Corners := nil;
   SetLength(NodeItems, Nodes.Count);
   SetLength(NodeKeys, Nodes.Count);
+  SetLength(Corners, Nodes.Count);
   for Index := 0 to Nodes.Count - 1 do
   begin
     if Nodes.Items[Index].JSONType <> jtObject then
@@ -1321,12 +1326,20 @@ begin
       Problem(rsPatternPathRepeats);
       Exit;
     end;
+    Corners[Index] := Assigned(NodeItems[Index].Find(NODE_ANGLE_IN));
+    // Only an inner node has two angles
+    if Corners[Index] and ((Index = 0) or (Index = Nodes.Count - 1)) then
+    begin
+      Problem(rsPatternPathEndCorner);
+      Exit;
+    end;
   end;
-  Result := TCurvePathObject.Create(FId, NodeKeys);
+  Result := TCurvePathObject.Create(FId, NodeKeys, Corners);
   for Index := 0 to High(NodeItems) do
   begin
     NodeName := 'node' + IntToStr(Index + 1);
     if not ReadFormula(NodeItems[Index], 'angle', Result, NodeName + '.angle') or
+      (Corners[Index] and not ReadFormula(NodeItems[Index], NODE_ANGLE_IN, Result, NodeName + '.' + NODE_ANGLE_IN)) or
       ((Index > 0) and not ReadFormula(NodeItems[Index], 'lengthIn', Result, NodeName + '.lengthIn')) or
       ((Index < High(NodeItems)) and not ReadFormula(NodeItems[Index], 'lengthOut', Result, NodeName + '.lengthOut')) then
     begin

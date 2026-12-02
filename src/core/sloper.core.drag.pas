@@ -39,7 +39,8 @@ const
 
 type
   // A curve's handle: the end of its tangent line, set by an angle and a length.
-  // The two handles at a path's inner node share one angle, so the join stays smooth.
+  // The two handles at a path's inner node share one angle, so the join stays
+  // smooth, unless the node is a corner.
   TCurveHandle = record
     EdgeKey: string;
     // Where the handle starts, on the curve, and where its end is
@@ -687,7 +688,11 @@ begin
       Node := 'node' + IntToStr(Index + 1);
       NextNode := 'node' + IntToStr(Index + 2);
       Result[2 * Index] := MakeHandle(Edge, Curve.P0, Curve.P1, Node + '.angle', Node + '.lengthOut', 0);
-      Result[2 * Index + 1] := MakeHandle(Edge, Curve.P3, Curve.P2, NextNode + '.angle', NextNode + '.lengthIn', 180);
+      // At a corner the handle in turns on its own
+      if TCurvePathObject(Edge).IsCorner(Index + 1) then
+        Result[2 * Index + 1] := MakeHandle(Edge, Curve.P3, Curve.P2, NextNode + '.' + NODE_ANGLE_IN, NextNode + '.lengthIn', 180)
+      else
+        Result[2 * Index + 1] := MakeHandle(Edge, Curve.P3, Curve.P2, NextNode + '.angle', NextNode + '.lengthIn', 180);
     end;
   end;
 end;

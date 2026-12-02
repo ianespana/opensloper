@@ -156,6 +156,7 @@ resourcestring
   rsFieldEase = 'Ease';
   rsFieldTolerance = 'Tolerance';
   rsFieldNodeAngle = 'Point %s angle';
+  rsFieldNodeAngleIn = 'Point %s angle in';
   rsFieldNodeIn = 'Point %s handle in';
   rsFieldNodeOut = 'Point %s handle out';
   rsTypeFree = 'Free point';
@@ -233,6 +234,8 @@ begin
     Part := Copy(FieldName, Dot + 1, MaxInt);
     if Part = 'angle' then
       Exit(Format(rsFieldNodeAngle, [NodeNumber]));
+    if Part = 'angleIn' then
+      Exit(Format(rsFieldNodeAngleIn, [NodeNumber]));
     if Part = 'lengthIn' then
       Exit(Format(rsFieldNodeIn, [NodeNumber]));
     Exit(Format(rsFieldNodeOut, [NodeNumber]));

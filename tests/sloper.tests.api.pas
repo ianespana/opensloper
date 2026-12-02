@@ -101,6 +101,7 @@ type
     procedure TestDeleteInUse;
     procedure TestReconnectEdge;
     procedure TestCurveNodes;
+    procedure TestCornerNodes;
     procedure TestDelete;
     procedure TestUndoRedo;
     procedure TestNothingToUndo;
@@ -967,6 +968,30 @@ begin
   AssertEquals(RPC_REFUSED, ErrorCode);
   Call('remove_node', '{"name": "P", "point": "R"}');
   AssertEquals(RPC_REFUSED, ErrorCode);
+end;
+
+procedure TTestAPI.TestCornerNodes;
+begin
+  Call('add_point', '{"type": "freePoint", "name": "P", "x": 0, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "Q", "x": 100, "y": 0}');
+  Call('add_point', '{"type": "freePoint", "name": "R", "x": 100, "y": 100}');
+  Call('add_edge', '{"type": "curvePath", "name": "Arm", "nodes": [{"point": "P", "angle": 0, "lengthOut": 30}, ' +
+    '{"point": "Q", "angleIn": 0, "angle": 270, "lengthIn": 30, "lengthOut": 30}, {"point": "R", "angle": 270, "lengthIn": 30}]}');
+  AssertEquals('0', Answer.Objects['formulas'].Strings['node2.angleIn']);
+  AssertEquals('the corner keeps its length', 200, Answer.Floats['length'], 0.01);
+  Call('set_corner_node', '{"name": "Arm", "point": "Q", "corner": false}');
+  AssertFalse('smooth', Assigned(Answer.Objects['formulas'].Find('node2.angleIn')));
+  Call('set_corner_node', '{"name": "Arm", "point": "Q", "corner": false}');
+  AssertEquals('smooth already', RPC_REFUSED, ErrorCode);
+  Call('set_corner_node', '{"name": "Arm", "point": "P", "corner": true}');
+  AssertEquals('an end', RPC_REFUSED, ErrorCode);
+  Call('set_corner_node', '{"name": "Arm", "point": "Q"}');
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+  Call('set_corner_node', '{"name": "Arm", "point": "Q", "corner": true}');
+  AssertEquals('starts as the angle', '270', Answer.Objects['formulas'].Strings['node2.angleIn']);
+  Call('add_edge', '{"type": "curvePath", "nodes": [{"point": "P", "angle": 0, "angleIn": 5, "lengthOut": 30}, ' +
+    '{"point": "Q", "angle": 270, "lengthIn": 30}]}');
+  AssertFalse('no corner at an end', Assigned(Answer.Objects['formulas'].Find('node1.angleIn')));
 end;
 
 procedure TTestAPI.TestReconnectEdge;

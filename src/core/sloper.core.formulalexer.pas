@@ -32,9 +32,12 @@ const
   // A curve path's node is named by its number from the start: node2
   NODE_PREFIX = 'node';
   NODE_ANGLE = 'angle';
+  // A corner's angle for the segment arriving
+  NODE_ANGLE_IN = 'angleIn';
   NODE_LENGTH_IN = 'lengthIn';
   NODE_LENGTH_OUT = 'lengthOut';
-  NODE_PARTS: array[0..2] of string = (NODE_ANGLE, NODE_LENGTH_IN, NODE_LENGTH_OUT);
+  // angleIn before angle, which begins it
+  NODE_PARTS: array[0..3] of string = (NODE_ANGLE_IN, NODE_ANGLE, NODE_LENGTH_IN, NODE_LENGTH_OUT);
 
 type
   TFormulaTextForm = (ffDisplay, ffStored);

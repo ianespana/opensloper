@@ -21,6 +21,7 @@ point has only a handle out and the last only a handle in.
 Select a curve path to see its handles. Drag a handle's end to change the
 point's direction and that handle's length, or type them in its properties:
 **Point 2 angle**, **Point 2 handle in**, **Point 2 handle out** and so on,
+with **Point 2 angle in** at a [corner](#corners),
 numbered from the start. Like any field they take formulas, such as
 `Back_shoulder.angle - 90` to leave the shoulder square, and once one is a
 formula its handle is changed only in the properties, or by dragging with
@@ -64,6 +65,33 @@ name, its role and everything that uses it. A curve becomes a curve path.
   [Detach](index.md#deleting-what-is-in-use) takes it out of the curve path too.
 
 In the web app, both commands are in the Tools box.
+
+### Corners
+
+A curve path can turn sharply at a point between its ends, as a collar's
+point or the top of a sleeve cap meeting its underarm seam. Such a point is a
+**corner**: its handle in has a direction of its own, so the two handles turn
+apart.
+
+| To | Do |
+| --- | --- |
+| Make a corner | Tick **Point 2 corner** in the path's properties, or select the path and the point, then Tools → Edge → Corner Node |
+| Make it smooth again | Untick the box, or Tools → Edge → Smooth Node |
+
+- A new corner looks the same as before. Its **Point 2 angle in** starts as
+  its angle; drag the handle in, or type a formula, to turn it.
+- The angle is the direction leaving the point, and the angle in the
+  direction arriving.
+- Made smooth again, the handle in turns to the angle, so the curve leaving
+  the point stays as it is.
+- Formulas read it as `node2.angleIn`. At a smooth point it is the angle, so
+  a formula reading it goes on working either way.
+- Offset edges and seam allowances meet at a corner as at the corner between
+  two edges: mitred outside and cut back inside.
+- Only a point between the ends can be a corner.
+
+In the web app, both commands are in the Tools box, and the box is in the
+Properties tab.
 
 The [Automation API](../scripting/index.md) makes curve paths too, and copy
 and paste copies them; the

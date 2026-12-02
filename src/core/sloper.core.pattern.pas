@@ -266,7 +266,11 @@ type
     // and after it. All arrays have one entry per node; LengthsIn[0] and the
     // last LengthsOut are ignored.
     function AddCurvePath(const NodeIds, Angles, LengthsIn, LengthsOut: array of string;
-      Role: TEdgeRole = erConstruction; const AName: string = ''): TCurvePathObject;
+      Role: TEdgeRole = erConstruction; const AName: string = ''): TCurvePathObject; overload;
+    // AnglesIn gives the corners' angles in: '' for a smooth node, and an
+    // empty array for none
+    function AddCurvePath(const NodeIds, Angles, AnglesIn, LengthsIn, LengthsOut: array of string;
+      Role: TEdgeRole = erConstruction; const AName: string = ''): TCurvePathObject; overload;
     // Splits an edge at a point on it into two new edges, which follow the
     // edge and the point. The edge itself stays, and the pieces and seams
     // that used it take the parts instead (see FollowSplit).
@@ -455,6 +459,8 @@ type
     function InsertNode(Edge: TEdgeObject; const PointId: string): TCurvePathObject;
     function InsertNodeAt(Edge: TEdgeObject; Position: double): TCurvePathObject;
     function RemoveNodes(Edge: TEdgeObject; const PointIds: TStringArray): TCurvePathObject;
+    // Makes a path's inner nodes corners, or smooth again (Sloper.Core.CurveNodes)
+    function SetCorner(Edge: TEdgeObject; const PointIds: TStringArray; Corner: boolean): TCurvePathObject;
     // Moves the edge's start or end to another point (see
     // Sloper.Core.Reconnect): a line's, a curve's or a curve path's, or a
     // split part's outer end. The point it leaves stays.
@@ -609,6 +615,7 @@ resourcestring
   rsPatternBadPick = 'The crossing number must be 1 or more';
   rsPatternPathTooShort = 'A curve path needs at least two points';
   rsPatternPathRepeats = 'A curve path cannot use the same point twice in a row';
+  rsPatternPathEndCorner = 'Only an inner node of a curve path can be a corner, with an angleIn';
   rsPatternPathArrays = 'A curve path needs an angle and handle lengths for every point';
   rsPatternPieceTooShort = 'A piece needs at least two edges, or one that closes on itself';
   rsPatternCornerNeedsEnds = '%s needs two distinct endpoints to round a corner';
@@ -2222,9 +2229,16 @@ end;
 
 function TPattern.AddCurvePath(const NodeIds, Angles, LengthsIn, LengthsOut: array of string;
   Role: TEdgeRole; const AName: string): TCurvePathObject;
+begin
+  Result := AddCurvePath(NodeIds, Angles, [], LengthsIn, LengthsOut, Role, AName);
+end;
+
+function TPattern.AddCurvePath(const NodeIds, Angles, AnglesIn, LengthsIn, LengthsOut: array of string;
+  Role: TEdgeRole; const AName: string): TCurvePathObject;
 var
   Index, Count: integer;
   Names, Texts: array of string;
+  Corners: array of boolean;
   NodeName: string;
 
   procedure AddText(const FieldName, Text: string);
@@ -2243,7 +2257,7 @@ begin
     SetError(rsPatternPathTooShort);
     Exit;
   end;
-  if (Length(Angles) <> Count) or (Length(LengthsIn) <> Count) or (Length(LengthsOut) <> Count) then
+  if (Length(Angles) <> Count) or (Length(LengthsIn) <> Count) or (Length(LengthsOut) <> Count) or not (Length(AnglesIn) in [0, Count]) then
   begin
     SetError(rsPatternPathArrays);
     Exit;
@@ -2260,16 +2274,22 @@ begin
   end;
   Names := nil;
   Texts := nil;
+  Corners := nil;
+  SetLength(Corners, Count);
   for Index := 0 to Count - 1 do
   begin
     NodeName := 'node' + IntToStr(Index + 1);
     if Index > 0 then
       AddText(NodeName + '.lengthIn', LengthsIn[Index]);
+    // Only an inner node is a corner
+    Corners[Index] := (Index > 0) and (Index < Count - 1) and (Length(AnglesIn) > 0) and (AnglesIn[Index] <> '');
+    if Corners[Index] then
+      AddText(NodeName + '.' + NODE_ANGLE_IN, AnglesIn[Index]);
     AddText(NodeName + '.angle', Angles[Index]);
     if Index < Count - 1 then
       AddText(NodeName + '.lengthOut', LengthsOut[Index]);
   end;
-  Result := TCurvePathObject.Create(TakeId, NodeIds);
+  Result := TCurvePathObject.Create(TakeId, NodeIds, Corners);
   if not AddEdgeObject(Result, AName, Role, Names, Texts) then
     Result := nil;
 end;
@@ -3786,6 +3806,11 @@ end;
 function TPattern.RemoveNodes(Edge: TEdgeObject; const PointIds: TStringArray): TCurvePathObject;
 begin
   Result := Sloper.Core.CurveNodes.RemoveNodes(Self, Edge, PointIds);
+end;
+
+function TPattern.SetCorner(Edge: TEdgeObject; const PointIds: TStringArray; Corner: boolean): TCurvePathObject;
+begin
+  Result := Sloper.Core.CurveNodes.SetCorner(Self, Edge, PointIds, Corner);
 end;
 
 function TPattern.ReconnectEdge(Edge: TEdgeObject; AtStart: boolean; const PointId: string): boolean;

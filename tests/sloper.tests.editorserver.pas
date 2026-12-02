@@ -187,6 +187,8 @@ type
     procedure TestPropertyEdits;
     procedure TestOffsetModeEdit;
     procedure TestPointMeasurementEdits;
+    // An inner node's Corner box
+    procedure TestCornerRows;
     // A piece's rows: cut, fold, own allowance, grainline, material and fill
     procedure TestPiecePropertyEdits;
     // A note's rows: text, size, printing, look, font and making it free
@@ -2875,6 +2877,41 @@ end;
 
 // Measure by and Measured from: the point stays, its formula becomes a
 // number, and each undo puts one change back
+procedure TTestEditorServer.TestCornerRows;
+var
+  PathId: string;
+  Index: integer;
+  Rows: TJSONArray;
+begin
+  AddSquare;
+  Call('add_edge', '{"type": "curvePath", "name": "Arm", "nodes": [{"point": "A", "angle": 0, "lengthOut": 30}, ' +
+    '{"point": "B", "angle": 270, "lengthIn": 30, "lengthOut": 30}, {"point": "C", "angle": 270, "lengthIn": 30}]}');
+  PathId := IntToStr(IdOf('Arm'));
+  Call('editor_properties', '{"selection": [' + PathId + ']}');
+  AssertFalse('only inner nodes', HasPropertyRow('corner0') or HasPropertyRow('corner2'));
+  AssertEquals('check', PropertyRow('corner1').Strings['kind']);
+  AssertFalse('smooth', PropertyRow('corner1').Booleans['checked']);
+  // Before the node's handle in
+  Rows := Answer.Arrays['rows'];
+  for Index := 0 to Rows.Count - 1 do
+    if TJSONObject(Rows[Index]).Strings['id'] = 'corner1' then
+      AssertEquals('node2.lengthIn', TJSONObject(Rows[Index + 1]).Strings['id']);
+  Call('editor_property_set', '{"id": ' + PathId + ', "row": "corner1", "value": 1}');
+  AssertTrue('a corner', Answer.Booleans['done']);
+  Call('editor_changes');
+  AssertEquals('its step', 'Corner node', Answer.Strings['undo']);
+  Call('editor_properties', '{"selection": [' + PathId + ']}');
+  AssertTrue('ticked', PropertyRow('corner1').Booleans['checked']);
+  AssertTrue('its angle in shows', HasPropertyRow('node2.angleIn'));
+  Call('editor_property_set', '{"id": ' + PathId + ', "row": "corner1", "value": 1}');
+  AssertTrue('a corner already', Answer.Booleans['done']);
+  Call('editor_property_set', '{"id": ' + PathId + ', "row": "corner0", "value": 1}');
+  AssertFalse('not an end', Answer.Booleans['done']);
+  Call('editor_property_set', '{"id": ' + PathId + ', "row": "corner1", "value": 0}');
+  Call('editor_changes');
+  AssertEquals('its step', 'Smooth node', Answer.Strings['undo']);
+end;
+
 procedure TTestEditorServer.TestPointMeasurementEdits;
 var
   PointId: string;

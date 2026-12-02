@@ -48,6 +48,11 @@ Changed, Fixed and Removed under each version.
   and Remove Node run it through a selected point or take one out. The API has
   `insert_node` and `remove_node`. Detach keeps a curve path when a point
   between its ends is deleted (#218).
+- A curve path can turn sharply at a point between its ends: a corner, whose
+  handles turn apart. Tick its Corner box in the Properties tab, or use Tools →
+  Edge → Corner Node and Smooth Node, in both Design apps. Formulas read its
+  angle in as `node2.angleIn`; the API has `set_corner_node`, and `add_edge`
+  takes `angleIn` (#218).
 
 ### Fixed
 

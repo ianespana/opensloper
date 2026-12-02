@@ -140,6 +140,7 @@ type
     function TargetEdge(Params: TJSONObject): TEdgeObject;
     function DoInsertNode(Params: TJSONObject): TJSONData;
     function DoRemoveNode(Params: TJSONObject): TJSONData;
+    function DoSetCornerNode(Params: TJSONObject): TJSONData;
     function DoReconnectEdge(Params: TJSONObject): TJSONData;
     function DoCopyObjects(Params: TJSONObject): TJSONData;
     function DoPasteObjects(Params: TJSONObject): TJSONData;
@@ -280,6 +281,8 @@ resourcestring
   rsApiReconnectEdge = 'Reconnect end';
   rsApiInsertNode = 'Insert node';
   rsApiRemoveNode = 'Remove node';
+  rsApiCornerNode = 'Corner node';
+  rsApiSmoothNode = 'Smooth node';
   rsApiNodeWhere = 'Give either point or position';
   rsApiPaste = 'Paste';
   rsApiCannotCopy = 'Nothing to copy: %s cannot be copied; only points and edges can';
@@ -1738,7 +1741,7 @@ var
   Role: TEdgeRole;
   Nodes: TJSONData;
   Item: TJSONObject;
-  NodeKeys, Angles, LengthsIn, LengthsOut: TStringArray;
+  NodeKeys, Angles, AnglesIn, LengthsIn, LengthsOut: TStringArray;
   Index: integer;
   Added: TEvalNode;
   Piece: TPieceObject;
@@ -1822,10 +1825,12 @@ begin
         raise EApiError.Create(RPC_INVALID_PARAMS, rsApiBadNodes);
       NodeKeys := nil;
       Angles := nil;
+      AnglesIn := nil;
       LengthsIn := nil;
       LengthsOut := nil;
       SetLength(NodeKeys, Nodes.Count);
       SetLength(Angles, Nodes.Count);
+      SetLength(AnglesIn, Nodes.Count);
       SetLength(LengthsIn, Nodes.Count);
       SetLength(LengthsOut, Nodes.Count);
       for Index := 0 to Nodes.Count - 1 do
@@ -1835,11 +1840,12 @@ begin
         Item := TJSONObject(Nodes.Items[Index]);
         NodeKeys[Index] := Reference(Item, 'point');
         Angles[Index] := FormulaParam(Item, 'angle');
+        AnglesIn[Index] := OptionalFormula(Item, 'angleIn');
         LengthsIn[Index] := OptionalFormula(Item, 'lengthIn');
         LengthsOut[Index] := OptionalFormula(Item, 'lengthOut');
       end;
       BeginChange(Format(rsApiAdd, [TypeName]));
-      Added := Pattern.AddCurvePath(NodeKeys, Angles, LengthsIn, LengthsOut, Role, EdgeName);
+      Added := Pattern.AddCurvePath(NodeKeys, Angles, AnglesIn, LengthsIn, LengthsOut, Role, EdgeName);
     end;
     else
       raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiUnknownType, [TypeName, TableChoices('add_edge', 'type')]));
@@ -2856,6 +2862,27 @@ begin
   Result := AddedNode(Path);
 end;
 
+function TApiServer.DoSetCornerNode(Params: TJSONObject): TJSONData;
+var
+  Edge: TEdgeObject;
+  Path: TCurvePathObject;
+  PointKey: string;
+  Corner: boolean;
+begin
+  Edge := TargetEdge(Params);
+  PointKey := Reference(Params, 'point', False);
+  if not GetJSONBoolean(Params, 'corner', Corner) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['corner']));
+  if Corner then
+    BeginChange(rsApiCornerNode)
+  else
+    BeginChange(rsApiSmoothNode);
+  Path := FDocument.Pattern.SetCorner(Edge, [PointKey], Corner);
+  if not Assigned(Path) then
+    RefuseChange;
+  Result := AddedNode(Path);
+end;
+
 function TApiServer.DoReconnectEdge(Params: TJSONObject): TJSONData;
 var
   Target: TEdgeObject;
@@ -3368,6 +3395,7 @@ begin
     'break_point': Result := DoBreakPoint(Params);
     'insert_node': Result := DoInsertNode(Params);
     'remove_node': Result := DoRemoveNode(Params);
+    'set_corner_node': Result := DoSetCornerNode(Params);
     'reconnect_edge': Result := DoReconnectEdge(Params);
     'copy_objects': Result := DoCopyObjects(Params);
     'paste_objects': Result := DoPasteObjects(Params);
