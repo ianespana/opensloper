@@ -39,5 +39,20 @@
     "typescript/consistent-type-imports": "error",
     "unicorn/require-post-message-target-origin": "off"
   },
-  "ignorePatterns": ["node_modules/**", "out/**", "engine/out/**", "engine/*.mjs"]
+  "ignorePatterns": ["node_modules/**", "out/**", "engine/out/**", "engine/*.mjs"],
+  "jsPlugins": ["./lint/userText.ts"],
+  "overrides": [
+    {
+      "files": ["src/**/*.ts"],
+      "rules": {
+        "opensloper/user-text": "error"
+      }
+    },
+    {
+      "files": ["src/ui/strings.ts"],
+      "rules": {
+        "opensloper/user-text": "off"
+      }
+    }
+  ]
 }

@@ -332,6 +332,7 @@ export class GarmentPanel implements SideTabContent {
     }
     svg.append(marks, hits);
     const style = window.document.createElement('style');
+    // oxlint-disable-next-line opensloper/user-text -- CSS, not shown to the user
     style.textContent = 'svg { display: block; width: 100%; height: 100%; }';
     this.root.replaceChildren(style, svg);
     this.svg = svg;
