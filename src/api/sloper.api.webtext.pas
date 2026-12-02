@@ -30,6 +30,276 @@ interface
 uses
   SysUtils;
 
+resourcestring
+  rsOpenHint = 'Open a pattern, with its measurement file if you have it';
+  rsMeasurements = 'Measurements…';
+  rsMeasurementsHint = 'Choose the measurement file for the pattern';
+  rsMeasurementsBoxHint = 'Open, start or edit the pattern''s measurement set';
+  rsNewSetHint = 'Start an empty measurement set for the pattern, filled in the Measurements tab';
+  rsEditSetHint = 'Open the measurement set in the Measurements app, in a new tab, checked against this pattern';
+  rsNoSetToEdit = 'The pattern has no measurement set to edit: open or start one first';
+  rsSaveSetEditsFirst = 'Save or revert the measurement edits in bold first';
+  rsSetSavedElsewhere = '%s was saved in the Measurements app. Drop the measurement edits in bold here and use it?';
+  rsSetReloaded = 'Measurements from %s, as the Measurements app saved it';
+  rsSaveHint = 'Download the pattern file';
+  rsSaveToFileHint = 'Save the pattern to its file';
+  rsSaveAs = 'Save as…';
+  rsSaveAsHint = 'Save the pattern to another file';
+  rsSaved = 'Saved %s';
+  rsImportStamp = 'Import SVG Stamp…';
+  rsStampAdded = 'Added the stamp %s';
+  rsStampWarnings = 'The stamp was added, drawn differently from the file:'#10#10'%s';
+  rsExportDraft = 'Export SVG';
+  rsExportDraftHint = 'Download the draft as SVG, as the canvas shows it';
+  rsExportedDraft = 'Downloaded %s';
+  rsPrintHint = 'Print the pieces at full size, tiled on pages';
+  rsPrintAbout =
+    'Every piece is laid out and tiled on pages at full size, with a cover showing a test square and ' +
+    'how the pages join, as the publish app prints a new layout. Print the PDF at 100% (actual size), ' +
+    'and check the test square.';
+  rsPrintOpen = 'Open to print';
+  rsPrintOpenHint = 'Open the PDF in the browser, to print from there';
+  rsPrintDownload = 'Download PDF';
+  rsPrintDownloadHint = 'Download the PDF to print later or take to a print shop';
+  rsPrintClose = 'Close';
+  rsPrintMaking = 'Making the PDF…';
+  rsPrintOpened = 'The PDF opened in a new tab: print it at 100% (actual size)';
+  rsPrintDownloaded = 'Downloaded %s: print it at 100%% (actual size)';
+  rsPrintBlocked = 'The browser would not open a tab, so %s was downloaded instead';
+  rsWriteRefused = 'OpenSloper was not allowed to write %s';
+  // The kinds of file the pickers offer
+  rsPatternFiles = 'OpenSloper pattern';
+  rsMeasurementFiles = 'OpenSloper measurements';
+  rsLayoutFileType = 'OpenSloper layout';
+  // When the measurement file is not among those the browser lets the page read
+  rsFindMeasurements =
+    'The pattern uses the measurement file %s: find it in the folder that holds them, or choose it with ' +
+    'Measurements…';
+  rsFindMeasurementsButton = 'Find it…';
+  // A new version of the app, which the service worker has ready
+  rsUpdate = 'Update';
+  rsUpdateHint = 'A new version of OpenSloper is ready: reload into it. Work not saved is kept and offered again.';
+  // Work in progress a closed tab left
+  rsWorkLeftOver = 'Unsaved work on %s from %s was kept';
+  rsWorkOpen = 'Open it';
+  rsWorkDiscard = 'Discard';
+  rsWorkOpened = 'Opened the unsaved work on %s; save it to keep it';
+  rsDiscardChanges = 'The pattern has changes not saved. Drop them?';
+  rsCut = 'Cut';
+  rsCutHint = 'Cut the selected points and edges (%s)';
+  rsCopyHint = 'Copy the selected points and edges (%s)';
+  rsPasteHint = 'Paste copies of what was copied (%s)';
+  rsNothingToPaste = 'Nothing to paste: copy points and edges first';
+  rsDeleteHint = 'Delete the selected objects (Delete)';
+  rsAddSeams = 'Add Seams';
+  rsNewPatternMade = 'New pattern in %s';
+  rsPublishHint = 'Lay out and print the pattern in the Publish app, in a new tab';
+  rsTabBlocked = 'The browser blocked the new tab: allow pop-ups for this site and try again';
+  rsUndoStep = 'Undo %s';
+  rsRedoStep = 'Redo %s';
+  rsFit = 'Fit';
+  rsTrueSizeHint = 'Show the pattern at its real size, by the browser''s idea of the screen';
+  rsDependentsHint = 'Show arrows to objects that read the selection or hovered object';
+  rsProblemHalos = 'Problem Marks';
+  rsProblemHalosHint = 'Mark the objects with problems on the canvas';
+  rsRulersHint = 'Show or hide the rulers (%s)';
+  rsDrawAs = 'Draw as';
+  rsChangeTo = 'Change to';
+  rsLabelsHint = 'Which objects are labelled';
+  rsSelectNextHint = 'Select the next object the Objects tab lists (%s)';
+  rsSelectPreviousHint = 'Select the object before (%s)';
+  rsPiecesBox = 'Pieces…';
+  rsPiecesBoxHint = 'Hide, isolate or stack the selected pieces';
+  rsPiecesBoxIsolated = '%s isolated';
+  rsToolsBox = 'Tools…';
+  rsToolsBoxHint = 'What can be done with the selected objects';
+  rsChangePointTo = 'Change point to…';
+  rsChangePointHint =
+    'Change the first selected point to another type, placed from the other selected objects in the ' +
+    'order you selected them';
+  rsLabelsContextual = 'Labels: contextual';
+  rsLabelsAll = 'Labels: all (hold %s)';
+  rsLabelsNone = 'Labels: none';
+  rsOpened = 'Opened %s: %d objects';
+  rsNeedsMeasurements = 'The pattern uses the measurement file %s: choose it with Measurements…';
+  rsMeasurementsUsed = 'Measurements from %s';
+  rsNotAPattern = '%s is not a pattern file (.sloper)';
+  rsExamples = 'Examples…';
+  rsExamplesHint = 'Open an example pattern from the user guide, with its measurements';
+  rsExampleMissing = 'The example %s could not be fetched';
+  // The side panel's tabs
+  rsShowSidePanel = 'Show side panel';
+  rsHideSidePanel = 'Hide side panel';
+  rsTabProblemsCount = 'Problems (%d)';
+  rsGarmentExportHint = 'Download the Garment view as SVG or PNG';
+  rsGarmentExportTitle = 'Export the Garment view';
+  rsGarmentExportSVG = 'SVG, at true size';
+  rsGarmentExportPNG = 'PNG image';
+  rsGarmentPNGWidth = 'Width in pixels';
+  rsGarmentExportButton = 'Export';
+  rsGarmentExported = 'Downloaded %s';
+  rsGarmentPNGFailed = 'The browser could not draw the Garment view as PNG';
+  rsMaterialCutList = 'Cut list';
+  rsMaterialEdit = 'Edit…';
+  rsMaterialsWidth = 'Width';
+  rsMaterialsLength = 'Length';
+  rsMaterialsTurns = 'Allow quarter turns (no grain)';
+  rsMaterialsFabric = 'Fabric';
+  rsFeaturesApply = 'Apply';
+  rsObjectsFilter = 'Which objects';
+  rsVariablesAdd = 'Add';
+  rsMeasurementsSetTitle = 'Measurement set';
+  rsMeasurementsAdd = 'Add';
+  rsMeasurementsSaveHint = 'Make the edits in bold to the measurement set and save its file';
+  rsMeasurementsRevert = 'Revert';
+  rsMeasurementsEdited = '%s *';
+  // A new set's file, when the pattern has no name to give it
+  rsMeasurementsNewFile = 'measurements';
+  rsMeasurementsTestTitle = 'Test sizes';
+  rsMeasurementsTest = 'Test size: %s';
+  rsMeasurementsTestOn = '%s%%, editing paused';
+  rsMeasurementsTestReset = 'Reset';
+  rsSuggestNone = 'No formulas within %s; the nearest:';
+  rsSuggestSizeRange = '%s–%s: %s';
+  rsDiscardMeasurementEdits = 'The measurement edits in bold are not saved. Drop them?';
+  rsPublishOpenHint = 'Open a layout with its patterns and measurement files, or patterns to start a layout';
+  rsLayoutFiles = 'OpenSloper layouts and patterns';
+  rsNotALayout = '%s is not a layout (.slayout) or pattern file (.sloper)';
+  rsLayoutOpened = 'Opened %s';
+  rsPublishExamplesHint = 'Open an example layout';
+  rsPublishExampleCircleSkirt = 'Circle skirt';
+  rsLayoutStarted = 'Started a layout for %s';
+  rsLayoutNeedsFiles = 'The layout needs %s: open them with the layout or pattern';
+  rsFitPagesHint = 'Show every page';
+  rsZoomInHint = 'Zoom in on the middle';
+  rsZoomOutHint = 'Zoom out from the middle';
+  rsLayoutSaveHint = 'Download the layout file';
+  rsLayoutSaveToFileHint = 'Save the layout to its file';
+  rsLayoutSaveAsHint = 'Save the layout to another file';
+  // When files the layout names are not among those the browser lets the page read
+  rsLayoutFindFiles = 'The layout needs %s: find them in the folder that holds them, or open them with the layout';
+  rsLayoutFindFilesButton = 'Find them…';
+  rsLayoutDiscardChanges = 'The layout has changes not saved. Drop them?';
+  rsExportPdf = 'Export PDF';
+  rsExportPdfHint = 'Download the layout as a PDF';
+  rsExportSvg = 'Export SVG';
+  rsExportSvgHint = 'Download the layout as SVG: true size, pieces where they lie';
+  rsExportDxf = 'Export DXF';
+  rsExportDxfHint = 'Download the layout as DXF-AAMA, for pattern software';
+  rsDownloaded = 'Downloaded %s';
+  rsZoomAreaHint = 'Drag a box on the pages to zoom to it';
+  // A hint with the command's keys, as the desktop's
+  rsWithShortcut = '%s (%s)';
+  rsAddPattern = 'Add pattern…';
+  rsChooseSet = 'Choose measurements…';
+  rsNoSet = 'None';
+  rsSourceAdded = '%d new copies in the tray';
+  rsNeedHow =
+    'Every piece of the patterns is counted with its cut count, whatever is placed on the sheet. Each ' +
+    'lies with its grainline along the material. A roll is cut folded in half lengthwise: pieces on a ' +
+    'fold go on the fold, and a mirrored pair is cut from both layers at once. A sheet is cut single ' +
+    'layer. Pieces are packed by their bounding boxes, 10 mm apart, so this is an estimate on the ' +
+    'generous side. Sizes are set in the design app''s Materials window.';
+  rsNoteHelp =
+    'Fields: {pattern.name} {measurements.name} {size} {date} {page} {pages} {cutlist} {materials} ' +
+    '{materialneeded}';
+  rsMarksNone = 'None';
+  rsFillNone = 'None';
+  // The Publish app's Print…, as the desktop's
+  rsLayoutPrintHint = 'Print the layout at full size from the browser';
+  rsLayoutPrintAbout =
+    'It prints at 100%, never scaled to fit: choose 100% or actual size in the print dialog, never fit ' +
+    'to page. Measure the test square before you cut anything.';
+  rsLayoutPrintPages =
+    '%d pages. Page 1 is the cover with the test square: print it first and measure the square, then ' +
+    'pages 2 to %d, choosing them in the print dialog.';
+  rsLayoutPrintOneSheet = 'The one sheet, for a large format printer, a projector or a cutting machine.';
+  rsTurnPieceHint = 'Turn the selected piece a quarter turn';
+  rsFlipPieceHint = 'Turn the selected piece over';
+  rsUnplacePieceHint = 'Take the selected piece off the pages, back to the tray';
+  rsPlaceNewHint = 'Place the pieces waiting in the tray, in rows below the others';
+  rsPlacedNew = 'Placed %d copies';
+  rsPackPiecesHint = 'Arrange every piece close together, for the fewest pages or the shortest length';
+  rsPackedPages = 'Packed %d copies on %d pages';
+  rsPacked = 'Packed %d copies';
+  rsPackLeftOut = '%s; %d did not fit on the sheet and were set below it';
+  rsProblemCount = 'Problems: %d';
+  rsProblemCountBlocking = 'Problems: %d, %d stop printing';
+  rsMeasureOpenHint = 'Open a measurement set or size table (.slm)';
+  rsMeasureExamplesHint = 'Open an example measurement file from the user guide';
+  rsMeasureExamplePerson = 'One person (Sam)';
+  rsMeasureExampleSizeTable = 'Size table: women''s 8 to 16';
+  rsMeasureExampleSkirt = 'Skirt block tutorial';
+  rsMeasureExampleBodice = 'Bodice block tutorial';
+  rsMeasureSaveHint = 'Download the measurement file';
+  rsMeasureSaveToFileHint = 'Save the measurement set to its file';
+  rsMeasureSaveAsHint = 'Save the measurement set to another file';
+  rsMeasureFileChanged = '%s changed on disk. Open it again or save your edits to a different file.';
+  rsMeasureSaveRefused = 'Correct or dismiss the refused cell edits before saving.';
+  rsMeasureFiles = 'OpenSloper measurements';
+  rsMeasureNotASet = '%s is not a measurement file (.slm)';
+  rsMeasureOpened = 'Opened %s';
+  rsMeasureOpenFailed = 'Could not open %s: %s';
+  rsMeasureEmpty = 'Open a measurement file (.slm) to see its measurements';
+  rsMeasureAddHint = 'Add a measurement at the end, with its key to type';
+  rsMeasureDeleteHint = 'Delete the measurement chosen';
+  rsMeasureUpHint = 'Move the measurement chosen up';
+  rsMeasureDownHint = 'Move the measurement chosen down';
+  rsMeasureDeleteQuestion = 'Delete @%s? Patterns using it will show it as missing.';
+  rsMeasureRenamed = 'Renamed to @%s. Patterns using @%s will show it as missing';
+  rsMeasureDiscardChanges = 'The measurement set has changes that are not saved. Drop them?';
+  rsCatalogueGroup = 'Group';
+  rsCatalogueAddHint = 'Add the measurement chosen to the set, with its key and description';
+  rsCatalogueRange = 'Typically %s to %s %s';
+  rsCatalogueFailed = 'The measurement catalogue could not be read: %s';
+  rsCheckingPattern = 'Checking against %s';
+  rsMissingNone = '%s has everything it needs here';
+  rsMissingSome = '%s needs these, which this file cannot give it:';
+  rsMissingKey = '@%s';
+  rsMissingSizes = '@%s: no value for size %s';
+  rsMissingFixHint = 'Add the measurement chosen, or go to its empty value';
+  rsMeasureAddSize = 'Add size…';
+  rsMeasureAddSizeHint = 'Add a size at the end of the table';
+  rsMeasureRenameSize = 'Rename size…';
+  rsMeasureRenameSizeHint = 'Rename the size whose column the chosen cell is in';
+  rsMeasureDeleteSizeHint = 'Delete the size whose column the chosen cell is in, with its values';
+  rsMeasureSizeLeftHint = 'Move the size whose column the chosen cell is in left';
+  rsMeasureSizeRightHint = 'Move the size whose column the chosen cell is in right';
+  rsMeasureRenameSizePrompt = 'Rename size %s';
+  rsMeasureDeleteSizeQuestion = 'Delete size %s and its values?';
+  rsSeamlyImportHint = 'Open a Seamly2D or Valentina measurement file (.smis, .smms, .vit, .vst) as a new set';
+  rsSeamlyNotAFile = '%s is not a Seamly2D or Valentina measurement file';
+  rsSeamlyImported = 'Imported %s';
+  rsSeamlyImportCounts = '%d measurements read: %d translated, %d kept, %d corrected.';
+  rsSeamlyExportHint = 'Download the set as a Seamly2D or Valentina measurement file';
+  rsSeamlyExportTitle = 'Export';
+  rsSeamlyExportAbout = 'Download the set as a file Seamly2D and Valentina open.';
+  rsSeamlyExport = 'Export';
+  rsSeamlyExportFailed = 'Could not export %s: %s';
+  rsSeamlyExported = 'Exported %s';
+  // The user guide's example patterns, in the Examples box
+  rsExampleSkirtBlock = 'Skirt block (tutorial)';
+  rsExampleSkirtDarts = 'Skirt block: darts';
+  rsExampleSkirtZip = 'Skirt block: zip';
+  rsExampleSkirtHem = 'Skirt block: hem';
+  rsExampleBodiceBlock = 'Bodice block (tutorial)';
+  rsExampleBodiceFacing = 'Bodice block: facing';
+  rsExampleBodiceButtons = 'Bodice block: buttons';
+  rsExampleBodiceCurvePaths = 'Bodice block with curve paths';
+  rsExampleCircleSkirt = 'Circle skirt';
+  rsExampleToteBag = 'Tote bag';
+  rsExampleCardWallet = 'Card wallet';
+  // The Pieces… box's hint while pieces are hidden: one, or more
+  rsPiecesBoxHiddenOne = '1 piece hidden';
+  rsPiecesBoxHiddenMany = '%d pieces hidden';
+  // The kinds of file Export… writes
+  rsSeamlySmms = 'Seamly2D multi-size (.smms)';
+  rsSeamlyVst = 'Valentina multi-size (.vst)';
+  rsSeamlySmis = 'Seamly2D individual (.smis)';
+  rsSeamlySmisSize = 'Seamly2D individual, size %s (.smis)';
+  rsSeamlyVit = 'Valentina individual (.vit)';
+  rsSeamlyVitSize = 'Valentina individual, size %s (.vit)';
+
 // Every resourcestring the web apps show, in the order web/src/ui/strings.ts
 // names them; reading them here keeps them in the engine, which the linker
 // would otherwise leave out where no other code reads them
@@ -46,59 +316,119 @@ uses
 function WebText: TStringArray;
 begin
   Result := [
-    Sloper.Editor.Captions.rsUntitled, Sloper.Core.IconSet.rsIconOpen, Sloper.Core.IconSet.rsIconOpenSet,
-    Sloper.Core.IconSet.rsIconNewSet, Sloper.Core.IconSet.rsIconEditSet, Sloper.Core.IconSet.rsIconSave,
-    Sloper.Core.SvgImport.rsSvgTooLarge, Sloper.Core.IconSet.rsIconPrint, Sloper.Editor.Captions.rsPrintTitle,
-    Sloper.Editor.Captions.rsPaper, Sloper.Core.IconSet.rsIconUndo, Sloper.Core.IconSet.rsIconRedo,
-    Sloper.Editor.SelectionEdits.rsSelectionDelete, Sloper.Core.IconSet.rsIconCopy,
-    Sloper.Editor.SelectionEdits.rsSelectionPaste, Sloper.Editor.DeleteChoice.rsDeleteAll,
+    Sloper.Editor.Captions.rsUntitled, Sloper.Core.IconSet.rsIconOpen, Sloper.API.WebText.rsOpenHint,
+    Sloper.API.WebText.rsMeasurements, Sloper.API.WebText.rsMeasurementsHint,
+    Sloper.API.WebText.rsMeasurementsBoxHint, Sloper.Core.IconSet.rsIconOpenSet, Sloper.Core.IconSet.rsIconNewSet,
+    Sloper.API.WebText.rsNewSetHint, Sloper.Core.IconSet.rsIconEditSet, Sloper.API.WebText.rsEditSetHint,
+    Sloper.API.WebText.rsNoSetToEdit, Sloper.API.WebText.rsSaveSetEditsFirst, Sloper.API.WebText.rsSetSavedElsewhere,
+    Sloper.API.WebText.rsSetReloaded, Sloper.Core.IconSet.rsIconSave, Sloper.API.WebText.rsSaveHint,
+    Sloper.API.WebText.rsSaveToFileHint, Sloper.API.WebText.rsSaveAs, Sloper.API.WebText.rsSaveAsHint,
+    Sloper.API.WebText.rsSaved, Sloper.API.WebText.rsImportStamp, Sloper.Core.SvgImport.rsSvgTooLarge,
+    Sloper.API.WebText.rsStampAdded, Sloper.API.WebText.rsStampWarnings, Sloper.API.WebText.rsExportDraft,
+    Sloper.API.WebText.rsExportDraftHint, Sloper.API.WebText.rsExportedDraft, Sloper.Core.IconSet.rsIconPrint,
+    Sloper.API.WebText.rsPrintHint, Sloper.Editor.Captions.rsPrintTitle, Sloper.API.WebText.rsPrintAbout,
+    Sloper.Editor.Captions.rsPaper, Sloper.API.WebText.rsPrintOpen, Sloper.API.WebText.rsPrintOpenHint,
+    Sloper.API.WebText.rsPrintDownload, Sloper.API.WebText.rsPrintDownloadHint, Sloper.API.WebText.rsPrintClose,
+    Sloper.API.WebText.rsPrintMaking, Sloper.API.WebText.rsPrintOpened, Sloper.API.WebText.rsPrintDownloaded,
+    Sloper.API.WebText.rsPrintBlocked, Sloper.API.WebText.rsWriteRefused, Sloper.API.WebText.rsPatternFiles,
+    Sloper.API.WebText.rsMeasurementFiles, Sloper.API.WebText.rsLayoutFileType, Sloper.API.WebText.rsFindMeasurements,
+    Sloper.API.WebText.rsFindMeasurementsButton, Sloper.API.WebText.rsUpdate, Sloper.API.WebText.rsUpdateHint,
+    Sloper.API.WebText.rsWorkLeftOver, Sloper.API.WebText.rsWorkOpen, Sloper.API.WebText.rsWorkDiscard,
+    Sloper.API.WebText.rsWorkOpened, Sloper.API.WebText.rsDiscardChanges, Sloper.Core.IconSet.rsIconUndo,
+    Sloper.Core.IconSet.rsIconRedo, Sloper.Editor.SelectionEdits.rsSelectionDelete, Sloper.API.WebText.rsCut,
+    Sloper.API.WebText.rsCutHint, Sloper.Core.IconSet.rsIconCopy, Sloper.API.WebText.rsCopyHint,
+    Sloper.Editor.SelectionEdits.rsSelectionPaste, Sloper.API.WebText.rsPasteHint,
+    Sloper.API.WebText.rsNothingToPaste, Sloper.API.WebText.rsDeleteHint, Sloper.Editor.DeleteChoice.rsDeleteAll,
     Sloper.Editor.DeleteChoice.rsDeleteDetach, Sloper.Editor.DeleteChoice.rsDeleteCancel,
-    Sloper.Core.IconSet.rsIconPublish, Sloper.Core.Shortcuts.rsKeyFit, Sloper.Core.IconSet.rsIconTrueSize,
-    Sloper.Core.IconSet.rsIconRulers, Sloper.Core.IconSet.rsIconDependents, Sloper.Core.IconSet.rsIconPieceFills,
+    Sloper.API.WebText.rsAddSeams, Sloper.API.WebText.rsNewPatternMade, Sloper.Core.IconSet.rsIconPublish,
+    Sloper.API.WebText.rsPublishHint, Sloper.API.WebText.rsTabBlocked, Sloper.API.WebText.rsUndoStep,
+    Sloper.API.WebText.rsRedoStep, Sloper.API.WebText.rsFit, Sloper.Core.Shortcuts.rsKeyFit,
+    Sloper.Core.IconSet.rsIconTrueSize, Sloper.API.WebText.rsTrueSizeHint, Sloper.Core.IconSet.rsIconRulers,
+    Sloper.Core.IconSet.rsIconDependents, Sloper.API.WebText.rsDependentsHint, Sloper.Core.IconSet.rsIconPieceFills,
     Sloper.Core.IconSet.rsIconPieceFillsText, Sloper.Core.IconSet.rsIconAnnotations,
-    Sloper.Core.IconSet.rsIconAnnotationsText, Sloper.Core.IconSet.rsIconMenuPieces,
-    Sloper.Editor.Captions.rsDrawRoleHint, Sloper.Core.IconSet.rsIconSelectNext,
-    Sloper.Core.IconSet.rsIconSelectPrevious, Sloper.Core.IconSet.rsIconTabProperties,
-    Sloper.Core.IconSet.rsIconTabObjects, Sloper.Core.IconSet.rsIconTabVariables,
-    Sloper.Core.IconSet.rsIconTabMeasurements, Sloper.Core.IconSet.rsIconTabFeatures,
-    Sloper.Core.IconSet.rsIconTabMaterials, Sloper.Core.IconSet.rsIconTabGarment, Sloper.Core.IconSet.rsIconProblems,
+    Sloper.Core.IconSet.rsIconAnnotationsText, Sloper.API.WebText.rsProblemHalos,
+    Sloper.API.WebText.rsProblemHalosHint, Sloper.API.WebText.rsRulersHint, Sloper.API.WebText.rsDrawAs,
+    Sloper.Core.IconSet.rsIconMenuPieces, Sloper.API.WebText.rsChangeTo, Sloper.Editor.Captions.rsDrawRoleHint,
+    Sloper.API.WebText.rsLabelsHint, Sloper.Core.IconSet.rsIconSelectNext, Sloper.API.WebText.rsSelectNextHint,
+    Sloper.Core.IconSet.rsIconSelectPrevious, Sloper.API.WebText.rsSelectPreviousHint, Sloper.API.WebText.rsPiecesBox,
+    Sloper.API.WebText.rsPiecesBoxHint, Sloper.API.WebText.rsPiecesBoxHiddenOne,
+    Sloper.API.WebText.rsPiecesBoxHiddenMany, Sloper.API.WebText.rsPiecesBoxIsolated, Sloper.API.WebText.rsToolsBox,
+    Sloper.API.WebText.rsToolsBoxHint, Sloper.API.WebText.rsChangePointTo, Sloper.API.WebText.rsChangePointHint,
+    Sloper.API.WebText.rsLabelsContextual, Sloper.API.WebText.rsLabelsAll, Sloper.API.WebText.rsLabelsNone,
+    Sloper.API.WebText.rsOpened, Sloper.API.WebText.rsNeedsMeasurements, Sloper.API.WebText.rsMeasurementsUsed,
+    Sloper.API.WebText.rsNotAPattern, Sloper.API.WebText.rsExamples, Sloper.API.WebText.rsExamplesHint,
+    Sloper.API.WebText.rsExampleSkirtBlock, Sloper.API.WebText.rsExampleSkirtDarts,
+    Sloper.API.WebText.rsExampleSkirtZip, Sloper.API.WebText.rsExampleSkirtHem,
+    Sloper.API.WebText.rsExampleBodiceBlock, Sloper.API.WebText.rsExampleBodiceFacing,
+    Sloper.API.WebText.rsExampleBodiceButtons, Sloper.API.WebText.rsExampleBodiceCurvePaths,
+    Sloper.API.WebText.rsExampleCircleSkirt, Sloper.API.WebText.rsExampleToteBag,
+    Sloper.API.WebText.rsExampleCardWallet, Sloper.API.WebText.rsExampleMissing, Sloper.API.WebText.rsShowSidePanel,
+    Sloper.API.WebText.rsHideSidePanel, Sloper.Core.IconSet.rsIconTabProperties, Sloper.Core.IconSet.rsIconTabObjects,
+    Sloper.Core.IconSet.rsIconTabVariables, Sloper.Core.IconSet.rsIconTabMeasurements,
+    Sloper.Core.IconSet.rsIconTabFeatures, Sloper.Core.IconSet.rsIconTabMaterials,
+    Sloper.Core.IconSet.rsIconTabGarment, Sloper.Core.IconSet.rsIconProblems, Sloper.API.WebText.rsTabProblemsCount,
     Sloper.Editor.Captions.rsProblemsNone, Sloper.Editor.Captions.rsGarmentAllMaterials,
     Sloper.Editor.Captions.rsGarmentMaterialHint, Sloper.Editor.Captions.rsGarmentFollow,
-    Sloper.Editor.Captions.rsGarmentFollowHint, Sloper.Core.IconSet.rsIconExport, Sloper.Output.DraftPNG.rsPngWidth,
+    Sloper.Editor.Captions.rsGarmentFollowHint, Sloper.Core.IconSet.rsIconExport,
+    Sloper.API.WebText.rsGarmentExportHint, Sloper.API.WebText.rsGarmentExportTitle,
+    Sloper.API.WebText.rsGarmentExportSVG, Sloper.API.WebText.rsGarmentExportPNG,
+    Sloper.API.WebText.rsGarmentPNGWidth, Sloper.Output.DraftPNG.rsPngWidth, Sloper.API.WebText.rsGarmentExportButton,
+    Sloper.API.WebText.rsGarmentExported, Sloper.API.WebText.rsGarmentPNGFailed,
     Sloper.Editor.Captions.rsGarmentNoPieces, Sloper.Editor.Captions.rsGarmentNoPiecesOfMaterial,
     Sloper.Editor.MaterialList.rsMaterialColour, Sloper.Editor.MaterialList.rsMaterialName,
     Sloper.Editor.MaterialList.rsMaterialFill, Sloper.Editor.MaterialList.rsMaterialAllowance,
-    Sloper.Editor.MaterialList.rsMaterialSize, Sloper.Editor.Captions.rsMaterialEditHint,
-    Sloper.Core.IconSet.rsIconNew, Sloper.Editor.Captions.rsMaterialsNewHint,
-    Sloper.Editor.Captions.rsMaterialsDeleteHint, Sloper.Editor.PropertyRows.rsPropName,
-    Sloper.Editor.Captions.rsMaterialsAllowanceHint, Sloper.Editor.Captions.rsMaterialsWidthHint,
-    Sloper.Editor.Captions.rsMaterialsLengthHint, Sloper.Editor.Captions.rsMaterialsTurnsHint,
-    Sloper.Editor.Captions.rsMaterialsFabricHint, Sloper.Editor.Captions.rsMaterialsClose,
-    Sloper.Editor.Captions.rsListSearch, Sloper.Editor.Captions.rsObjectsAll,
+    Sloper.Editor.MaterialList.rsMaterialSize, Sloper.API.WebText.rsMaterialCutList,
+    Sloper.API.WebText.rsMaterialEdit, Sloper.Editor.Captions.rsMaterialEditHint, Sloper.Core.IconSet.rsIconNew,
+    Sloper.Editor.Captions.rsMaterialsNewHint, Sloper.Editor.Captions.rsMaterialsDeleteHint,
+    Sloper.Editor.PropertyRows.rsPropName, Sloper.Editor.Captions.rsMaterialsAllowanceHint,
+    Sloper.API.WebText.rsMaterialsWidth, Sloper.Editor.Captions.rsMaterialsWidthHint,
+    Sloper.API.WebText.rsMaterialsLength, Sloper.Editor.Captions.rsMaterialsLengthHint,
+    Sloper.API.WebText.rsMaterialsTurns, Sloper.Editor.Captions.rsMaterialsTurnsHint,
+    Sloper.API.WebText.rsMaterialsFabric, Sloper.Editor.Captions.rsMaterialsFabricHint,
+    Sloper.Editor.Captions.rsMaterialsClose, Sloper.API.WebText.rsFeaturesApply, Sloper.Editor.Captions.rsListSearch,
+    Sloper.API.WebText.rsObjectsFilter, Sloper.Editor.Captions.rsObjectsAll,
     Sloper.Editor.SelectionEdits.rsSelectionGroupPoints, Sloper.Editor.Captions.rsObjectsEdges,
     Sloper.Core.IconSet.rsIconTabNotes, Sloper.Editor.Captions.rsColumnOperation,
     Sloper.Editor.Captions.rsColumnValue, Sloper.Editor.Captions.rsColumnState,
     Sloper.Editor.Captions.rsColumnFormulas, Sloper.Editor.ObjectList.rsFieldFormula,
-    Sloper.Editor.Captions.rsColumnDescription, Sloper.Core.IconSet.rsIconImport,
+    Sloper.Editor.Captions.rsColumnDescription, Sloper.API.WebText.rsVariablesAdd, Sloper.Core.IconSet.rsIconImport,
     Sloper.Editor.Captions.rsVariablesImportHint, Sloper.Editor.Captions.rsMeasurementsKey,
     Sloper.Editor.Captions.rsMeasurementsValue, Sloper.Editor.Captions.rsMeasurementsMissing,
-    Sloper.Editor.Captions.rsMeasurementsNoSet, Sloper.Editor.Captions.rsMeasurementsSize,
-    Sloper.Editor.Captions.rsMeasurementsRevertHint, Sloper.Editor.Captions.rsMeasurementsTestHint,
-    Sloper.Editor.Captions.rsMeasurementsTestOff, Sloper.Editor.Captions.rsMeasurementsTestPaused,
-    Sloper.Editor.Captions.rsPropSuggestHint, Sloper.Editor.SuggestionGrade.rsGradeNoValue,
-    Sloper.Editor.Captions.rsPublishTitle, Sloper.Editor.Captions.rsNoProblems, Sloper.Editor.Captions.rsProblemsHint,
-    Sloper.Editor.Captions.rsPreviewCover, Sloper.Core.IconSet.rsIconFitPages, Sloper.Core.IconSet.rsIconZoomIn,
-    Sloper.Core.IconSet.rsIconZoomOut, Sloper.Core.IconSet.rsIconUndoText, Sloper.Core.IconSet.rsIconRedoText,
-    Sloper.Core.IconSet.rsIconZoomArea, Sloper.Editor.Captions.rsPreviewZoomAreaHint,
-    Sloper.Core.IconSet.rsIconTabPatterns, Sloper.Editor.Captions.rsPatternsLabel,
-    Sloper.Output.LayoutDocument.rsLayoutRemovePattern, Sloper.Editor.Captions.rsPatternSet,
-    Sloper.Editor.Captions.rsSourceSize, Sloper.Editor.Captions.rsNeedSize, Sloper.Editor.Captions.rsNeedNeeded,
-    Sloper.Editor.Captions.rsNeedNothing, Sloper.Core.IconSet.rsIconTabInfo, Sloper.Editor.Captions.rsShowTitleBlock,
-    Sloper.Editor.Captions.rsEveryPage, Sloper.Editor.Captions.rsCorner, Sloper.Editor.Captions.rsCornerBottomRight,
-    Sloper.Editor.Captions.rsCornerBottomLeft, Sloper.Editor.Captions.rsCornerTopRight,
-    Sloper.Editor.Captions.rsFieldPattern, Sloper.Editor.Captions.rsFieldLayout, Sloper.Editor.Captions.rsFieldDate,
-    Sloper.Editor.Captions.rsFieldCutList, Sloper.Editor.Captions.rsFieldMaterialNeeded,
-    Sloper.Editor.ToolEdits.rsToolAddNote, Sloper.Editor.Captions.rsChooseNote, Sloper.Editor.Captions.rsSheetNote,
+    Sloper.API.WebText.rsMeasurementsSetTitle, Sloper.Editor.Captions.rsMeasurementsNoSet,
+    Sloper.Editor.Captions.rsMeasurementsSize, Sloper.API.WebText.rsMeasurementsAdd,
+    Sloper.API.WebText.rsMeasurementsSaveHint, Sloper.API.WebText.rsMeasurementsRevert,
+    Sloper.Editor.Captions.rsMeasurementsRevertHint, Sloper.API.WebText.rsMeasurementsEdited,
+    Sloper.API.WebText.rsMeasurementsNewFile, Sloper.API.WebText.rsMeasurementsTestTitle,
+    Sloper.Editor.Captions.rsMeasurementsTestHint, Sloper.API.WebText.rsMeasurementsTest,
+    Sloper.Editor.Captions.rsMeasurementsTestOff, Sloper.API.WebText.rsMeasurementsTestOn,
+    Sloper.Editor.Captions.rsMeasurementsTestPaused, Sloper.API.WebText.rsMeasurementsTestReset,
+    Sloper.Editor.Captions.rsPropSuggestHint, Sloper.API.WebText.rsSuggestNone, Sloper.API.WebText.rsSuggestSizeRange,
+    Sloper.Editor.SuggestionGrade.rsGradeNoValue, Sloper.API.WebText.rsDiscardMeasurementEdits,
+    Sloper.Editor.Captions.rsPublishTitle, Sloper.API.WebText.rsPublishOpenHint, Sloper.API.WebText.rsLayoutFiles,
+    Sloper.API.WebText.rsNotALayout, Sloper.API.WebText.rsLayoutOpened, Sloper.API.WebText.rsPublishExamplesHint,
+    Sloper.API.WebText.rsPublishExampleCircleSkirt, Sloper.API.WebText.rsLayoutStarted,
+    Sloper.API.WebText.rsLayoutNeedsFiles, Sloper.Editor.Captions.rsNoProblems, Sloper.Editor.Captions.rsProblemsHint,
+    Sloper.Editor.Captions.rsPreviewCover, Sloper.Core.IconSet.rsIconFitPages, Sloper.API.WebText.rsFitPagesHint,
+    Sloper.Core.IconSet.rsIconZoomIn, Sloper.API.WebText.rsZoomInHint, Sloper.Core.IconSet.rsIconZoomOut,
+    Sloper.API.WebText.rsZoomOutHint, Sloper.API.WebText.rsLayoutSaveHint, Sloper.API.WebText.rsLayoutSaveToFileHint,
+    Sloper.API.WebText.rsLayoutSaveAsHint, Sloper.API.WebText.rsLayoutFindFiles,
+    Sloper.API.WebText.rsLayoutFindFilesButton, Sloper.API.WebText.rsLayoutDiscardChanges,
+    Sloper.Core.IconSet.rsIconUndoText, Sloper.Core.IconSet.rsIconRedoText, Sloper.API.WebText.rsExportPdf,
+    Sloper.API.WebText.rsExportPdfHint, Sloper.API.WebText.rsExportSvg, Sloper.API.WebText.rsExportSvgHint,
+    Sloper.API.WebText.rsExportDxf, Sloper.API.WebText.rsExportDxfHint, Sloper.API.WebText.rsDownloaded,
+    Sloper.Core.IconSet.rsIconZoomArea, Sloper.API.WebText.rsZoomAreaHint,
+    Sloper.Editor.Captions.rsPreviewZoomAreaHint, Sloper.API.WebText.rsWithShortcut,
+    Sloper.Core.IconSet.rsIconTabPatterns, Sloper.Editor.Captions.rsPatternsLabel, Sloper.API.WebText.rsAddPattern,
+    Sloper.Output.LayoutDocument.rsLayoutRemovePattern, Sloper.API.WebText.rsChooseSet,
+    Sloper.Editor.Captions.rsPatternSet, Sloper.Editor.Captions.rsSourceSize, Sloper.API.WebText.rsNoSet,
+    Sloper.API.WebText.rsSourceAdded, Sloper.Editor.Captions.rsNeedSize, Sloper.Editor.Captions.rsNeedNeeded,
+    Sloper.Editor.Captions.rsNeedNothing, Sloper.API.WebText.rsNeedHow, Sloper.Core.IconSet.rsIconTabInfo,
+    Sloper.Editor.Captions.rsShowTitleBlock, Sloper.Editor.Captions.rsEveryPage, Sloper.Editor.Captions.rsCorner,
+    Sloper.Editor.Captions.rsCornerBottomRight, Sloper.Editor.Captions.rsCornerBottomLeft,
+    Sloper.Editor.Captions.rsCornerTopRight, Sloper.Editor.Captions.rsFieldPattern,
+    Sloper.Editor.Captions.rsFieldLayout, Sloper.Editor.Captions.rsFieldDate, Sloper.Editor.Captions.rsFieldCutList,
+    Sloper.Editor.Captions.rsFieldMaterialNeeded, Sloper.Editor.ToolEdits.rsToolAddNote,
+    Sloper.Editor.Captions.rsChooseNote, Sloper.Editor.Captions.rsSheetNote, Sloper.API.WebText.rsNoteHelp,
     Sloper.Editor.Captions.rsNoteSize, Sloper.Editor.PropertyRows.rsPropNoteAlign,
     Sloper.Editor.PropertyRows.rsPropNoteAlignLeft, Sloper.Editor.PropertyRows.rsPropNoteAlignCentre,
     Sloper.Editor.PropertyRows.rsPropNoteAlignRight, Sloper.Editor.PropertyRows.rsPropNoteBoxCaption,
@@ -111,24 +441,57 @@ begin
     Sloper.Editor.Captions.rsMaterialLength, Sloper.Editor.Captions.rsAllowTurns,
     Sloper.Editor.Captions.rsPaperCustom, Sloper.Editor.Captions.rsPaperWidth, Sloper.Editor.Captions.rsPaperHeight,
     Sloper.Editor.Captions.rsMargin, Sloper.Editor.Captions.rsOverlap, Sloper.Editor.Captions.rsMarks,
-    Sloper.Editor.Captions.rsMarksDiamond, Sloper.Editor.Captions.rsMarksHalfCircle, Sloper.Editor.Captions.rsContent,
-    Sloper.Editor.Captions.rsFill, Sloper.Editor.Captions.rsFillTint, Sloper.Editor.MaterialList.rsMaterialFillHatch,
+    Sloper.Editor.Captions.rsMarksDiamond, Sloper.API.WebText.rsMarksNone, Sloper.Editor.Captions.rsMarksHalfCircle,
+    Sloper.Editor.Captions.rsContent, Sloper.Editor.Captions.rsFill, Sloper.API.WebText.rsFillNone,
+    Sloper.Editor.Captions.rsFillTint, Sloper.Editor.MaterialList.rsMaterialFillHatch,
     Sloper.Editor.Captions.rsOutputProfile, Sloper.Core.OutputProfiles.rsOutputProfileAll,
     Sloper.Editor.Captions.rsMaterialLimit, Sloper.Editor.Captions.rsMaterialAll,
-    Sloper.Editor.Captions.rsExportGroup, Sloper.Editor.Captions.rsSelectedPiece, Sloper.Editor.Captions.rsTurn,
-    Sloper.Editor.PropertyRows.rsPropFlip, Sloper.Editor.Captions.rsRemove, Sloper.Editor.Captions.rsArrange,
-    Sloper.Editor.Captions.rsTrayGroup, Sloper.Editor.Captions.rsTray, Sloper.Editor.Captions.rsTrayEmpty,
-    Sloper.Editor.Captions.rsTrayNoPieces, Sloper.Output.LayoutDocument.rsLayoutCannotPlace,
-    Sloper.Editor.Captions.rsPlaceNew, Sloper.API.LayoutServer.rsLayoutChangePack,
-    Sloper.Editor.Captions.rsMeasurementsTitle, Sloper.Editor.Captions.rsShowIn, Sloper.Editor.Captions.rsColumnKey,
-    Sloper.Editor.Captions.rsAdd, Sloper.Editor.Captions.rsUp, Sloper.Editor.Captions.rsDown,
-    Sloper.Editor.Captions.rsCatalogueTitle, Sloper.Editor.Captions.rsAllGroups, Sloper.Editor.Captions.rsAddKnown,
-    Sloper.Core.IconSet.rsIconCheck, Sloper.Core.IconSet.rsIconCheckText, Sloper.Core.IconSet.rsIconStopCheck,
-    Sloper.Core.IconSet.rsIconStopCheckText, Sloper.Editor.Captions.rsMissingTitle,
-    Sloper.Editor.Captions.rsMissingFix, Sloper.Document.MeasurementDocument.rsChangeDeleteSize,
-    Sloper.Editor.Captions.rsSizeLeft, Sloper.Editor.Captions.rsSizeRight, Sloper.Editor.Captions.rsSizePrompt,
-    Sloper.Editor.Captions.rsImportNotes, Sloper.Editor.Captions.rsImportCorrected,
-    Sloper.Editor.Captions.rsImportKept, Sloper.Editor.Captions.rsImportTranslated, Sloper.Editor.Captions.rsClose];
+    Sloper.Editor.Captions.rsExportGroup, Sloper.API.WebText.rsLayoutPrintHint, Sloper.API.WebText.rsLayoutPrintAbout,
+    Sloper.API.WebText.rsLayoutPrintPages, Sloper.API.WebText.rsLayoutPrintOneSheet,
+    Sloper.Editor.Captions.rsSelectedPiece, Sloper.Editor.Captions.rsTurn, Sloper.API.WebText.rsTurnPieceHint,
+    Sloper.Editor.PropertyRows.rsPropFlip, Sloper.API.WebText.rsFlipPieceHint, Sloper.Editor.Captions.rsRemove,
+    Sloper.API.WebText.rsUnplacePieceHint, Sloper.Editor.Captions.rsArrange, Sloper.Editor.Captions.rsTrayGroup,
+    Sloper.Editor.Captions.rsTray, Sloper.Editor.Captions.rsTrayEmpty, Sloper.Editor.Captions.rsTrayNoPieces,
+    Sloper.Output.LayoutDocument.rsLayoutCannotPlace, Sloper.Editor.Captions.rsPlaceNew,
+    Sloper.API.WebText.rsPlaceNewHint, Sloper.API.WebText.rsPlacedNew, Sloper.API.LayoutServer.rsLayoutChangePack,
+    Sloper.API.WebText.rsPackPiecesHint, Sloper.API.WebText.rsPackedPages, Sloper.API.WebText.rsPacked,
+    Sloper.API.WebText.rsPackLeftOut, Sloper.API.WebText.rsProblemCount, Sloper.API.WebText.rsProblemCountBlocking,
+    Sloper.Editor.Captions.rsMeasurementsTitle, Sloper.API.WebText.rsMeasureOpenHint,
+    Sloper.API.WebText.rsMeasureExamplesHint, Sloper.API.WebText.rsMeasureExamplePerson,
+    Sloper.API.WebText.rsMeasureExampleSizeTable, Sloper.API.WebText.rsMeasureExampleSkirt,
+    Sloper.API.WebText.rsMeasureExampleBodice, Sloper.API.WebText.rsMeasureSaveHint,
+    Sloper.API.WebText.rsMeasureSaveToFileHint, Sloper.API.WebText.rsMeasureSaveAsHint,
+    Sloper.API.WebText.rsMeasureFileChanged, Sloper.API.WebText.rsMeasureSaveRefused,
+    Sloper.API.WebText.rsMeasureFiles, Sloper.API.WebText.rsMeasureNotASet, Sloper.API.WebText.rsMeasureOpened,
+    Sloper.API.WebText.rsMeasureOpenFailed, Sloper.Editor.Captions.rsShowIn, Sloper.Editor.Captions.rsColumnKey,
+    Sloper.API.WebText.rsMeasureEmpty, Sloper.Editor.Captions.rsAdd, Sloper.API.WebText.rsMeasureAddHint,
+    Sloper.API.WebText.rsMeasureDeleteHint, Sloper.Editor.Captions.rsUp, Sloper.API.WebText.rsMeasureUpHint,
+    Sloper.Editor.Captions.rsDown, Sloper.API.WebText.rsMeasureDownHint, Sloper.API.WebText.rsMeasureDeleteQuestion,
+    Sloper.API.WebText.rsMeasureRenamed, Sloper.API.WebText.rsMeasureDiscardChanges,
+    Sloper.Editor.Captions.rsCatalogueTitle, Sloper.API.WebText.rsCatalogueGroup, Sloper.Editor.Captions.rsAllGroups,
+    Sloper.Editor.Captions.rsGroupHeights, Sloper.Editor.Captions.rsGroupCircumferences,
+    Sloper.Editor.Captions.rsGroupWidths, Sloper.Editor.Captions.rsGroupArm, Sloper.Editor.Captions.rsGroupLeg,
+    Sloper.Editor.Captions.rsGroupCrotch, Sloper.Editor.Captions.rsGroupHead, Sloper.Editor.Captions.rsGroupHand,
+    Sloper.Editor.Captions.rsGroupFoot, Sloper.Editor.Captions.rsAddKnown, Sloper.API.WebText.rsCatalogueAddHint,
+    Sloper.API.WebText.rsCatalogueRange, Sloper.API.WebText.rsCatalogueFailed, Sloper.Core.IconSet.rsIconCheck,
+    Sloper.Core.IconSet.rsIconCheckText, Sloper.Core.IconSet.rsIconStopCheck, Sloper.Core.IconSet.rsIconStopCheckText,
+    Sloper.API.WebText.rsCheckingPattern, Sloper.Editor.Captions.rsMissingTitle, Sloper.API.WebText.rsMissingNone,
+    Sloper.API.WebText.rsMissingSome, Sloper.API.WebText.rsMissingKey, Sloper.API.WebText.rsMissingSizes,
+    Sloper.Editor.Captions.rsMissingFix, Sloper.API.WebText.rsMissingFixHint, Sloper.API.WebText.rsMeasureAddSize,
+    Sloper.API.WebText.rsMeasureAddSizeHint, Sloper.API.WebText.rsMeasureRenameSize,
+    Sloper.API.WebText.rsMeasureRenameSizeHint, Sloper.Document.MeasurementDocument.rsChangeDeleteSize,
+    Sloper.API.WebText.rsMeasureDeleteSizeHint, Sloper.Editor.Captions.rsSizeLeft,
+    Sloper.API.WebText.rsMeasureSizeLeftHint, Sloper.Editor.Captions.rsSizeRight,
+    Sloper.API.WebText.rsMeasureSizeRightHint, Sloper.Editor.Captions.rsSizePrompt,
+    Sloper.API.WebText.rsMeasureRenameSizePrompt, Sloper.API.WebText.rsMeasureDeleteSizeQuestion,
+    Sloper.API.WebText.rsSeamlyImportHint, Sloper.API.WebText.rsSeamlyNotAFile, Sloper.API.WebText.rsSeamlyImported,
+    Sloper.API.WebText.rsSeamlyImportCounts, Sloper.Editor.Captions.rsImportNotes,
+    Sloper.Editor.Captions.rsImportCorrected, Sloper.Editor.Captions.rsImportKept,
+    Sloper.Editor.Captions.rsImportTranslated, Sloper.API.WebText.rsSeamlyExportHint,
+    Sloper.API.WebText.rsSeamlyExportTitle, Sloper.API.WebText.rsSeamlyExportAbout, Sloper.API.WebText.rsSeamlyExport,
+    Sloper.Editor.Captions.rsClose, Sloper.API.WebText.rsSeamlySmms, Sloper.API.WebText.rsSeamlyVst,
+    Sloper.API.WebText.rsSeamlySmis, Sloper.API.WebText.rsSeamlySmisSize, Sloper.API.WebText.rsSeamlyVit,
+    Sloper.API.WebText.rsSeamlyVitSize, Sloper.API.WebText.rsSeamlyExportFailed, Sloper.API.WebText.rsSeamlyExported];
 end;
 
 end.
