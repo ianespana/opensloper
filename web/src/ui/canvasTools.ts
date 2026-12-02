@@ -13,6 +13,7 @@ import {
   idsField,
   isRecord,
   numberField,
+  numbersField,
   recordsField,
   stringField,
   type JsonRecord,
@@ -48,6 +49,11 @@ export interface CanvasToolHost {
   showToolObjects(ids: string[]): void;
   // The sides of the seam being picked, a polyline per edge
   showSeamSides(sideA: number[][], sideB: number[][]): void;
+  // The copies a transform being placed would make: a polyline per edge, and
+  // the points as one flat list x, y
+  showTransformGhost(lines: number[][], points: number[]): void;
+  // The transform was made or given up: back to the select tool
+  transformDone(): void;
   // The box being dragged, between two corners on the screen, or undefined
   showBox(box: [Vec2, Vec2] | undefined): void;
   // A step in or out, keeping what is at the place still
@@ -60,6 +66,13 @@ export interface CanvasToolHost {
   pointAt(id: string): Vec2 | undefined;
   // A failure that is no refusal of the engine's, which the page reports
   fail(error: unknown): void;
+}
+
+// The keys held as the pointer moves
+export interface ToolKeys {
+  shift: boolean;
+  // Ctrl, or Cmd on macOS
+  modifier: boolean;
 }
 
 // A place as the engine's tool methods take it
@@ -82,11 +95,12 @@ export abstract class CanvasToolHandler {
   // Back to the tool's first step, as when it is chosen again
   reset(): void {}
 
-  // A left click at a screen place; shift when Shift was held
-  click(_at: Vec2, _shift: boolean): void {}
+  // A left click at a screen place; shift when Shift was held, modifier when
+  // Ctrl was, or Cmd on macOS
+  click(_at: Vec2, _shift: boolean, _modifier = false): void {}
 
   // The pointer moved over the canvas, no button held
-  move(_at: Vec2): void {}
+  move(_at: Vec2, _keys?: ToolKeys): void {}
 
   // A press at pressAt moved far enough to be a drag: true when the tool takes
   // it, and then has dragMove and dragEnd instead of a click
@@ -518,5 +532,154 @@ export class SeamTool extends CanvasToolHandler {
       this.host.select(idsField(answer, 'select'));
     }
     this.host.showMessage(stringField(answer, 'message') ?? '');
+  }
+}
+
+// A pointer place for the transform methods, with the keys held
+interface TransformAt {
+  at: Vec2;
+  keys: ToolKeys;
+}
+
+// Rotate, Mirror or Move Copy being placed (#49), as the desktop's canvas
+// does with Sloper.Editor.TransformPlace: a ghost of the copies follows the
+// pointer (editor_transform_aim) and clicks pick the pivot, base or axis and
+// then make the copies (editor_transform_click). The gesture so far is kept
+// here and passed back on each call.
+export class TransformTool extends CanvasToolHandler {
+  private kind = '';
+  private sources: (number | string)[] = [];
+  private point: unknown = null;
+  private base: unknown = null;
+  private readonly aims: LatestOnly<TransformAt>;
+  private clicking = false;
+  private generation = 0;
+  // Where the pointer last was, to aim again when the pattern changes
+  private lastAim: TransformAt | undefined;
+
+  constructor(host: CanvasToolHost, name: string) {
+    super(host, name);
+    this.aims = new LatestOnly(
+      async (aim) => this.aim(aim),
+      (error) => {
+        this.report(error);
+      },
+    );
+  }
+
+  // Starts placing a transform of the sources, saying what to click first
+  begin(kind: string, sources: (number | string)[], message: string): void {
+    this.reset();
+    this.kind = kind;
+    this.sources = sources;
+    this.host.showMessage(message);
+  }
+
+  override reset(): void {
+    this.generation++;
+    this.kind = '';
+    this.sources = [];
+    this.point = null;
+    this.base = null;
+    this.clicking = false;
+    this.lastAim = undefined;
+    this.host.showTransformGhost([], []);
+    this.host.showSnap(undefined);
+    this.host.showToolObjects([]);
+  }
+
+  override cancel(): boolean {
+    const placing = this.kind !== '';
+    this.reset();
+    this.host.showMessage('');
+    this.host.transformDone();
+    return placing;
+  }
+
+  override leave(): void {
+    this.host.showTransformGhost([], []);
+    this.host.showSnap(undefined);
+  }
+
+  override move(at: Vec2, keys?: ToolKeys): void {
+    if (this.kind !== '' && !this.clicking) {
+      this.lastAim = { at, keys: keys ?? { shift: false, modifier: false } };
+      this.aims.push(this.lastAim);
+    }
+  }
+
+  override click(at: Vec2, shift: boolean, modifier = false): void {
+    if (this.kind === '' || this.clicking) {
+      return;
+    }
+    this.clicking = true;
+    const generation = this.generation;
+    this.clickAt(at, generation, { shift, modifier }).catch((error: unknown) => {
+      this.clicking = false;
+      this.report(error);
+    });
+  }
+
+  // The ghost follows a change of the sources, as after undo
+  override sceneChanged(): void {
+    if (this.kind !== '' && this.lastAim !== undefined) {
+      this.aims.push(this.lastAim);
+    }
+  }
+
+  private params(at: Vec2, keys: ToolKeys): object {
+    return {
+      ...this.place(at),
+      kind: this.kind,
+      sources: this.sources,
+      point: this.point,
+      base: this.base,
+      noSnap: keys.modifier,
+      coarse: keys.shift,
+    };
+  }
+
+  private async aim(aim: TransformAt): Promise<void> {
+    const generation = this.generation;
+    if (this.kind === '') {
+      return;
+    }
+    const answer = await this.host.document.read('editor_transform_aim', this.params(aim.at, aim.keys));
+    if (generation !== this.generation || this.clicking) {
+      return;
+    }
+    this.host.showTransformGhost(linesField(answer, 'lines'), numbersField(answer, 'points') ?? []);
+    const mark = isRecord(answer.mark) ? answer.mark : undefined;
+    this.host.showSnap(
+      mark === undefined
+        ? undefined
+        : { kind: 'point', at: { x: numberField(mark, 'x') ?? 0, y: numberField(mark, 'y') ?? 0 } },
+    );
+    this.host.showToolObjects(idsField(answer, 'objects'));
+    this.host.showMessage(stringField(answer, 'message') ?? '');
+  }
+
+  private async clickAt(at: Vec2, generation: number, keys: ToolKeys): Promise<void> {
+    const answer = await this.host.document.call('editor_transform_click', this.params(at, keys));
+    if (generation !== this.generation) {
+      return;
+    }
+    this.clicking = false;
+    const result = stringField(answer, 'result');
+    if (result === 'made') {
+      this.reset();
+      this.host.transformDone();
+      if (answer.select !== null) {
+        this.host.select(idsField(answer, 'select'));
+      }
+      this.host.showMessage(stringField(answer, 'message') ?? '');
+      return;
+    }
+    this.point = answer.point ?? null;
+    this.base = answer.base ?? null;
+    this.host.showMessage(stringField(answer, 'message') ?? '');
+    if (result === 'picked') {
+      this.aims.push({ at, keys });
+    }
   }
 }

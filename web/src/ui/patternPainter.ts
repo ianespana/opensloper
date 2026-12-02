@@ -116,6 +116,8 @@ const GRID_MAJOR = rgba(218, 215, 207);
 const INK = rgba(34, 36, 40);
 const CONSTRUCTION_INK = rgba(128, 134, 145);
 const SELECTED_INK = rgba(37, 116, 214);
+// A transform's ghost point, in pixels
+const TRANSFORM_GHOST_POINT = 2.5;
 const SNAP_INK = rgba(196, 48, 140);
 const BOX_FILL = rgba(37, 116, 214, 20);
 const PIECE_HOVER_TINT = rgba(37, 116, 214, 30);
@@ -208,6 +210,10 @@ export interface PaintState {
   fieldGuide: FieldGuide | undefined;
   // The formula suggestion being hovered
   suggestPreview: SuggestPreview | undefined;
+  // The copies a transform being placed would make: a polyline per edge,
+  // and the points as one flat list x, y
+  transformLines: readonly number[][];
+  transformPoints: readonly number[];
 }
 
 // The path a drag of one field keeps the point on, in model mm: a line
@@ -601,6 +607,27 @@ export class PatternPainter {
     }
     context.stroke();
     context.setLineDash([]);
+  }
+
+  // The copies a transform being placed would make, dashed, as
+  // TPatternPainter.DrawTransformGhost
+  drawTransformGhost(): void {
+    const { transformLines, transformPoints, view } = this.paintState();
+    const context = this.context;
+    context.strokeStyle = css(SELECTED_INK);
+    context.lineWidth = GHOST_WIDTH;
+    context.setLineDash(CONSTRUCTION_DASH.map((length) => length * GHOST_WIDTH));
+    for (const line of transformLines) {
+      this.tracePolyline(line);
+      context.stroke();
+    }
+    context.setLineDash([]);
+    for (let index = 0; index + 1 < transformPoints.length; index += 2) {
+      const at = view.toScreen({ x: transformPoints[index] ?? 0, y: transformPoints[index + 1] ?? 0 });
+      context.beginPath();
+      context.arc(at.x, at.y, TRANSFORM_GHOST_POINT, 0, 2 * Math.PI);
+      context.stroke();
+    }
   }
 
   // The hovered suggestion's object at the smallest and largest sizes, and

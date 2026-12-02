@@ -1005,7 +1005,11 @@ function AddTransform(Document: TPatternDocument; const Spec: TTransformSpec): T
 var
   Transform: TTransformObject;
 begin
-  Document.BeginChange(Format(rsSelectionTransform, [Spec.Name]));
+  // Named after its command when it has no name of its own yet
+  if Spec.Name = '' then
+    Document.BeginChange(TransformCommandName(Spec.Kind))
+  else
+    Document.BeginChange(Format(rsSelectionTransform, [Spec.Name]));
   Transform := Document.Pattern.AddTransform(Spec);
   Result := CommitSelecting(Document, Assigned(Transform), KeyOf(Transform));
 end;

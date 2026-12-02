@@ -122,6 +122,9 @@ type
     procedure DrawGhost(const Position: TVec2);
     // What a suggested formula would make of its object at another size
     procedure DrawGradeGhost(const Ghost: TGradeGhost);
+    // The copies a transform being placed would make, dashed, and where the
+    // pointer snapped
+    procedure DrawTransformGhost(const Lines: array of TVec2Array; const Points: TVec2Array; HasMark: boolean; const Mark: TVec2);
   end;
 
 // Draws text from here on in a note's font, or in DefaultFont when it names none
@@ -193,6 +196,8 @@ const
   FIELD_GUIDE_WIDTH = 1;
   GHOST_RADIUS = 6;
   GHOST_WIDTH = 1.5;
+  // A transform's ghost point, in pixels
+  TRANSFORM_GHOST_POINT = 2.5;
 
 function Paper: TBGRAPixel;
 begin
@@ -1396,6 +1401,36 @@ begin
     FBitmap.EllipseAntialias(Spot.X, Spot.Y, GHOST_RADIUS, GHOST_RADIUS, GradeGhostInk, GHOST_WIDTH);
   end;
   FBitmap.PenStyle := psSolid;
+end;
+
+procedure TPatternPainter.DrawTransformGhost(const Lines: array of TVec2Array; const Points: TVec2Array; HasMark: boolean;
+  const Mark: TVec2);
+var
+  Line: TVec2Array;
+  Screen: array of TPointF;
+  Index: integer;
+  Spot: TVec2;
+begin
+  FBitmap.PenStyle := psDash;
+  for Line in Lines do
+  begin
+    Screen := nil;
+    SetLength(Screen, Length(Line));
+    for Index := 0 to High(Line) do
+      Screen[Index] := ScreenPoint(FState.View.ToScreen(Line[Index]));
+    FBitmap.DrawPolyLineAntialias(Screen, SelectedInk, GHOST_WIDTH);
+  end;
+  FBitmap.PenStyle := psSolid;
+  for Index := 0 to High(Points) do
+  begin
+    Spot := FState.View.ToScreen(Points[Index]);
+    FBitmap.EllipseAntialias(Spot.X, Spot.Y, TRANSFORM_GHOST_POINT, TRANSFORM_GHOST_POINT, SelectedInk, GHOST_WIDTH);
+  end;
+  if HasMark then
+  begin
+    Spot := FState.View.ToScreen(Mark);
+    FBitmap.EllipseAntialias(Spot.X, Spot.Y, SNAP_MARKER_SIZE, SNAP_MARKER_SIZE, SnapInk, 2);
+  end;
 end;
 
 end.

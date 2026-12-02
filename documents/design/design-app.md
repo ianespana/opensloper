@@ -80,7 +80,13 @@ One operation that makes parametric copies of points and edges, so rotated, mirr
 
 - **Copies are real objects**, with IDs and names made once (`A_r1`), recording source and transform. Their geometry is computed, so they cannot be dragged, but they can be inputs to anything. A copy transforms its source's segments exactly. Pieces are not copied: clicking inside a copied outline makes a new piece.
 - **In the graph** the transform works out one `TAffine2`, and each copy depends on the transform and its own source, so a failing source blocks only its copy.
-- **Behaviour.** One undo step. A source cannot be deleted while copied; deleting a transform takes its copies unless something else uses them. Tools → Transform has Rotate Copy, Mirror Copy and Move Copy; Move starts with `dx` the sources' width plus a gap (`MoveAsideText`), so the copies show beside the sources. Cut on fold is a piece property applied at output; Mirror is for geometry the draft needs.
+- **Behaviour.** One undo step. A source cannot be deleted while copied; deleting a transform takes its copies unless something else uses them. Cut on fold is a piece property applied at output; Mirror is for geometry the draft needs.
+- **Placing on the canvas** (#49, `Sloper.Editor.TransformPlace`). Tools → Transform has Rotate Copy, Mirror Copy and Move Copy, placed by clicks with a dashed ghost of the copies following the pointer. Nothing changes until the last click.
+  - The gesture so far is a `TTransformPlace` the canvas keeps; `TransformAim` gives the ghost, the snap mark and the status text, and `TransformClick` picks or makes. The web passes it back on each call (`editor_transform_aim`, `editor_transform_click`), as the seam tool does its sides.
+  - Rotate: the pivot, then the sources' bounding-box centre turns to face the pointer. It snaps, within the snap radius at the pointer, to the turn that puts a copied point on the line from the pivot to another point, or a copied straight edge along another; a point wins a tie. Otherwise whole degrees, 15 with Shift.
+  - Move: a base (`FindSnap`), then the target. Point onto point writes `dx` and `dy` as formulas of both (`C.x - B.x`), names allowing; otherwise rounded numbers. The base clicked again puts the copies beside the sources (`MoveAsideText`).
+  - Mirror: a straight edge, or two points; the ghost follows the pointer after the first point.
+  - Ctrl (Cmd on macOS) turns snapping off. The undo step is named after the command.
 - **Separating front and back**: draft them overlapping, Move Copy the back's outline aside, make the back-only originals construction and click inside each outline. A measurement change moves both, and the overlapped draft stays the master.
 
 Code: `Sloper.Core.Transform` (`TTransformObject`, `TPointCopy`, `TEdgeCopy`).

@@ -116,6 +116,11 @@
         <UnitName Value="Sloper.Tests.EndGrips"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.transformplace.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.TransformPlace"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.fragment.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.Fragment"/>

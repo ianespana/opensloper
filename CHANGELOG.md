@@ -55,6 +55,18 @@ Changed, Fixed and Removed under each version.
   takes `angleIn` (#218).
 - A double-click on a selected line splits it in two there, adding a point
   along it, in both Design apps (#249).
+- Rotate, Mirror and Move Copy are placed on the canvas with a ghost of the
+  copies following the pointer, in both Design apps; the web app has them in
+  its Tools box. Rotate snaps so a copied point lands on the line to another
+  point, as when closing a dart, and Move from one point onto another keeps
+  formulas that follow both (#49).
+
+### Changed
+
+- Move Copy no longer puts the copies beside the sources at once: click the
+  point to move from, then where it goes, or the same point again to put them
+  beside (#49).
+- A transform's undo step is named after its command, as Rotate Copy (#49).
 
 ### Fixed
 

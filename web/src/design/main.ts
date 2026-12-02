@@ -17,7 +17,7 @@ import {
   type JsonRecord,
 } from '../engine/replies.ts';
 import { parseTables, type Tables, type Scene } from '../editor/scene.ts';
-import { LABEL_MODES, PatternCanvas, SELECT_TOOL, ZOOM_TOOL, type LabelMode } from '../ui/canvas.ts';
+import { GO_TO_SOURCE, LABEL_MODES, PatternCanvas, SELECT_TOOL, ZOOM_TOOL, type LabelMode } from '../ui/canvas.ts';
 import type { ListPanelEvents } from '../ui/listPanel.ts';
 import { baseName, downloadText } from '../ui/download.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
@@ -81,6 +81,8 @@ const ICONS = {
 } as const;
 
 const DEFAULT_FILE_NAME = 'pattern.sloper';
+// The Tools box's value for Rotate, Mirror or Move Copy, before its name
+const TRANSFORM_PREFIX = 'transform:';
 
 // What a problem is about: an object on the canvas (or a seam) or a variable
 // by ID, a measurement by key, or nothing
@@ -1102,10 +1104,28 @@ class DesignApp {
       }
       group.append(option);
     }
+    // Rotate, Mirror and Move Copy head Go to Source's group, as the desktop's
+    // Tools > Transform; they are placed on the canvas
+    const goToSource = this.tables.selectionCommands.find((command) => command.name === GO_TO_SOURCE);
+    const transformGroup = goToSource === undefined ? undefined : groups.get(goToSource.group);
+    const before = transformGroup?.firstChild ?? null;
+    for (const transform of this.tables.transforms) {
+      const option = new Option(transform.caption, TRANSFORM_PREFIX + transform.name);
+      option.title = transform.hint;
+      if (transformGroup === undefined) {
+        box.add(option);
+      } else {
+        transformGroup.insertBefore(option, before);
+      }
+    }
     box.addEventListener('change', () => {
       const command = box.value;
       box.value = '';
-      if (command !== '') {
+      if (command.startsWith(TRANSFORM_PREFIX)) {
+        // Placed over the select tool, which it goes back to, as on the desktop
+        this.useTool(SELECT_TOOL);
+        this.canvas.startTransform(command.slice(TRANSFORM_PREFIX.length));
+      } else if (command !== '') {
         this.run(this.canvas.selectionCommand(command));
       }
     });
