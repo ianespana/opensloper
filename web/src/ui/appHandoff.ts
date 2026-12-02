@@ -5,6 +5,8 @@
 // it is ready, and is sent the files: each one's name, its text, and, where
 // the browser has File System Access, its handle, so the app opened saves
 // to the same files. Both pages share the site, so nothing leaves the browser.
+// An app that saves a measurement set says so to the others (announceSaved),
+// so the design app takes the set again, as the desktop's watches its file.
 
 // The address's parameter that says files are on their way
 const HANDOFF_PARAM = 'handoff';
@@ -20,13 +22,64 @@ export interface HandedFile {
   handle: FileSystemFileHandle | undefined;
 }
 
-interface FilesMessage {
-  type: typeof FILES;
+// The files handed over, and the link the giving app knows them by, which
+// the app opened passes back when it saves them
+export interface Handoff {
   files: HandedFile[];
+  link: string;
+}
+
+interface FilesMessage extends Handoff {
+  type: typeof FILES;
+}
+
+// A measurement set saved: its name, text, and handle where there is one,
+// with the link it was handed over with, or ''
+export interface SavedSet {
+  name: string;
+  text: string;
+  handle: FileSystemFileHandle | undefined;
+  link: string;
+}
+
+const SAVED_CHANNEL = 'opensloper-saved-sets';
+
+function isSavedSet(data: unknown): data is SavedSet {
+  return typeof data === 'object' && data !== null && 'name' in data && 'text' in data && 'link' in data;
+}
+
+// Tells the site's other pages that a set was saved
+export function announceSaved(saved: SavedSet): void {
+  const channel = new BroadcastChannel(SAVED_CHANNEL);
+  channel.postMessage(saved);
+  channel.close();
+}
+
+// Calls Saved for each set another page saves
+export function listenForSaved(saved: (set: SavedSet) => void): void {
+  const channel = new BroadcastChannel(SAVED_CHANNEL);
+  channel.addEventListener('message', (event: MessageEvent) => {
+    const data: unknown = event.data;
+    if (isSavedSet(data)) {
+      saved(data);
+    }
+  });
+}
+
+// A link for files handed over, unlikely to repeat
+export function newLink(): string {
+  return crypto.randomUUID();
 }
 
 function isFilesMessage(data: unknown): data is FilesMessage {
-  return typeof data === 'object' && data !== null && 'type' in data && data.type === FILES && 'files' in data;
+  return (
+    typeof data === 'object' &&
+    data !== null &&
+    'type' in data &&
+    data.type === FILES &&
+    'files' in data &&
+    'link' in data
+  );
 }
 
 // The window that opened this one, which instanceof cannot tell, as it
@@ -37,9 +90,9 @@ function isWindow(value: unknown): value is Window {
   );
 }
 
-// Opens the app at Address in a new tab and sends it Files once it is ready;
-// false when the browser blocked the tab. Call it while a click counts.
-export function openAppWith(address: URL, files: () => Promise<HandedFile[]>): boolean {
+// Opens the app at Address in a new tab and sends it Files once it is ready,
+// known by Link; false when the browser blocked the tab. Call it while a click counts.
+export function openAppWith(address: URL, files: () => Promise<HandedFile[]>, link = ''): boolean {
   const target = new URL(address);
   target.searchParams.set(HANDOFF_PARAM, '1');
   const tab = window.open(target, '_blank');
@@ -55,7 +108,7 @@ export function openAppWith(address: URL, files: () => Promise<HandedFile[]>): b
     stop();
     gathered
       .then((handed) => {
-        const message: FilesMessage = { type: FILES, files: handed };
+        const message: FilesMessage = { type: FILES, files: handed, link };
         tab.postMessage(message, window.location.origin);
         return undefined;
       })
@@ -77,7 +130,7 @@ export function openAppWith(address: URL, files: () => Promise<HandedFile[]>): b
 // The files the app that opened this page hands it, or undefined when it was
 // not opened for them or they did not come; the address loses the parameter,
 // so reloading the page does not wait again
-export async function receiveHandedFiles(): Promise<HandedFile[] | undefined> {
+export async function receiveHandedFiles(): Promise<Handoff | undefined> {
   const address = new URL(window.location.href);
   if (!address.searchParams.has(HANDOFF_PARAM)) {
     return undefined;
@@ -94,7 +147,7 @@ export async function receiveHandedFiles(): Promise<HandedFile[] | undefined> {
         return;
       }
       stop();
-      resolve(event.data.files);
+      resolve({ files: event.data.files, link: event.data.link });
     };
     const timer = window.setTimeout(() => {
       stop();

@@ -18,6 +18,12 @@ File → Measurements has:
 | Open Set… (++ctrl+m++) | Draft the pattern with another file |
 | Edit in Measurements App… | Open the file in the measurements app, checked against the pattern |
 
+In the web app these are in the *Measurements…* box on the toolbar. Edit in
+Measurements App… opens the Measurements app in a new tab; when you save the
+set there, the Design tab uses it again. New Set… asks where to save the
+file where the browser can, else keeps it until the Measurements tab's Save
+downloads it.
+
 A pattern does not need a measurement file at all. Plain numbers and `#`
 variables are enough to draft with, and only formulas that use an `@` key show
 an error until there is a file with that key.

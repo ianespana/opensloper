@@ -84,6 +84,7 @@ type
     procedure TestSuggestSeams;
     procedure TestConvertUnits;
     procedure TestNewPattern;
+    procedure TestEmptySet;
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
     procedure TestInsertNode;
@@ -2034,6 +2035,23 @@ begin
   AssertTrue('another pattern', Answer.Integers['generation'] <> Generation);
   Call('editor_new', '{"units": "yards"}');
   AssertEquals('a bad unit is refused', RPC_INVALID_PARAMS, ErrorCode);
+end;
+
+// File > Measurements > New Set in the web app: an empty set's text, which
+// the pattern can use
+procedure TTestEditorServer.TestEmptySet;
+var
+  Params: TJSONObject;
+begin
+  Call('editor_measurements_empty');
+  Params := TJSONObject.Create(['text', Answer.Strings['text'], 'file', 'skirt.slm']);
+  try
+    Call('use_measurements', Params.AsJSON);
+  finally
+    FreeAndNil(Params);
+  end;
+  Call('editor_list_measurements');
+  AssertEquals('nothing in it', 0, Answer.Arrays['rows'].Count);
 end;
 
 procedure TTestEditorServer.TestImportStamp;

@@ -29,13 +29,13 @@ import { ProblemsPanel } from '../ui/problemsPanel.ts';
 import { MaterialsDialog } from '../ui/materialDialog.ts';
 import { PrintDialog } from '../ui/printDialog.ts';
 import { MaterialsPanel } from '../ui/materialPanel.ts';
-import { FileAccess, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
+import { FileAccess, MEASUREMENTS_EXTENSION, PATTERN_EXTENSION } from '../ui/fileAccess.ts';
 import { fetchExampleFile } from '../ui/examples.ts';
 import { MeasurementsPanel } from '../ui/measurementsPanel.ts';
 import { ObjectsPanel } from '../ui/objectsPanel.ts';
 import { PropertiesPanel } from '../ui/properties.ts';
 import { chooseNewUnit } from '../ui/newPatternDialog.ts';
-import { openAppWith, type HandedFile } from '../ui/appHandoff.ts';
+import { listenForSaved, newLink, openAppWith, type HandedFile, type SavedSet } from '../ui/appHandoff.ts';
 import { CanvasRulers } from '../ui/ruler.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
@@ -49,7 +49,6 @@ const WORK_MEASUREMENTS = 'measurements';
 // The desktop's icons for the toolbar's commands (APP_ICON_NAMES)
 const ICONS = {
   open: 'folder-open',
-  measurements: 'ruler-measure',
   publish: 'printer',
   save: 'device-floppy',
   saveAs: 'file-pencil',
@@ -316,6 +315,9 @@ class DesignApp {
   private readonly files = FileAccess.create();
   private patternHandle: FileSystemFileHandle | undefined;
   private measurementsHandle: FileSystemFileHandle | undefined;
+  // The link the set was last handed to the Measurements app with, so its
+  // save is taken again here even without file handles
+  private editLink = '';
   private saving = false;
   // Unsaved work kept in the browser, and offered back once the tab that left it has closed
   private readonly autosave: Autosave;
@@ -612,9 +614,7 @@ class DesignApp {
       iconButton(ICONS.open, STRINGS.open, STRINGS.openHint, () => {
         this.open();
       }),
-      iconButton(ICONS.measurements, STRINGS.measurements, STRINGS.measurementsHint, () => {
-        this.openMeasurements();
-      }),
+      this.measurementsBox(),
       iconButton(ICONS.save, STRINGS.save, this.files === undefined ? STRINGS.saveHint : STRINGS.saveToFileHint, () => {
         this.run(this.save(false));
       }),
@@ -745,6 +745,9 @@ class DesignApp {
         document.body.dataset.workKept = String(kept);
       },
     );
+    listenForSaved((saved) => {
+      this.run(this.takeSavedSet(saved));
+    });
     this.useTool(SELECT_TOOL);
     this.updateState();
   }
@@ -876,6 +879,7 @@ class DesignApp {
       return;
     }
     await this.document.call('editor_new', { units });
+    this.editLink = '';
     this.patternHandle = undefined;
     this.measurementsHandle = undefined;
     this.wantedMeasurements = '';
@@ -908,6 +912,117 @@ class DesignApp {
     if (!opened) {
       showMessage(STRINGS.tabBlocked);
     }
+  }
+
+  // File > Measurements, as a box that goes back to its caption once one is chosen
+  private measurementsBox(): HTMLSelectElement {
+    const box = document.createElement('select');
+    box.id = 'measurements-box';
+    box.title = STRINGS.measurementsBoxHint;
+    box.add(new Option(STRINGS.measurements, '', true, true));
+    const items: [string, string, string][] = [
+      ['open', STRINGS.openSet, STRINGS.measurementsHint],
+      ['new', STRINGS.newSet, STRINGS.newSetHint],
+      ['edit', STRINGS.editSet, STRINGS.editSetHint],
+    ];
+    for (const [value, caption, hint] of items) {
+      const option = new Option(caption, value);
+      option.title = hint;
+      box.add(option);
+    }
+    box.addEventListener('change', () => {
+      const chosen = box.value;
+      box.value = '';
+      if (chosen === 'open') {
+        this.openMeasurements();
+      } else if (chosen === 'new') {
+        this.run(this.newSet());
+      } else if (chosen === 'edit') {
+        this.editSet();
+      }
+    });
+    return box;
+  }
+
+  // File > Measurements > New Set, as the desktop's: an empty set the pattern
+  // uses at once, filled in the Measurements tab. With File System Access it
+  // is written where the user chooses, else kept here until the tab saves it.
+  private async newSet(): Promise<void> {
+    if (!this.mayDropMeasurementEdits()) {
+      return;
+    }
+    const pattern = this.document.fileName;
+    const name = `${pattern === '' ? STRINGS.measurementsNewFile : pattern.replace(/\.[^.]*$/, '')}${MEASUREMENTS_EXTENSION}`;
+    const text = stringField(await this.document.read('editor_measurements_empty'), 'text') ?? '';
+    const files = this.files;
+    if (files === undefined) {
+      await this.useMeasurements(new File([text], name));
+    } else {
+      const handle = await files.chooseSave(name, 'measurements', this.patternHandle ?? this.measurementsHandle);
+      if (handle === undefined) {
+        return;
+      }
+      if (!(await files.write(handle, text))) {
+        showMessage(STRINGS.writeRefused(handle.name));
+        return;
+      }
+      await this.useMeasurementsFile(files, handle);
+    }
+    this.side.open('measurements');
+  }
+
+  // File > Measurements > Edit in Measurements App: the set and the pattern
+  // handed to the Measurements app in a new tab, which checks the one
+  // against the other; when it saves the set, it is taken again here
+  private editSet(): void {
+    if (this.measurements.hasPending) {
+      showMessage(STRINGS.saveSetEditsFirst);
+      return;
+    }
+    const link = newLink();
+    const opened = openAppWith(
+      new URL('../measurements/', window.location.href),
+      async () => {
+        const snapshot = await this.document.read('editor_snapshot');
+        const setText = stringField(snapshot, 'measurementsText');
+        const setFile = stringField(snapshot, 'measurementsFile') ?? '';
+        if (setText === undefined || setFile === '') {
+          return [];
+        }
+        this.editLink = link;
+        return [
+          { name: baseName(setFile), text: setText, handle: this.measurementsHandle },
+          {
+            name: this.document.fileName === '' ? DEFAULT_FILE_NAME : this.document.fileName,
+            text: stringField(snapshot, 'text') ?? '',
+            handle: this.patternHandle,
+          },
+        ];
+      },
+      link,
+    );
+    if (!opened) {
+      showMessage(STRINGS.tabBlocked);
+    }
+  }
+
+  // A set another tab saved is taken again when it is this pattern's: the
+  // same file, or, without file handles, the one handed over to be edited
+  private async takeSavedSet(saved: SavedSet): Promise<void> {
+    const same =
+      saved.handle !== undefined && this.measurementsHandle !== undefined
+        ? await saved.handle.isSameEntry(this.measurementsHandle)
+        : saved.link !== '' && saved.link === this.editLink;
+    if (!same) {
+      return;
+    }
+    if (this.measurements.hasPending && !window.confirm(STRINGS.setSavedElsewhere(saved.name))) {
+      return;
+    }
+    // The pattern keeps the file it records
+    await this.document.call('use_measurements', { text: saved.text });
+    this.measurementsHandle ??= saved.handle;
+    showMessage(STRINGS.setReloaded(saved.name));
   }
 
   private open(): void {
@@ -1446,6 +1561,7 @@ class DesignApp {
   // came from when the browser gives it
   private async openPattern(pattern: File, handle: FileSystemFileHandle | undefined): Promise<void> {
     const answer = await this.document.call('open', { text: await pattern.text() });
+    this.editLink = '';
     this.patternHandle = handle;
     this.measurementsHandle = undefined;
     this.document.fileName = pattern.name;
@@ -1465,6 +1581,7 @@ class DesignApp {
     }
     await this.document.call('use_measurements', params);
     this.wantedMeasurements = '';
+    this.editLink = '';
     showMessage(STRINGS.measurementsUsed(file.name));
   }
 
