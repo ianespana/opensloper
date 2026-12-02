@@ -8,14 +8,15 @@ import { ListPanel, type ListPanelEvents, type ListPanelRow } from './listPanel.
 import { STRINGS } from './strings.ts';
 
 // In the order of TObjectFilter, as editor_list_objects names them
-const FILTERS = [
-  ['all', STRINGS.objectsAll],
-  ['points', STRINGS.objectsPoints],
-  ['edges', STRINGS.objectsEdges],
-  ['pieces', STRINGS.objectsPieces],
-  ['notes', STRINGS.objectsNotes],
-  ['problems', STRINGS.objectsProblems],
-] as const;
+const FILTERS = () =>
+  [
+    ['all', STRINGS.objectsAll],
+    ['points', STRINGS.objectsPoints],
+    ['edges', STRINGS.objectsEdges],
+    ['pieces', STRINGS.objectsPieces],
+    ['notes', STRINGS.objectsNotes],
+    ['problems', STRINGS.objectsProblems],
+  ] as const;
 
 export interface ObjectsPanelEvents extends ListPanelEvents {
   // Delete was pressed in the list, whose rows are the canvas selection
@@ -36,7 +37,7 @@ export class ObjectsPanel extends ListPanel {
     ]);
     this.filter = window.document.createElement('select');
     this.filter.setAttribute('aria-label', STRINGS.objectsFilter);
-    for (const [name, caption] of FILTERS) {
+    for (const [name, caption] of FILTERS()) {
       this.filter.add(new Option(caption, name));
     }
     this.filter.addEventListener('change', () => {

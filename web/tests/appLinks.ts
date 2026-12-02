@@ -80,6 +80,8 @@ try {
   await measurements.keyboard.press('s');
   await measurements.keyboard.up('Control');
   await waitForStatus(measurements, 'Saved skirt.slm');
+  // A tab behind another draws no frames, so waiting on it would not look again
+  await design.bringToFront();
   await waitForStatus(design, 'Measurements from skirt.slm, as the Measurements app saved it');
 
   // New Set: an empty set named after the pattern, used at once

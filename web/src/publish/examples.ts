@@ -1,6 +1,6 @@
 import { STRINGS } from '../ui/strings.ts';
 
-export const PUBLISH_EXAMPLES = [
+export const PUBLISH_EXAMPLES = () => [
   {
     caption: STRINGS.publishExampleCircleSkirt,
     layout: 'circle-skirt/circle-skirt.slayout',

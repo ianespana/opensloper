@@ -485,6 +485,9 @@ resourcestring
   rsEditorMeasurementColumn = 'The cell''s column';
   rsEditorMeasurementText = 'What the cell holds: a value in mm, with a point for decimals';
   rsEditorMeasurementSetReturns = '`done`, false when refused, with the `reason`; `key`, the row''s key afterwards';
+  rsEditorStrings = 'The text the web apps show: every OpenSloper resourcestring by its name, the unit and ' +
+    'identifier in lower case (sloper.core.iconset.rsiconopen), so it has one source with the desktop''s; changes nothing.';
+  rsEditorStringsReturns = '`strings`, an object from each name to its text';
   rsEditorMeasurementsEmpty = 'File > Measurements > New Set: the text of an empty measurement file, to write and use; ' +
     'changes nothing.';
   rsEditorMeasurementsEmptyReturns = '`text`';
@@ -679,7 +682,8 @@ uses
   TypInfo, Math, StrUtils, Sloper.API.Rpc, Sloper.Core.DeleteInUse, Sloper.Editor.DeleteChoice, Sloper.Editor.EndGrips,
   Sloper.Core.Reconnect, Sloper.Core.EvalTypes, Sloper.Core.Draft,
   Sloper.Core.Pattern, Sloper.Core.Piece, Sloper.Core.Transform, Sloper.Core.PatternCheck, Sloper.Core.Materials,
-  Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.Editor.UnitChoice, Sloper.Editor.Scene, Sloper.Editor.Completion, Sloper.Editor.ObjectList,
+  Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.API.WebText, Sloper.Editor.UnitChoice, Sloper.Editor.Scene,
+  Sloper.Editor.Completion, Sloper.Editor.ObjectList,
   Sloper.Editor.Suggestion, Sloper.Editor.Tools, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.Editor.ToolEdits, Sloper.Editor.PropertyText,
   Sloper.Core.Note, Sloper.Core.Stamp, Sloper.Core.Seam, Sloper.Core.Settings, Sloper.Core.Measurements, Sloper.Editor.PropertyRows,
   Sloper.Editor.FeatureForms, Sloper.Editor.MaterialList, Sloper.Core.Units, base64, Sloper.Core.PatternSources, Sloper.Core.Fragment,
@@ -901,6 +905,7 @@ begin
     AddApiParam(Built, 'key', apText, True, rsEditorMeasurementKey);
     AddApiParam(Built, 'column', apChoice, True, rsEditorMeasurementColumn, string.Join(', ', MEASUREMENT_COLUMN_NAMES));
     AddApiParam(Built, 'text', apText, True, rsEditorMeasurementText);
+    AddApiMethod(Built, 'editor_strings', rsEditorStrings, rsEditorStringsReturns, True);
     AddApiMethod(Built, 'editor_measurements_empty', rsEditorMeasurementsEmpty, rsEditorMeasurementsEmptyReturns, True);
     AddApiMethod(Built, 'editor_measurements_save', rsEditorMeasurementsSave, rsEditorMeasurementsSaveReturns);
     AddApiParam(Built, 'file', apText, False, rsEditorMeasurementsFile);
@@ -1994,6 +1999,35 @@ begin
   Done := Pending.CommitCell(Document.Measurements, Key, TMeasurementColumn(ChoiceParam(Params, 'column',
     MEASUREMENT_COLUMN_NAMES)), RequireString(Params, 'text'), NewKey, Reason);
   Result := TJSONObject.Create(['done', Done, 'reason', Reason, 'key', NewKey]);
+end;
+
+const
+  // The units' names that start the project's own resourcestrings, as the RTL lists them
+  PROJECT_STRINGS_PREFIX = 'sloper.';
+
+// Adds a project resourcestring to the object Arg; returning '' leaves its text as it is
+function CollectProjectString(Name, Value: ansistring; Hash: longint; Arg: Pointer): ansistring;
+begin
+  if StartsStr(PROJECT_STRINGS_PREFIX, Name) then
+    TJSONObject(Arg).Add(Name, Value);
+  Result := '';
+end;
+
+// Every project resourcestring by its name, read from the program's tables,
+// so no list is kept by hand. The RTL gives each one's source text; a
+// translation will be looked up by the same names.
+function ProjectStringsToJSON: TJSONObject;
+begin
+  // The web's text no other code reads, which the linker would leave out
+  if Length(WebText) = 0 then
+    Exit(TJSONObject.Create);
+  Result := TJSONObject.Create;
+  try
+    SetResourceStrings(@CollectProjectString, Result);
+  except
+    FreeAndNil(Result);
+    raise;
+  end;
 end;
 
 // An empty set's file, as the desktop's New Set writes it (CreateMeasurementFile)
@@ -3685,6 +3719,7 @@ begin
     'editor_measurement_set': Result := DoMeasurementSet(Params);
     'editor_measurements_save': Result := DoMeasurementsSave(Params);
     'editor_measurements_empty': Result := EmptySetToJSON;
+    'editor_strings': Result := TJSONObject.Create(['strings', ProjectStringsToJSON]);
     'editor_measurements_revert': Result := DoMeasurementsRevert;
     'editor_measurement_size': Result := DoMeasurementSize(Params);
     'editor_measurement_scale': Result := DoMeasurementScale(Params);

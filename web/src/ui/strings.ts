@@ -1,41 +1,112 @@
-// The editor's own user-visible text, in one place as the desktop's
-// resourcestring sections are. Text the engine gives (tool captions and hints,
-// snap descriptions, reasons) comes already in words.
+// The web apps' user-visible text, with one source with the desktop's
+// (issue #156): an entry names the Pascal resourcestring that holds it, as
+// Unit.rsName, and loadStrings puts the text the engine gives in its place
+// (editor_strings), so a translation is made once. A template is a function
+// that fills its resourcestring's %s and %d (fill), as Pascal's Format does.
+// Text shown before the engine has loaded stays written here. Text the engine
+// gives in its answers (tool captions and hints, snaps, reasons) comes
+// already in words.
+
+// The resourcestrings' text by name, in lower case as the RTL lists them
+const TEXT = new Map<string, string>();
+// An entry naming a resourcestring rather than holding text
+const RESOURCE_NAME = /^Sloper(?:\.\w+)+\.rs\w+$/;
+
+// Fills a Pascal Format template: %s and %d in turn, %n:s by index, %.ng to n
+// significant figures, %% a percent sign. A missing argument leaves the
+// specifier as it is, so the slip shows rather than vanishing.
+export function format(template: string, args: readonly (string | number)[]): string {
+  let next = 0;
+  return template.replace(
+    /%(?:(\d+):)?(?:\.(\d+))?([sdgf%])/g,
+    (whole, index: string | undefined, precision: string | undefined, kind: string) => {
+      if (kind === '%') {
+        return '%';
+      }
+      const at = index === undefined ? next : Number(index);
+      next = at + 1;
+      const value = args[at];
+      if (value === undefined) {
+        return whole;
+      }
+      if (typeof value === 'string') {
+        return value;
+      }
+      if (kind === 'd') {
+        return String(Math.trunc(value));
+      }
+      return precision === undefined ? String(value) : String(Number(value.toPrecision(Number(precision))));
+    },
+  );
+}
+
+// The text of the resourcestring Name, filled with Args
+export function fill(name: string, ...args: (string | number)[]): string {
+  return format(TEXT.get(name.toLowerCase()) ?? name, args);
+}
+
+// Puts each resourcestring's text in place of its name, wherever it sits in
+// Table: in an entry, a list or a table of captions
+function putText(table: object): void {
+  for (const key of Object.keys(table)) {
+    const value: unknown = Reflect.get(table, key);
+    if (typeof value === 'string' && RESOURCE_NAME.test(value)) {
+      Reflect.set(table, key, TEXT.get(value.toLowerCase()) ?? value);
+    } else if (typeof value === 'object' && value !== null) {
+      putText(value);
+    }
+  }
+}
+
+// Asks the engine for the resourcestrings' text and puts it in STRINGS; call
+// once the engine has loaded, before anything shows its text
+export async function loadStrings(engine: { call(method: string): Promise<Record<string, unknown>> }): Promise<void> {
+  const answer = await engine.call('editor_strings');
+  const strings = answer.strings;
+  if (typeof strings === 'object' && strings !== null) {
+    for (const [name, text] of Object.entries(strings)) {
+      if (typeof text === 'string') {
+        TEXT.set(name, text);
+      }
+    }
+  }
+  putText(STRINGS);
+}
 
 export const STRINGS = {
   appName: 'OpenSloper',
   loading: 'Loading the engine…',
   untitled: 'Untitled',
-  open: 'Open…',
+  open: 'Sloper.Core.IconSet.rsIconOpen',
   openHint: 'Open a pattern, with its measurement file if you have it',
   measurements: 'Measurements…',
   measurementsHint: 'Choose the measurement file for the pattern',
   measurementsBoxHint: "Open, start or edit the pattern's measurement set",
-  openSet: 'Open Set…',
-  newSet: 'New Set…',
+  openSet: 'Sloper.Core.IconSet.rsIconOpenSet',
+  newSet: 'Sloper.Core.IconSet.rsIconNewSet',
   newSetHint: 'Start an empty measurement set for the pattern, filled in the Measurements tab',
-  editSet: 'Edit in Measurements App…',
+  editSet: 'Sloper.Core.IconSet.rsIconEditSet',
   editSetHint: 'Open the measurement set in the Measurements app, in a new tab, checked against this pattern',
   noSetToEdit: 'The pattern has no measurement set to edit: open or start one first',
   saveSetEditsFirst: 'Save or revert the measurement edits in bold first',
   setSavedElsewhere: (name: string): string =>
     `${name} was saved in the Measurements app. Drop the measurement edits in bold here and use it?`,
   setReloaded: (name: string): string => `Measurements from ${name}, as the Measurements app saved it`,
-  save: 'Save',
+  save: 'Sloper.Core.IconSet.rsIconSave',
   saveHint: 'Download the pattern file',
   saveToFileHint: 'Save the pattern to its file',
   saveAs: 'Save as…',
   saveAsHint: 'Save the pattern to another file',
   saved: (name: string): string => `Saved ${name}`,
   importStamp: 'Import SVG Stamp…',
-  stampTooLarge: (limit: number): string => `The file is too large for a stamp: at most ${String(limit)} MB`,
+  stampTooLarge: (limit: number): string => fill('Sloper.Core.SvgImport.rsSvgTooLarge', limit),
   stampAdded: (name: string): string => `Added the stamp ${name}`,
   stampWarnings: (warnings: string[]): string =>
     `The stamp was added, drawn differently from the file:\n\n${warnings.join('\n')}`,
   exportDraft: 'Export SVG',
   exportDraftHint: 'Download the draft as SVG, as the canvas shows it',
   exportedDraft: (name: string): string => `Downloaded ${name}`,
-  print: 'Print…',
+  print: 'Sloper.Core.IconSet.rsIconPrint',
   printHint: 'Print the pieces at full size, tiled on pages',
   printTitle: 'Print',
   printAbout:
@@ -69,50 +140,50 @@ export const STRINGS = {
   workDiscard: 'Discard',
   workOpened: (name: string): string => `Opened the unsaved work on ${name}; save it to keep it`,
   discardChanges: 'The pattern has changes not saved. Drop them?',
-  undo: 'Undo',
-  redo: 'Redo',
-  delete: 'Delete',
+  undo: 'Sloper.Core.IconSet.rsIconUndo',
+  redo: 'Sloper.Core.IconSet.rsIconRedo',
+  delete: 'Sloper.Editor.SelectionEdits.rsSelectionDelete',
   cut: 'Cut',
   cutHint: (keys: string): string => `Cut the selected points and edges (${keys})`,
-  copy: 'Copy',
+  copy: 'Sloper.Core.IconSet.rsIconCopy',
   copyHint: (keys: string): string => `Copy the selected points and edges (${keys})`,
-  paste: 'Paste',
+  paste: 'Sloper.Editor.SelectionEdits.rsSelectionPaste',
   pasteHint: (keys: string): string => `Paste copies of what was copied (${keys})`,
   nothingToPaste: 'Nothing to paste: copy points and edges first',
   deleteHint: 'Delete the selected objects (Delete)',
-  deleteTitle: 'Delete',
-  deleteAll: 'Delete All',
-  deleteDetach: 'Detach',
-  deleteCancel: 'Cancel',
+  deleteTitle: 'Sloper.Editor.SelectionEdits.rsSelectionDelete',
+  deleteAll: 'Sloper.Editor.DeleteChoice.rsDeleteAll',
+  deleteDetach: 'Sloper.Editor.DeleteChoice.rsDeleteDetach',
+  deleteCancel: 'Sloper.Editor.DeleteChoice.rsDeleteCancel',
   addSeams: 'Add Seams',
   newPatternMade: (units: string): string => `New pattern in ${units}`,
-  publish: 'Publish…',
+  publish: 'Sloper.Core.IconSet.rsIconPublish',
   publishHint: 'Lay out and print the pattern in the Publish app, in a new tab',
   tabBlocked: 'The browser blocked the new tab: allow pop-ups for this site and try again',
   undoStep: (step: string): string => `Undo ${step}`,
   redoStep: (step: string): string => `Redo ${step}`,
   fit: 'Fit',
-  fitHint: 'Fit everything in the window',
-  trueSize: 'True Size',
+  fitHint: 'Sloper.Core.Shortcuts.rsKeyFit',
+  trueSize: 'Sloper.Core.IconSet.rsIconTrueSize',
   trueSizeHint: "Show the pattern at its real size, by the browser's idea of the screen",
-  rulers: 'Rulers',
-  dependents: 'Dependents',
+  rulers: 'Sloper.Core.IconSet.rsIconRulers',
+  dependents: 'Sloper.Core.IconSet.rsIconDependents',
   dependentsHint: 'Show arrows to objects that read the selection or hovered object',
-  pieceFills: 'Piece Fills',
-  pieceFillsHint: "Show or hide the pieces' colours",
-  annotations: 'Annotations',
-  annotationsHint: 'Show or hide the notes',
+  pieceFills: 'Sloper.Core.IconSet.rsIconPieceFills',
+  pieceFillsHint: 'Sloper.Core.IconSet.rsIconPieceFillsText',
+  annotations: 'Sloper.Core.IconSet.rsIconAnnotations',
+  annotationsHint: 'Sloper.Core.IconSet.rsIconAnnotationsText',
   problemHalos: 'Problem Marks',
   problemHalosHint: 'Mark the objects with problems on the canvas',
   rulersHint: (keys: string): string => `Show or hide the rulers (${keys})`,
   drawAs: 'Draw as',
-  pieceView: 'Pieces',
+  pieceView: 'Sloper.Core.IconSet.rsIconMenuPieces',
   changeTo: 'Change to',
   drawRoleHint: 'The role of the lines and shapes drawn next',
   labelsHint: 'Which objects are labelled',
-  selectNext: 'Select Next',
+  selectNext: 'Sloper.Core.IconSet.rsIconSelectNext',
   selectNextHint: (keys: string): string => `Select the next object the Objects tab lists (${keys})`,
-  selectPrevious: 'Select Previous',
+  selectPrevious: 'Sloper.Core.IconSet.rsIconSelectPrevious',
   selectPreviousHint: (keys: string): string => `Select the object before (${keys})`,
   piecesBox: 'Pieces…',
   piecesBoxHint: 'Hide, isolate or stack the selected pieces',
@@ -152,14 +223,14 @@ export const STRINGS = {
   // The side panel's tabs
   showSidePanel: 'Show side panel',
   hideSidePanel: 'Hide side panel',
-  tabProperties: 'Properties',
-  tabObjects: 'Objects',
-  tabVariables: 'Variables',
-  tabMeasurements: 'Measurements',
-  tabFeatures: 'Features',
-  tabMaterials: 'Materials',
-  tabGarment: 'Garment',
-  tabProblems: 'Problems',
+  tabProperties: 'Sloper.Core.IconSet.rsIconTabProperties',
+  tabObjects: 'Sloper.Core.IconSet.rsIconTabObjects',
+  tabVariables: 'Sloper.Core.IconSet.rsIconTabVariables',
+  tabMeasurements: 'Sloper.Core.IconSet.rsIconTabMeasurements',
+  tabFeatures: 'Sloper.Core.IconSet.rsIconTabFeatures',
+  tabMaterials: 'Sloper.Core.IconSet.rsIconTabMaterials',
+  tabGarment: 'Sloper.Core.IconSet.rsIconTabGarment',
+  tabProblems: 'Sloper.Core.IconSet.rsIconProblems',
   tabProblemsCount: (count: number): string => `Problems (${String(count)})`,
   // The Problems tab
   problemsNone: 'No problems',
@@ -168,38 +239,37 @@ export const STRINGS = {
   garmentMaterialHint: "Which material's pieces to show",
   garmentFollow: 'Follow canvas',
   garmentFollowHint: "Use the canvas's zoom and pan",
-  garmentExport: 'Export…',
+  garmentExport: 'Sloper.Core.IconSet.rsIconExport',
   garmentExportHint: 'Download the Garment view as SVG or PNG',
   garmentExportTitle: 'Export the Garment view',
   garmentExportSVG: 'SVG, at true size',
   garmentExportPNG: 'PNG image',
   garmentPNGWidth: 'Width in pixels',
-  garmentPNGWidthRange: (low: number, high: number): string =>
-    `The width must be from ${String(low)} to ${String(high)} pixels`,
+  garmentPNGWidthRange: (low: number, high: number): string => fill('Sloper.Output.DraftPNG.rsPngWidth', low, high),
   garmentExportButton: 'Export',
-  garmentExportCancel: 'Cancel',
+  garmentExportCancel: 'Sloper.Editor.DeleteChoice.rsDeleteCancel',
   garmentExported: (name: string): string => `Downloaded ${name}`,
   garmentPNGFailed: 'The browser could not draw the Garment view as PNG',
   garmentNoPieces: 'No pieces to show. Make pieces on the canvas to see them here as sewn.',
   garmentNoPiecesOfMaterial: 'No pieces of this material.',
   // The Materials tab and dialog
-  materialColour: 'Colour',
-  materialName: 'Material',
-  materialFill: 'Fill',
-  materialAllowance: 'Allowance',
-  materialSize: 'Size',
+  materialColour: 'Sloper.Editor.MaterialList.rsMaterialColour',
+  materialName: 'Sloper.Editor.MaterialList.rsMaterialName',
+  materialFill: 'Sloper.Editor.MaterialList.rsMaterialFill',
+  materialAllowance: 'Sloper.Editor.MaterialList.rsMaterialAllowance',
+  materialSize: 'Sloper.Editor.MaterialList.rsMaterialSize',
   materialCutList: 'Cut list',
   materialEdit: 'Edit…',
   materialEditHint: 'Add, rename, recolour or delete materials',
-  materialsTitle: 'Materials',
-  materialsNew: 'New',
+  materialsTitle: 'Sloper.Core.IconSet.rsIconTabMaterials',
+  materialsNew: 'Sloper.Core.IconSet.rsIconNew',
   materialsNewHint: 'Add a material',
-  materialsDelete: 'Delete',
+  materialsDelete: 'Sloper.Editor.SelectionEdits.rsSelectionDelete',
   materialsDeleteHint: 'Delete this material, if no piece is cut from it',
-  materialsName: 'Name',
-  materialsColour: 'Colour',
-  materialsFill: 'Fill',
-  materialsAllowance: 'Allowance',
+  materialsName: 'Sloper.Editor.PropertyRows.rsPropName',
+  materialsColour: 'Sloper.Editor.MaterialList.rsMaterialColour',
+  materialsFill: 'Sloper.Editor.MaterialList.rsMaterialFill',
+  materialsAllowance: 'Sloper.Editor.MaterialList.rsMaterialAllowance',
   materialsAllowanceHint: 'The seam allowance a piece takes when it goes on this material; empty for none',
   materialsWidth: 'Width',
   materialsWidthHint: 'How wide the material is; empty for no size. A piece wider than this is a problem',
@@ -214,21 +284,21 @@ export const STRINGS = {
   listSearch: 'Search',
   objectsFilter: 'Which objects',
   objectsAll: 'All objects',
-  objectsPoints: 'Points',
+  objectsPoints: 'Sloper.Editor.SelectionEdits.rsSelectionGroupPoints',
   objectsEdges: 'Edges',
-  objectsPieces: 'Pieces',
-  objectsNotes: 'Notes',
-  objectsProblems: 'Problems',
-  columnName: 'Name',
+  objectsPieces: 'Sloper.Core.IconSet.rsIconMenuPieces',
+  objectsNotes: 'Sloper.Core.IconSet.rsIconTabNotes',
+  objectsProblems: 'Sloper.Core.IconSet.rsIconProblems',
+  columnName: 'Sloper.Editor.PropertyRows.rsPropName',
   columnOperation: 'Operation',
   columnValue: 'Value',
   columnState: 'State',
   columnFormulas: 'Formulas',
-  columnFormula: 'Formula',
+  columnFormula: 'Sloper.Editor.ObjectList.rsFieldFormula',
   columnDescription: 'Description',
   variablesAdd: 'Add',
-  variablesDelete: 'Delete',
-  variablesImport: 'Import…',
+  variablesDelete: 'Sloper.Editor.SelectionEdits.rsSelectionDelete',
+  variablesImport: 'Sloper.Core.IconSet.rsIconImport',
   variablesImportHint: 'Import the variables of another pattern file, keeping those this pattern has',
   measurementsKey: 'Key',
   measurementsValue: 'Value (mm)',
@@ -237,7 +307,7 @@ export const STRINGS = {
   measurementsNoSet: 'No measurement set',
   measurementsSize: 'Size',
   measurementsAdd: 'Add',
-  measurementsSave: 'Save',
+  measurementsSave: 'Sloper.Core.IconSet.rsIconSave',
   measurementsSaveHint: 'Make the edits in bold to the measurement set and save its file',
   measurementsRevert: 'Revert',
   measurementsRevertHint: 'Drop the edits in bold',
@@ -273,11 +343,11 @@ export const STRINGS = {
   noProblems: 'No problems',
   problemsHint: 'Click to list the problems',
   previewCover: 'Cover',
-  fitPages: 'Fit Pages',
+  fitPages: 'Sloper.Core.IconSet.rsIconFitPages',
   fitPagesHint: 'Show every page',
-  zoomIn: 'Zoom In',
+  zoomIn: 'Sloper.Core.IconSet.rsIconZoomIn',
   zoomInHint: 'Zoom in on the middle',
-  zoomOut: 'Zoom Out',
+  zoomOut: 'Sloper.Core.IconSet.rsIconZoomOut',
   zoomOutHint: 'Zoom out from the middle',
   layoutSaveHint: 'Download the layout file',
   layoutSaveToFileHint: 'Save the layout to its file',
@@ -287,8 +357,8 @@ export const STRINGS = {
     `The layout needs ${files.join(', ')}: find them in the folder that holds them, or open them with the layout`,
   layoutFindFilesButton: 'Find them…',
   layoutDiscardChanges: 'The layout has changes not saved. Drop them?',
-  undoHint: 'Take back the last change',
-  redoHint: 'Make the change undone again',
+  undoHint: 'Sloper.Core.IconSet.rsIconUndoText',
+  redoHint: 'Sloper.Core.IconSet.rsIconRedoText',
   exportPdf: 'Export PDF',
   exportPdfHint: 'Download the layout as a PDF',
   exportSvg: 'Export SVG',
@@ -297,28 +367,28 @@ export const STRINGS = {
   exportDxfHint: 'Download the layout as DXF-AAMA, for pattern software',
   downloaded: (name: string): string => `Downloaded ${name}`,
   // The Publish app's Zoom Area, as the desktop's
-  zoomArea: 'Zoom Area',
+  zoomArea: 'Sloper.Core.IconSet.rsIconZoomArea',
   zoomAreaHint: 'Drag a box on the pages to zoom to it',
   zoomAreaStatus: 'Zoom Area: drag a box to zoom to it, click to zoom in, Shift+click to zoom out',
   // A hint with the command's keys, as the desktop's
   withShortcut: (hint: string, keys: string): string => `${hint} (${keys})`,
   // The Patterns tab, as the desktop's
-  tabPatterns: 'Patterns',
+  tabPatterns: 'Sloper.Core.IconSet.rsIconTabPatterns',
   patternsGroup: 'Patterns in This Layout',
   addPattern: 'Add pattern…',
-  removePattern: 'Remove pattern',
-  sourceSet: 'Measurements',
+  removePattern: 'Sloper.Output.LayoutDocument.rsLayoutRemovePattern',
+  sourceSet: 'Sloper.Core.IconSet.rsIconTabMeasurements',
   chooseSet: 'Choose measurements…',
   patternSet: "Use the pattern's own",
   sourceSize: 'Size',
   noSet: 'None',
   sourceAdded: (count: number): string => `${String(count)} new copies in the tray`,
   // The Materials tab, as the desktop's; its name is the design app's tab's
-  needMaterial: 'Material',
+  needMaterial: 'Sloper.Editor.MaterialList.rsMaterialName',
   needSize: 'Size',
-  needCopies: 'Pieces',
+  needCopies: 'Sloper.Core.IconSet.rsIconMenuPieces',
   needNeeded: 'Needed',
-  needNotes: 'Notes',
+  needNotes: 'Sloper.Core.IconSet.rsIconTabNotes',
   needNothing: 'No pieces',
   needHow:
     'Every piece of the patterns is counted with its cut count, whatever is placed on the sheet. Each lies with its ' +
@@ -326,7 +396,7 @@ export const STRINGS = {
     'mirrored pair is cut from both layers at once. A sheet is cut single layer. Pieces are packed by their bounding ' +
     "boxes, 10 mm apart, so this is an estimate on the generous side. Sizes are set in the design app's Materials window.",
   // The Info tab, as the desktop's
-  tabInfo: 'Information Block',
+  tabInfo: 'Sloper.Core.IconSet.rsIconTabInfo',
   showTitleBlock: 'Show',
   everyPage: 'On every page',
   corner: 'Corner',
@@ -334,33 +404,33 @@ export const STRINGS = {
   cornerBottomLeft: 'Bottom left',
   cornerTopRight: 'Top right',
   fieldPattern: 'Pattern',
-  fieldMeasurements: 'Measurements',
+  fieldMeasurements: 'Sloper.Core.IconSet.rsIconTabMeasurements',
   fieldLayout: 'Layout name',
   fieldDate: 'Date',
   fieldCutList: 'Cut list',
-  fieldMaterials: 'Materials',
+  fieldMaterials: 'Sloper.Core.IconSet.rsIconTabMaterials',
   fieldMaterialNeeded: 'Material needed',
   // The Notes tab, as the desktop's
-  tabNotes: 'Notes',
-  addNote: 'Add note',
+  tabNotes: 'Sloper.Core.IconSet.rsIconTabNotes',
+  addNote: 'Sloper.Editor.ToolEdits.rsToolAddNote',
   chooseNote: 'Click a note on the pages to change it.',
   sheetNote: 'Sheet note',
   noteHelp:
     'Fields: {pattern.name} {measurements.name} {size} {date} {page} {pages} {cutlist} {materials} {materialneeded}',
   noteSize: 'Text size (pt)',
-  noteAlign: 'Lines',
-  noteAlignLeft: 'Left',
-  noteAlignCentre: 'Centred',
-  noteAlignRight: 'Right',
-  noteBox: 'On a white box',
-  noteFont: 'Font',
-  noteFontDefault: 'Default (sans-serif)',
-  noteBold: 'Bold',
-  noteItalic: 'Italic',
-  deleteNote: 'Delete note',
+  noteAlign: 'Sloper.Editor.PropertyRows.rsPropNoteAlign',
+  noteAlignLeft: 'Sloper.Editor.PropertyRows.rsPropNoteAlignLeft',
+  noteAlignCentre: 'Sloper.Editor.PropertyRows.rsPropNoteAlignCentre',
+  noteAlignRight: 'Sloper.Editor.PropertyRows.rsPropNoteAlignRight',
+  noteBox: 'Sloper.Editor.PropertyRows.rsPropNoteBoxCaption',
+  noteFont: 'Sloper.Editor.PropertyRows.rsPropNoteFont',
+  noteFontDefault: 'Sloper.Editor.PropertyRows.rsPropFontDefault',
+  noteBold: 'Sloper.Editor.PropertyRows.rsPropNoteBold',
+  noteItalic: 'Sloper.Editor.PropertyRows.rsPropNoteItalic',
+  deleteNote: 'Sloper.Output.LayoutDocument.rsLayoutDeleteNote',
   // The Output tab, as the desktop's
-  tabOutput: 'Output',
-  outputGroup: 'Output',
+  tabOutput: 'Sloper.Core.IconSet.rsIconTabOutput',
+  outputGroup: 'Sloper.Core.IconSet.rsIconTabOutput',
   outputTiled: 'Tiled pages',
   outputLarge: 'Large format',
   outputProjector: 'Projector',
@@ -383,9 +453,9 @@ export const STRINGS = {
   fill: 'Piece fill',
   fillNone: 'None',
   fillTint: 'Light tint',
-  fillHatch: 'Hatching',
+  fillHatch: 'Sloper.Editor.MaterialList.rsMaterialFillHatch',
   outputProfile: 'Output profile',
-  outputProfileAll: 'Everything',
+  outputProfileAll: 'Sloper.Core.OutputProfiles.rsOutputProfileAll',
   materialLimit: 'Material',
   materialAll: 'All materials',
   exportGroup: 'Print and Export',
@@ -399,11 +469,11 @@ export const STRINGS = {
     `then pages 2 to ${String(pages)}, choosing them in the print dialog.`,
   layoutPrintOneSheet: 'The one sheet, for a large format printer, a projector or a cutting machine.',
   // The Pieces tab, as the desktop's
-  tabPieces: 'Pieces',
+  tabPieces: 'Sloper.Core.IconSet.rsIconMenuPieces',
   selectedPiece: 'Selected Piece',
   turnPiece: 'Turn 90°',
   turnPieceHint: 'Turn the selected piece a quarter turn',
-  flipPiece: 'Flip',
+  flipPiece: 'Sloper.Editor.PropertyRows.rsPropFlip',
   flipPieceHint: 'Turn the selected piece over',
   unplacePiece: 'Back to tray',
   unplacePieceHint: 'Take the selected piece off the pages, back to the tray',
@@ -412,11 +482,11 @@ export const STRINGS = {
   trayHint: 'Unplaced: drag onto the pages',
   trayEmpty: 'Every piece is placed',
   trayNoPieces: 'No pieces to place',
-  cannotPlace: 'This piece has a problem in the pattern, so it cannot be placed yet',
+  cannotPlace: 'Sloper.Output.LayoutDocument.rsLayoutCannotPlace',
   placeNew: 'Place new pieces',
   placeNewHint: 'Place the pieces waiting in the tray, in rows below the others',
   placedNew: (count: number): string => `Placed ${String(count)} copies`,
-  packPieces: 'Pack pieces',
+  packPieces: 'Sloper.API.LayoutServer.rsLayoutChangePack',
   packPiecesHint: 'Arrange every piece close together, for the fewest pages or the shortest length',
   packedPages: (count: number, pages: number): string => `Packed ${String(count)} copies on ${String(pages)} pages`,
   packed: (count: number): string => `Packed ${String(count)} copies`,
@@ -443,8 +513,8 @@ export const STRINGS = {
   measureNotASet: (name: string): string => `${name} is not a measurement file (.slm)`,
   measureOpened: (name: string): string => `Opened ${name}`,
   measureOpenFailed: (name: string, reason: string): string => `Could not open ${name}: ${reason}`,
-  measureSetName: 'Name',
-  measureNotes: 'Notes',
+  measureSetName: 'Sloper.Editor.PropertyRows.rsPropName',
+  measureNotes: 'Sloper.Core.IconSet.rsIconTabNotes',
   measureShowIn: 'Show in',
   measureColumnKey: 'Key',
   measureColumnValue: 'Value',
@@ -452,7 +522,7 @@ export const STRINGS = {
   measureEmpty: 'Open a measurement file (.slm) to see its measurements',
   measureAdd: 'Add',
   measureAddHint: 'Add a measurement at the end, with its key to type',
-  measureDelete: 'Delete',
+  measureDelete: 'Sloper.Editor.SelectionEdits.rsSelectionDelete',
   measureDeleteHint: 'Delete the measurement chosen',
   measureUp: 'Up',
   measureUpHint: 'Move the measurement chosen up',
@@ -480,10 +550,10 @@ export const STRINGS = {
   catalogueAddHint: 'Add the measurement chosen to the set, with its key and description',
   catalogueRange: (min: string, max: string, unit: string): string => `Typically ${min} to ${max} ${unit}`,
   catalogueFailed: (reason: string): string => `The measurement catalogue could not be read: ${reason}`,
-  checkPattern: 'Check Against Pattern…',
-  checkPatternHint: 'Show what a pattern needs that the set does not have',
-  stopCheck: 'Stop Checking',
-  stopCheckHint: 'Close the pattern the set is being checked against',
+  checkPattern: 'Sloper.Core.IconSet.rsIconCheck',
+  checkPatternHint: 'Sloper.Core.IconSet.rsIconCheckText',
+  stopCheck: 'Sloper.Core.IconSet.rsIconStopCheck',
+  stopCheckHint: 'Sloper.Core.IconSet.rsIconStopCheckText',
   checkingPattern: (name: string): string => `Checking against ${name}`,
   missingTitle: 'Pattern Check',
   missingNone: (pattern: string): string => `${pattern} has everything it needs here`,
@@ -496,7 +566,7 @@ export const STRINGS = {
   measureAddSizeHint: 'Add a size at the end of the table',
   measureRenameSize: 'Rename size…',
   measureRenameSizeHint: 'Rename the size whose column the chosen cell is in',
-  measureDeleteSize: 'Delete size',
+  measureDeleteSize: 'Sloper.Document.MeasurementDocument.rsChangeDeleteSize',
   measureDeleteSizeHint: 'Delete the size whose column the chosen cell is in, with its values',
   measureSizeLeft: 'Size left',
   measureSizeLeftHint: 'Move the size whose column the chosen cell is in left',
@@ -506,7 +576,7 @@ export const STRINGS = {
   measureRenameSizePrompt: (size: string): string => `Rename size ${size}`,
   measureDeleteSizeQuestion: (size: string): string => `Delete size ${size} and its values?`,
   // Import… and Export…, as the desktop's
-  seamlyImport: 'Import…',
+  seamlyImport: 'Sloper.Core.IconSet.rsIconImport',
   seamlyImportHint: 'Open a Seamly2D or Valentina measurement file (.smis, .smms, .vit, .vst) as a new set',
   seamlyNotAFile: (name: string): string => `${name} is not a Seamly2D or Valentina measurement file`,
   seamlyImported: (name: string): string => `Imported ${name}`,
@@ -516,12 +586,12 @@ export const STRINGS = {
   seamlyImportCorrected: 'Had to change:',
   seamlyImportKept: 'Kept as custom keys:',
   seamlyImportTranslated: 'Renamed to our keys:',
-  seamlyExportMenu: 'Export…',
+  seamlyExportMenu: 'Sloper.Core.IconSet.rsIconExport',
   seamlyExportHint: 'Download the set as a Seamly2D or Valentina measurement file',
   seamlyExportTitle: 'Export',
   seamlyExportAbout: 'Download the set as a file Seamly2D and Valentina open.',
   seamlyExport: 'Export',
-  seamlyCancel: 'Cancel',
+  seamlyCancel: 'Sloper.Editor.DeleteChoice.rsDeleteCancel',
   seamlyClose: 'Close',
   seamlyKind: (kind: string, size: string | undefined): string =>
     ({
@@ -532,4 +602,4 @@ export const STRINGS = {
     })[kind] ?? kind,
   seamlyExportFailed: (name: string, reason: string): string => `Could not export ${name}: ${reason}`,
   seamlyExported: (name: string): string => `Exported ${name}`,
-} as const;
+};

@@ -21,7 +21,7 @@ import { PreviewCanvas } from '../ui/previewCanvas.ts';
 import { ProblemsPanel } from '../ui/problemsPanel.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
-import { STRINGS } from '../ui/strings.ts';
+import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { PUBLISH_EXAMPLES } from './examples.ts';
 import { InfoTab } from './infoTab.ts';
 import { MaterialsTab } from './materialsTab.ts';
@@ -513,11 +513,11 @@ class PublishApp {
     box.title = STRINGS.publishExamplesHint;
     box.setAttribute('aria-label', STRINGS.publishExamplesHint);
     box.add(new Option(STRINGS.examples, '', true, true));
-    for (const example of PUBLISH_EXAMPLES) {
+    for (const example of PUBLISH_EXAMPLES()) {
       box.add(new Option(example.caption, example.layout));
     }
     box.addEventListener('change', () => {
-      const example = PUBLISH_EXAMPLES.find((entry) => entry.layout === box.value);
+      const example = PUBLISH_EXAMPLES().find((entry) => entry.layout === box.value);
       box.value = '';
       if (example !== undefined) {
         this.run(this.openExample(example));
@@ -526,7 +526,7 @@ class PublishApp {
     return box;
   }
 
-  private async openExample(example: (typeof PUBLISH_EXAMPLES)[number]): Promise<void> {
+  private async openExample(example: ReturnType<typeof PUBLISH_EXAMPLES>[number]): Promise<void> {
     const generation = this.document.generation;
     const files = await Promise.all(
       [example.layout, ...example.sources].map(async (path) => {
@@ -932,6 +932,8 @@ async function main(): Promise<void> {
     new URL('./worker.js', import.meta.url),
     new URL('./engine_lib.wasm', import.meta.url),
   );
+  // Before anything shows its text
+  await loadStrings(engine);
   const tables = await engine.call('publish_tables');
   const shortcuts = new Map(
     recordsField(tables, 'shortcuts').map((record): [string, string] => [

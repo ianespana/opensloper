@@ -35,18 +35,18 @@ interface PermissionMethods {
 export const PATTERN_EXTENSION = '.sloper';
 export const MEASUREMENTS_EXTENSION = '.slm';
 export const LAYOUT_EXTENSION = '.slayout';
-const PATTERN_TYPE: PickerType = {
+const PATTERN_TYPE = (): PickerType => ({
   description: STRINGS.patternFiles,
   accept: { 'application/json': [PATTERN_EXTENSION] },
-};
-const MEASUREMENTS_TYPE: PickerType = {
+});
+const MEASUREMENTS_TYPE = (): PickerType => ({
   description: STRINGS.measurementFiles,
   accept: { 'application/json': [MEASUREMENTS_EXTENSION] },
-};
-const LAYOUT_TYPE: PickerType = {
+});
+const LAYOUT_TYPE = (): PickerType => ({
   description: STRINGS.layoutFileType,
   accept: { 'application/json': [LAYOUT_EXTENSION] },
-};
+});
 // The pickers remember the folder last used under these
 const PATTERNS_ID = 'patterns';
 const MEASUREMENTS_ID = 'measurements';
@@ -167,7 +167,7 @@ export class FileAccess {
       return await this.pickers.showOpenFilePicker({
         id: PATTERNS_ID,
         multiple: true,
-        types: [PATTERN_TYPE, MEASUREMENTS_TYPE],
+        types: [PATTERN_TYPE(), MEASUREMENTS_TYPE()],
         ...(startIn === undefined ? {} : { startIn }),
       });
     } catch (error: unknown) {
@@ -181,7 +181,7 @@ export class FileAccess {
   // A layout with its patterns and measurement files, or patterns to start
   // one, as the Publish app's Open takes them; empty when cancelled
   async openLayout(startIn: FileSystemHandle | undefined): Promise<FileSystemFileHandle[]> {
-    return this.openMany([LAYOUT_TYPE, PATTERN_TYPE, MEASUREMENTS_TYPE], startIn);
+    return this.openMany([LAYOUT_TYPE(), PATTERN_TYPE(), MEASUREMENTS_TYPE()], startIn);
   }
 
   // Patterns, or measurement files, to add to a layout; empty when cancelled
@@ -190,8 +190,8 @@ export class FileAccess {
     startIn: FileSystemHandle | undefined,
   ): Promise<FileSystemFileHandle[]> {
     return kind === 'pattern'
-      ? this.openMany([PATTERN_TYPE, MEASUREMENTS_TYPE], startIn)
-      : this.openMany([MEASUREMENTS_TYPE], startIn);
+      ? this.openMany([PATTERN_TYPE(), MEASUREMENTS_TYPE()], startIn)
+      : this.openMany([MEASUREMENTS_TYPE()], startIn);
   }
 
   private async openMany(types: PickerType[], startIn: FileSystemHandle | undefined): Promise<FileSystemFileHandle[]> {
@@ -215,7 +215,7 @@ export class FileAccess {
     try {
       const [handle] = await this.pickers.showOpenFilePicker({
         id: PATTERNS_ID,
-        types: [PATTERN_TYPE],
+        types: [PATTERN_TYPE()],
         ...(startIn === undefined ? {} : { startIn }),
       });
       return handle;
@@ -232,7 +232,7 @@ export class FileAccess {
     try {
       const [handle] = await this.pickers.showOpenFilePicker({
         id: MEASUREMENTS_ID,
-        types: [MEASUREMENTS_TYPE],
+        types: [MEASUREMENTS_TYPE()],
         ...(startIn === undefined ? {} : { startIn }),
       });
       return handle;
@@ -250,7 +250,7 @@ export class FileAccess {
     kind: 'pattern' | 'measurements' | 'layout',
     startIn: FileSystemHandle | undefined,
   ): Promise<FileSystemFileHandle | undefined> {
-    const types = { pattern: PATTERN_TYPE, measurements: MEASUREMENTS_TYPE, layout: LAYOUT_TYPE };
+    const types = { pattern: PATTERN_TYPE(), measurements: MEASUREMENTS_TYPE(), layout: LAYOUT_TYPE() };
     try {
       return await this.pickers.showSaveFilePicker({
         id: kind === 'measurements' ? MEASUREMENTS_ID : PATTERNS_ID,
