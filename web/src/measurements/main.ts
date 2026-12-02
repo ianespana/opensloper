@@ -36,6 +36,7 @@ import { MEASUREMENT_EXAMPLES } from './examples.ts';
 import { MeasurementGrid } from './measurementGrid.ts';
 import { PatternCheck } from './patternCheck.ts';
 import { ExportDialog, ReportDialog } from './seamlyDialogs.ts';
+import { announceSaved, receiveHandedFiles } from '../ui/appHandoff.ts';
 
 const PATTERN_EXTENSION = '.sloper';
 // The Seamly2D and Valentina files Import reads, as the desktop's filter
@@ -103,6 +104,9 @@ class MeasurementsApp {
   private readonly autosave: Autosave;
   private fileHandle: FileSystemFileHandle | undefined;
   private diskText: string | undefined;
+  // The link the design app handed the open set over with, passed back when
+  // it is saved so the design app takes it again; '' for a set opened here
+  private link = '';
   private fileBusy = false;
   private workKept = false;
   private readonly grid: MeasurementGrid;
@@ -417,7 +421,25 @@ class MeasurementsApp {
       console.warn('not kept for offline use', error);
     });
     this.run(this.loadCatalogue());
-    this.run(this.offerLeftOver());
+    this.run(this.openHanded());
+  }
+
+  // The set and pattern the design app handed over with Edit in Measurements
+  // App: the set opened and the pattern checked against it; else the work a
+  // closed tab left is offered
+  private async openHanded(): Promise<void> {
+    const handoff = await receiveHandedFiles();
+    const set = handoff?.files.find((each) => each.name.toLowerCase().endsWith(MEASUREMENTS_EXTENSION));
+    if (handoff === undefined || set === undefined) {
+      await this.offerLeftOver();
+      return;
+    }
+    await this.openFile(new File([set.text], set.name), set.handle);
+    this.link = handoff.link;
+    const pattern = handoff.files.find((each) => each.name.toLowerCase().endsWith(PATTERN_EXTENSION));
+    if (pattern !== undefined) {
+      await this.checkPattern(new File([pattern.text], pattern.name));
+    }
   }
 
   // Nothing depends on the catalogue, so without it the table still works
@@ -544,6 +566,7 @@ class MeasurementsApp {
       }
       const text = await file.text();
       await this.document.open(text, file.name);
+      this.link = '';
       this.fileHandle = handle;
       this.diskText = handle === undefined ? undefined : text;
       showMessage(STRINGS.measureOpened(file.name));
@@ -672,6 +695,7 @@ class MeasurementsApp {
       if (files === undefined || handle === undefined) {
         downloadText(name, text);
         await this.document.saved(text, name);
+        announceSaved({ name, text, handle: undefined, link: this.link });
         showMessage(STRINGS.downloaded(name));
         return;
       }
@@ -688,6 +712,7 @@ class MeasurementsApp {
       this.fileHandle = handle;
       this.diskText = text;
       await this.document.saved(text, handle.name);
+      announceSaved({ name: handle.name, text, handle, link: this.link });
       showMessage(STRINGS.saved(handle.name));
     } finally {
       this.fileBusy = false;

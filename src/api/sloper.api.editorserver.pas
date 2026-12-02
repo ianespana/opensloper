@@ -485,6 +485,9 @@ resourcestring
   rsEditorMeasurementColumn = 'The cell''s column';
   rsEditorMeasurementText = 'What the cell holds: a value in mm, with a point for decimals';
   rsEditorMeasurementSetReturns = '`done`, false when refused, with the `reason`; `key`, the row''s key afterwards';
+  rsEditorMeasurementsEmpty = 'File > Measurements > New Set: the text of an empty measurement file, to write and use; ' +
+    'changes nothing.';
+  rsEditorMeasurementsEmptyReturns = '`text`';
   rsEditorMeasurementsSave = 'Makes the unsaved edits to the measurement set and gives the file''s new contents back ' +
     'to be saved; nothing is written. With no set, a new one is made, which the pattern records.';
   rsEditorMeasurementsFile = 'Where the pattern records a new set, relative to the pattern''s folder with /, when it ' +
@@ -898,6 +901,7 @@ begin
     AddApiParam(Built, 'key', apText, True, rsEditorMeasurementKey);
     AddApiParam(Built, 'column', apChoice, True, rsEditorMeasurementColumn, string.Join(', ', MEASUREMENT_COLUMN_NAMES));
     AddApiParam(Built, 'text', apText, True, rsEditorMeasurementText);
+    AddApiMethod(Built, 'editor_measurements_empty', rsEditorMeasurementsEmpty, rsEditorMeasurementsEmptyReturns, True);
     AddApiMethod(Built, 'editor_measurements_save', rsEditorMeasurementsSave, rsEditorMeasurementsSaveReturns);
     AddApiParam(Built, 'file', apText, False, rsEditorMeasurementsFile);
     AddApiMethod(Built, 'editor_measurements_revert', rsEditorMeasurementsRevert, rsEditorMeasurementsRevertReturns);
@@ -1990,6 +1994,19 @@ begin
   Done := Pending.CommitCell(Document.Measurements, Key, TMeasurementColumn(ChoiceParam(Params, 'column',
     MEASUREMENT_COLUMN_NAMES)), RequireString(Params, 'text'), NewKey, Reason);
   Result := TJSONObject.Create(['done', Done, 'reason', Reason, 'key', NewKey]);
+end;
+
+// An empty set's file, as the desktop's New Set writes it (CreateMeasurementFile)
+function EmptySetToJSON: TJSONObject;
+var
+  MeasurementSet: TMeasurementSet;
+begin
+  MeasurementSet := TMeasurementSet.Create;
+  try
+    Result := TJSONObject.Create(['text', MeasurementSet.SaveToText]);
+  finally
+    FreeAndNil(MeasurementSet);
+  end;
 end;
 
 function TEditorApiServer.DoMeasurementsSave(Params: TJSONObject): TJSONData;
@@ -3667,6 +3684,7 @@ begin
     'editor_measurement_add': Result := DoMeasurementAdd;
     'editor_measurement_set': Result := DoMeasurementSet(Params);
     'editor_measurements_save': Result := DoMeasurementsSave(Params);
+    'editor_measurements_empty': Result := EmptySetToJSON;
     'editor_measurements_revert': Result := DoMeasurementsRevert;
     'editor_measurement_size': Result := DoMeasurementSize(Params);
     'editor_measurement_scale': Result := DoMeasurementScale(Params);

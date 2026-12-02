@@ -490,8 +490,8 @@ class PublishApp {
   // The pattern the design app handed over with Publish…, a layout started
   // for it; else the work a closed tab left is offered
   private async openHanded(): Promise<void> {
-    const handed = await receiveHandedFiles();
-    if (handed === undefined || handed.length === 0) {
+    const handed = (await receiveHandedFiles())?.files ?? [];
+    if (handed.length === 0) {
       await this.offerLeftOver();
       return;
     }
