@@ -216,6 +216,13 @@ export interface CommandInfo {
   icon: string;
 }
 
+export interface NewPatternInfo extends CommandInfo {
+  title: string;
+  unit: string;
+  create: string;
+  units: { name: string; caption: string }[];
+}
+
 // A View command on the selected pieces (editor_piece_view)
 export interface PieceViewInfo {
   name: string;
@@ -234,6 +241,8 @@ export interface Tables {
   suggestSeams: CommandInfo;
   // Tools > Convert Pattern Units (editor_convert_plan), with no icon
   convertUnits: CommandInfo;
+  // File > New (editor_new), with its box's texts and the units it offers
+  newPattern: NewPatternInfo;
   // Each command's keys, as undo gives Mod+Z
   shortcuts: Map<string, string>;
 }
@@ -390,6 +399,19 @@ function commandInfo(record: JsonRecord): CommandInfo {
   };
 }
 
+function newPatternInfo(record: JsonRecord): NewPatternInfo {
+  return {
+    ...commandInfo(record),
+    title: stringField(record, 'title') ?? '',
+    unit: stringField(record, 'unit') ?? '',
+    create: stringField(record, 'create') ?? '',
+    units: recordsField(record, 'units').map((unit) => ({
+      name: stringField(unit, 'name') ?? '',
+      caption: stringField(unit, 'caption') ?? '',
+    })),
+  };
+}
+
 export function parseTables(result: JsonRecord): Tables {
   return {
     tools: recordsField(result, 'tools').map((record) => ({
@@ -413,6 +435,7 @@ export function parseTables(result: JsonRecord): Tables {
     })),
     suggestSeams: commandInfo(isRecord(result.suggestSeams) ? result.suggestSeams : {}),
     convertUnits: commandInfo(isRecord(result.convertUnits) ? result.convertUnits : {}),
+    newPattern: newPatternInfo(isRecord(result.newPattern) ? result.newPattern : {}),
     pieceViews: recordsField(result, 'pieceViews').map((record) => ({
       name: stringField(record, 'name') ?? '',
       caption: stringField(record, 'caption') ?? '',

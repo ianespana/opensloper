@@ -83,6 +83,7 @@ type
     procedure TestSeamTool;
     procedure TestSuggestSeams;
     procedure TestConvertUnits;
+    procedure TestNewPattern;
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
     procedure TestInsertNode;
@@ -2004,6 +2005,35 @@ begin
   AssertEquals('one step', 'Convert pattern units', Answer.Strings['undo']);
   Call('get_object', '{"name": "A"}');
   AssertTrue('400 mm is 40 cm', Pos('40 * 2', Answer.AsJSON) > 0);
+end;
+
+// File > New in the web app: an empty pattern in the unit chosen, with no
+// history, not modified, its box's texts and units in editor_tables
+procedure TTestEditorServer.TestNewPattern;
+var
+  Generation: integer;
+  NewPattern: TJSONObject;
+begin
+  Call('editor_tables');
+  NewPattern := Answer.Objects['newPattern'];
+  AssertEquals('its icon', 'file-plus', NewPattern.Strings['icon']);
+  AssertEquals('three units', 3, NewPattern.Arrays['units'].Count);
+  AssertEquals('mm first', 'mm', NewPattern.Arrays['units'].Objects[0].Strings['name']);
+  AddSquare;
+  Call('editor_changes');
+  Generation := Answer.Integers['generation'];
+  Call('editor_new', '{"units": "cm"}');
+  AssertEquals('in cm', 'cm', Answer.Strings['units']);
+  Call('editor_scene');
+  AssertEquals('empty', 0, Answer.Arrays['points'].Count);
+  AssertEquals('no pieces', 0, Answer.Arrays['pieces'].Count);
+  AssertEquals('the unit chosen', 'cm', Answer.Strings['unit']);
+  Call('editor_changes');
+  AssertFalse('nothing to undo', Answer.Booleans['canUndo']);
+  AssertFalse('not modified', Answer.Booleans['modified']);
+  AssertTrue('another pattern', Answer.Integers['generation'] <> Generation);
+  Call('editor_new', '{"units": "yards"}');
+  AssertEquals('a bad unit is refused', RPC_INVALID_PARAMS, ErrorCode);
 end;
 
 procedure TTestEditorServer.TestImportStamp;

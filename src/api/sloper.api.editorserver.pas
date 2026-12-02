@@ -129,6 +129,7 @@ type
     function MarksParam(Params: TJSONObject): TUnitMarkArray;
     function DoConvertPlan(Params: TJSONObject): TJSONData;
     function DoConvertUnits(Params: TJSONObject): TJSONData;
+    function DoNewPattern(Params: TJSONObject): TJSONData;
     function DoAddSeams(Params: TJSONObject): TJSONData;
     function TransformPlaceParam(Params: TJSONObject): TTransformPlace;
     function DoTransformAim(Params: TJSONObject): TJSONData;
@@ -354,6 +355,13 @@ resourcestring
   rsEditorConvertUnitsTo = 'The unit to convert to';
   rsEditorConvertUnitsReturns = 'As editor_tool_click gives it, with what was done in `message`';
   rsEditorBadMark = 'Each mark needs `id`, `field`, `token` and `role`';
+  rsEditorNewPattern = 'File > New: an empty pattern in the unit given, with no file, measurements or undo history, ' +
+    'as the desktop starts one.';
+  rsEditorNewPatternUnits = 'The new pattern''s unit';
+  rsEditorNewPatternReturns = '`units`, the new pattern''s unit';
+  rsEditorNewTitle = 'New Pattern';
+  rsEditorNewUnit = 'Unit';
+  rsEditorNewCreate = 'Create';
   rsEditorTransformAim = 'What a pointer at the place does while Rotate, Mirror or Move Copy is being placed on the ' +
     'canvas; changes nothing. Rotate takes the pivot, then turns the sources'' centre to face the pointer, snapping so a ' +
     'copied point lands on the line to another point or a copied straight edge lies along another, else to whole ' +
@@ -658,7 +666,9 @@ resourcestring
     'editor_transform_aim and editor_transform_click, each with its `name`, `caption`, `hint`, `message`, what to ' +
     'click first, and `icon`; all are on the desktop''s toolbar down the left. `suggestSeams`, Tools > Suggest Seams, ' +
     'with its `caption`, `hint` and `icon`, run with editor_seam_suggestions and editor_add_seams. `convertUnits`, ' +
-    'Tools > Convert Pattern Units, with its `caption` and `hint`, run with editor_convert_plan and editor_convert_units.';
+    'Tools > Convert Pattern Units, with its `caption` and `hint`, run with editor_convert_plan and editor_convert_units. ' +
+    '`newPattern`, File > New, run with editor_new: its `caption`, `hint`, `icon`, its box''s `title`, `unit` and ' +
+    '`create` captions, and `units`, each with `name` and `caption`.';
 
 implementation
 
@@ -820,6 +830,8 @@ begin
     AddApiMethod(Built, 'editor_seam_suggestions', rsEditorSeamSuggestions, rsEditorSeamSuggestionsReturns, True);
     AddApiMethod(Built, 'editor_add_seams', rsEditorAddSeams, rsEditorAddSeamsReturns);
     AddApiParam(Built, 'seams', apList, True, rsEditorAddSeamsList);
+    AddApiMethod(Built, 'editor_new', rsEditorNewPattern, rsEditorNewPatternReturns);
+    AddApiParam(Built, 'units', apChoice, True, rsEditorNewPatternUnits, string.Join(', ', MEASURE_UNIT_NAMES));
     AddApiMethod(Built, 'editor_convert_plan', rsEditorConvertPlan, rsEditorConvertPlanReturns, True);
     AddApiParam(Built, 'marks', apList, False, rsEditorConvertMarks);
     AddApiMethod(Built, 'editor_convert_units', rsEditorConvertUnits, rsEditorConvertUnitsReturns);
@@ -3307,6 +3319,30 @@ begin
   Result := EditToJSON(ConvertUnitsStep(Document, ToUnits, Marks));
 end;
 
+function TEditorApiServer.DoNewPattern(Params: TJSONObject): TJSONData;
+var
+  NewUnits: TMeasureUnit;
+begin
+  NewUnits := TMeasureUnit(ChoiceParam(Params, 'units', MEASURE_UNIT_NAMES));
+  if Document.ChangeOpen then
+    raise EApiError.Create(RPC_REFUSED, rsEditorBusy);
+  Document.NewPattern(NewUnits);
+  Result := TJSONObject.Create(['units', MEASURE_UNIT_NAMES[NewUnits]]);
+end;
+
+// File > New's button and box: its caption, hint and icon, and the units offered
+function NewPatternToJSON: TJSONObject;
+var
+  AUnit: TMeasureUnit;
+  Units: TJSONArray;
+begin
+  Units := TJSONArray.Create;
+  for AUnit := Low(TMeasureUnit) to High(TMeasureUnit) do
+    Units.Add(TJSONObject.Create(['name', MEASURE_UNIT_NAMES[AUnit], 'caption', CONVERT_UNIT_CAPTIONS[AUnit]]));
+  Result := TJSONObject.Create(['caption', rsIconNew, 'hint', rsIconNewPatternText, 'icon', APP_ICON_NAMES[aiNew], 'title',
+    rsEditorNewTitle, 'unit', rsEditorNewUnit, 'create', rsEditorNewCreate, 'units', Units]);
+end;
+
 function TEditorApiServer.TransformPlaceParam(Params: TJSONObject): TTransformPlace;
 var
   Data: TJSONData;
@@ -3608,6 +3644,7 @@ begin
     'editor_add_seams': Result := DoAddSeams(Params);
     'editor_convert_plan': Result := DoConvertPlan(Params);
     'editor_convert_units': Result := DoConvertUnits(Params);
+    'editor_new': Result := DoNewPattern(Params);
     'editor_transform_aim': Result := DoTransformAim(Params);
     'editor_transform_click': Result := DoTransformClick(Params);
     'editor_delete': Result := DoDelete(Params);
@@ -3660,7 +3697,7 @@ begin
         'roles', RolesToJSON, 'pointTypes', PointTypesToJSON, 'selectionCommands', SelectionCommandsToJSON, 'transforms', TransformsToJSON,
         'pieceViews', PieceViewsToJSON, 'suggestSeams', TJSONObject.Create(['caption', rsIconSuggestSeams, 'hint',
         rsIconSuggestSeamsText, 'icon', APP_ICON_NAMES[aiSuggestSeams]]), 'convertUnits', TJSONObject.Create(['caption',
-        rsConvertMenu, 'hint', rsConvertHint])]);
+        rsConvertMenu, 'hint', rsConvertHint]), 'newPattern', NewPatternToJSON]);
     else
       if StartsStr(PUBLISH_PREFIX, Method) then
       begin

@@ -1424,11 +1424,33 @@ try {
     'no test sizes after replacing the measurements with an empty set',
   );
 
+  // File > New: asked before dropping the changes, then the unit, preset to
+  // the open pattern's (the example is in cm); an empty, untitled pattern
+  const dialogsBeforeNew = dialogs.length;
+  await page.keyboard.press('p');
+  await page.mouse.click(box.x + 40, box.y + 40);
+  await waitForData(page, 'undo', 'Add point');
+  await page.click('#toolbar button[title="Start a new pattern"]');
+  await page.waitForSelector('#new-units', { timeout: TIMEOUT_MS });
+  assert.deepEqual(dialogs.slice(dialogsBeforeNew), ['The pattern has changes not saved. Drop them?'], 'asked first');
+  assert.equal(
+    await page.$eval('#new-units', (select) => (select instanceof HTMLSelectElement ? select.value : '')),
+    'cm',
+    "the open pattern's unit",
+  );
+  await page.select('#new-units', 'in');
+  await page.click('.convert-buttons button.default');
+  await waitForStatus(page, 'New pattern in in');
+  assert.equal(await bodyData(page, 'undo'), '', 'no history');
+  assert.equal(await bodyData(page, 'modified'), 'false', 'not modified');
+  assert.equal(await page.title(), 'Untitled — OpenSloper', 'untitled');
+  await chooseTool(page, 'Select');
+
   assert.deepEqual(problems, [], 'no errors on the page');
   console.log(
     `Design app: opened, drew ${String(inked)} pixels; chose from the lists, added, edited and deleted a variable; added, dragged and undid a point and edited it in the Properties tab, taking a formula suggestion, as a piece (an edge's own allowance focused) and a note, its text drawn as typed; drew a line, a curve, ` +
       `dragged its handle, a rectangle, a piece, a notch, a circle and a seam; wrote a note and a callout, moved the note and the callout's tip; labelled everything; exported the draft and printed it to PDF; added, renamed and deleted a material; selected a piece in the Garment tab and exported it; chose a problem; added a hem from the Features tab; ` +
-      `edited and saved a measurement, added and reverted one and tried a test size; opened an example and saw test sizes disable with an empty set. ` +
+      `edited and saved a measurement, added and reverted one and tried a test size; opened an example and saw test sizes disable with an empty set; started a new pattern in inches. ` +
       (await status(page)),
   );
 } finally {

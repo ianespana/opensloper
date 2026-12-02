@@ -29,7 +29,7 @@ Built into `out/design`.
   - The Zoom tool zooms to a box. Zoom In, Zoom Out and True Size are on the toolbar.
   - Click or box to select; Alt+click goes through what lies in one place. A drag of a point, note, curve handle, callout tip or the selection is one undo step. The arrow keys move the selection.
 - **Every drawing tool** of the desktop's: Point, Line, Curve, Circle, Rectangle, Piece, Notch, Seam, Text and Callout.
-- **The toolbar** has Open, Measurements, Save, Save as, Undo, Redo, Fit, Examples, Print, Export SVG, Import SVG Stamp, the labels mode and rulers. The role box, the _Pieces_ box and _Change to_ sit in the Properties tab, each while it applies.
+- **The toolbar** has New, Open, Measurements, Save, Save as, Undo, Redo, Fit, Examples, Print, Export SVG, Import SVG Stamp, the labels mode and rulers. The role box, the _Pieces_ box and _Change to_ sit in the Properties tab, each while it applies.
 - **Editing** has cut, copy, paste and Delete.
 - **The side panel**, as the desktop's:
 
