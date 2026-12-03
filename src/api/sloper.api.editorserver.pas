@@ -491,6 +491,8 @@ resourcestring
   rsEditorMeasurementsEmpty = 'File > Measurements > New Set: the text of an empty measurement file, to write and use; ' +
     'changes nothing.';
   rsEditorMeasurementsEmptyReturns = '`text`';
+  rsEditorAbout = 'Help > About and User Guide: the version, and where the user guide and the source code are';
+  rsEditorAboutReturns = '`version`, `guide` (the user guide''s address) and `source` (the source code''s)';
   rsEditorMeasurementsSave = 'Makes the unsaved edits to the measurement set and gives the file''s new contents back ' +
     'to be saved; nothing is written. With no set, a new one is made, which the pattern records.';
   rsEditorMeasurementsFile = 'Where the pattern records a new set, relative to the pattern''s folder with /, when it ' +
@@ -689,7 +691,7 @@ uses
   Sloper.Editor.FeatureForms, Sloper.Editor.MaterialList, Sloper.Core.Units, base64, Sloper.Core.PatternSources, Sloper.Core.Fragment,
   Sloper.Core.VariableImport, Sloper.API.Shapes,
   Sloper.Output.DraftSVG, Sloper.Output.Layout, Sloper.Output.LayoutPDF, Sloper.Core.TypeChange, Sloper.Output.GarmentSVG,
-  Sloper.Editor.Garment, Sloper.Core.Variables, Sloper.Core.SvgImport;
+  Sloper.Editor.Garment, Sloper.Core.Variables, Sloper.Core.SvgImport, Sloper.Core.Version;
 
 const
   // How closely the line an end's grip lies on is followed, in mm
@@ -907,6 +909,7 @@ begin
     AddApiParam(Built, 'text', apText, True, rsEditorMeasurementText);
     AddApiMethod(Built, 'editor_strings', rsEditorStrings, rsEditorStringsReturns, True);
     AddApiMethod(Built, 'editor_measurements_empty', rsEditorMeasurementsEmpty, rsEditorMeasurementsEmptyReturns, True);
+    AddApiMethod(Built, 'editor_about', rsEditorAbout, rsEditorAboutReturns, True);
     AddApiMethod(Built, 'editor_measurements_save', rsEditorMeasurementsSave, rsEditorMeasurementsSaveReturns);
     AddApiParam(Built, 'file', apText, False, rsEditorMeasurementsFile);
     AddApiMethod(Built, 'editor_measurements_revert', rsEditorMeasurementsRevert, rsEditorMeasurementsRevertReturns);
@@ -3719,6 +3722,7 @@ begin
     'editor_measurement_set': Result := DoMeasurementSet(Params);
     'editor_measurements_save': Result := DoMeasurementsSave(Params);
     'editor_measurements_empty': Result := EmptySetToJSON;
+    'editor_about': Result := TJSONObject.Create(['version', APP_VERSION, 'guide', USER_GUIDE_URL, 'source', SOURCE_URL]);
     'editor_strings': Result := TJSONObject.Create(['strings', ProjectStringsToJSON]);
     'editor_measurements_revert': Result := DoMeasurementsRevert;
     'editor_measurement_size': Result := DoMeasurementSize(Params);

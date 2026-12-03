@@ -31,19 +31,10 @@ uses
 // what it does
 procedure ShowAboutDialog(AOwner: TComponent; const ATitle, ASummary: string);
 
-resourcestring
-  rsAboutTitle = 'About %s';
-  rsAboutVersion = 'Version %s';
-  rsAboutOK = 'OK';
-  rsAboutLicence = 'This program is free software: you can redistribute it and/or modify ' +
-    'it under the terms of the GNU General Public License as published by ' + 'the Free Software Foundation, either version 3 of the License, or ' +
-    '(at your option) any later version.'#10#10 + 'This program comes with ABSOLUTELY NO WARRANTY.'#10#10 +
-    'Icons from Tabler Icons (tabler.io), MIT licence.';
-
 implementation
 
 uses
-  SysUtils, Types, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Sloper.Core.Version, Sloper.UI.Spacing;
+  SysUtils, Types, Forms, Controls, Graphics, StdCtrls, ExtCtrls, Sloper.Core.Version, Sloper.Editor.Captions, Sloper.UI.Spacing;
 
 const
   // At 96 dpi; scaled to the screen

@@ -20,7 +20,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Page } from 'puppeteer-core';
 import { isRecord, recordsField, stringField } from '../src/engine/replies.ts';
-import { launchBrowser, serveApp, status, waitForData, waitForStatus, watchProblems } from './browser.ts';
+import { checkHelp, launchBrowser, serveApp, status, waitForData, waitForStatus, watchProblems } from './browser.ts';
 
 const SET = '../docs/examples/skirt-block/skirt.slm';
 const SIZE_TABLE = '../docs/examples/measurements/size-table.slm';
@@ -135,6 +135,7 @@ try {
   await page.goto(`http://127.0.0.1:${String(app.port)}/`);
   await waitForData(page, 'ready', 'true');
   assert.equal(await page.title(), 'OpenSloper Measurements');
+  await checkHelp(page, 'OpenSloper Measurements', 'measure/');
   assert.equal(await page.$('#table input[type=search]'), null, 'no search box before a set is open');
   assert.ok(
     await page.$eval('#set-name', (box) => box instanceof HTMLInputElement && box.disabled),

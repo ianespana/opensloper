@@ -86,6 +86,7 @@ type
     procedure TestNewPattern;
     procedure TestEmptySet;
     procedure TestStrings;
+    procedure TestAbout;
     procedure TestImportStamp;
     // The Delete key: refused with the reason while something uses an object
     procedure TestInsertNode;
@@ -239,7 +240,7 @@ uses
   Sloper.Core.JSON, Sloper.Core.Piece, Sloper.API.Mcp, Sloper.API.Methods, Sloper.API.MeasurementsServer, Sloper.Editor.PanelEdits,
   Sloper.Editor.PropertyRows, Sloper.Editor.FeatureForms, base64,
   Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.AppPaths, Sloper.Core.Catalogue, Sloper.Core.Geometry,
-  Sloper.Core.Measurements, Sloper.Core.IconSet, StrUtils;
+  Sloper.Core.Measurements, Sloper.Core.IconSet, Sloper.Core.Version, StrUtils;
 
 const
   TOLERANCE = 1e-6;
@@ -2066,6 +2067,16 @@ begin
   AssertEquals('by unit and name, in lower case', rsIconOpen, Strings.Strings['sloper.core.iconset.rsiconopen']);
   for Index := 0 to Strings.Count - 1 do
     AssertTrue('only the project''s own', StartsStr('sloper.', Strings.Names[Index]));
+end;
+
+// Help > About and User Guide in the web apps: the version, and the guide's
+// and the source code's addresses
+procedure TTestEditorServer.TestAbout;
+begin
+  Call('editor_about');
+  AssertEquals('the version', APP_VERSION, Answer.Strings['version']);
+  AssertEquals('the guide', USER_GUIDE_URL, Answer.Strings['guide']);
+  AssertEquals('the source', SOURCE_URL, Answer.Strings['source']);
 end;
 
 procedure TTestEditorServer.TestImportStamp;

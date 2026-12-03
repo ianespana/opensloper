@@ -594,4 +594,18 @@ export const STRINGS = {
   seamlyExportFailed: (name: string, reason: string): string =>
     fill('Sloper.API.WebText.rsSeamlyExportFailed', name, reason),
   seamlyExported: (name: string): string => fill('Sloper.API.WebText.rsSeamlyExported', name),
+  // Help, at the end of every app's toolbar
+  helpBox: 'Sloper.API.WebText.rsHelpBox',
+  helpBoxHint: 'Sloper.API.WebText.rsHelpBoxHint',
+  userGuide: 'Sloper.Core.IconSet.rsIconUserGuide',
+  userGuideHint: 'Sloper.Core.IconSet.rsIconUserGuideText',
+  aboutTitle: (app: string): string => fill('Sloper.Editor.Captions.rsAboutTitle', app),
+  aboutHint: 'Sloper.Core.IconSet.rsIconAboutText',
+  aboutVersion: (version: string): string => fill('Sloper.Editor.Captions.rsAboutVersion', version),
+  aboutLicence: 'Sloper.Editor.Captions.rsAboutLicence',
+  aboutSource: 'Sloper.API.WebText.rsAboutSource',
+  aboutOK: 'Sloper.Editor.Captions.rsAboutOK',
+  designSummary: 'Sloper.Editor.Captions.rsDesignSummary',
+  publishSummary: 'Sloper.Editor.Captions.rsPublishSummary',
+  measurementsSummary: 'Sloper.Editor.Captions.rsMeasurementsSummary',
 };

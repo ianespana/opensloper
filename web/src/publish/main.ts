@@ -21,6 +21,7 @@ import { PreviewCanvas } from '../ui/previewCanvas.ts';
 import { ProblemsPanel } from '../ui/problemsPanel.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
+import { helpBox, parseAbout } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { PUBLISH_EXAMPLES } from './examples.ts';
 import { InfoTab } from './infoTab.ts';
@@ -942,6 +943,14 @@ async function main(): Promise<void> {
     ]),
   );
   new PublishApp(engine, shortcuts).start();
+  toolbar.append(
+    helpBox(parseAbout(await engine.call('editor_about')), {
+      title: STRINGS.publishName,
+      summary: STRINGS.publishSummary,
+      logo: 'opensloper-publish.svg',
+      section: 'publish/',
+    }),
+  );
   showMessage('');
   document.body.dataset.ready = 'true';
 }

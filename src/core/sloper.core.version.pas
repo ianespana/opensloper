@@ -34,6 +34,8 @@ const
 
   // The user guide on the web, for builds without its offline copy
   USER_GUIDE_URL = 'https://docs.opensloper.com/';
+  // The source code, which the web apps' About box links to
+  SOURCE_URL = 'https://github.com/opensloper/opensloper';
 
 implementation
 

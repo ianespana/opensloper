@@ -299,6 +299,10 @@ resourcestring
   rsSeamlySmisSize = 'Seamly2D individual, size %s (.smis)';
   rsSeamlyVit = 'Valentina individual (.vit)';
   rsSeamlyVitSize = 'Valentina individual, size %s (.vit)';
+  // The Help box at the end of each web app's toolbar
+  rsHelpBox = 'Help…';
+  rsHelpBoxHint = 'The user guide, and the version and licence';
+  rsAboutSource = 'Source code on GitHub';
 
 // Every resourcestring the web apps show, in the order web/src/ui/strings.ts
 // names them; reading them here keeps them in the engine, which the linker
@@ -491,7 +495,12 @@ begin
     Sloper.API.WebText.rsSeamlyExportTitle, Sloper.API.WebText.rsSeamlyExportAbout, Sloper.API.WebText.rsSeamlyExport,
     Sloper.Editor.Captions.rsClose, Sloper.API.WebText.rsSeamlySmms, Sloper.API.WebText.rsSeamlyVst,
     Sloper.API.WebText.rsSeamlySmis, Sloper.API.WebText.rsSeamlySmisSize, Sloper.API.WebText.rsSeamlyVit,
-    Sloper.API.WebText.rsSeamlyVitSize, Sloper.API.WebText.rsSeamlyExportFailed, Sloper.API.WebText.rsSeamlyExported];
+    Sloper.API.WebText.rsSeamlyVitSize, Sloper.API.WebText.rsSeamlyExportFailed, Sloper.API.WebText.rsSeamlyExported,
+    Sloper.API.WebText.rsHelpBox, Sloper.API.WebText.rsHelpBoxHint, Sloper.Core.IconSet.rsIconUserGuide,
+    Sloper.Core.IconSet.rsIconUserGuideText, Sloper.Editor.Captions.rsAboutTitle, Sloper.Core.IconSet.rsIconAboutText,
+    Sloper.Editor.Captions.rsAboutVersion, Sloper.Editor.Captions.rsAboutLicence, Sloper.API.WebText.rsAboutSource,
+    Sloper.Editor.Captions.rsAboutOK, Sloper.Editor.Captions.rsDesignSummary, Sloper.Editor.Captions.rsPublishSummary,
+    Sloper.Editor.Captions.rsMeasurementsSummary];
 end;
 
 end.

@@ -160,6 +160,18 @@ resourcestring
   rsGroupHand = 'Hand';
   rsGroupFoot = 'Foot';
 
+  // The About box of every app, desktop and web
+  rsAboutTitle = 'About %s';
+  rsAboutVersion = 'Version %s';
+  rsAboutOK = 'OK';
+  rsAboutLicence = 'This program is free software: you can redistribute it and/or modify ' +
+    'it under the terms of the GNU General Public License as published by ' + 'the Free Software Foundation, either version 3 of the License, or ' +
+    '(at your option) any later version.'#10#10 + 'This program comes with ABSOLUTELY NO WARRANTY.'#10#10 +
+    'Icons from Tabler Icons (tabler.io), MIT licence.';
+  rsDesignSummary = 'Parametric sewing pattern drafting.';
+  rsPublishSummary = 'Pattern layouts and printing.';
+  rsMeasurementsSummary = 'Measurement sets and size tables.';
+
 implementation
 
 end.
