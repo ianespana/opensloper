@@ -343,7 +343,7 @@ A fix or feature then lands in the same place in both. Names follow TypeScript's
   - Text only the web shows is declared in `Sloper.API.WebText` beside its list, named after its `STRINGS` key (`openHint` is `rsOpenHint`), grouped as `strings.ts` groups it. A plural is two resourcestrings (`rsPiecesBoxHiddenOne`, `rsPiecesBoxHiddenMany`).
   - Only the text shown before the engine loads (Loading…, a failure to load, the app's name) and the title's mark for changes not saved stay written in TypeScript.
   - `web/tests/strings.test.ts` also checks each `fill` is given as many values as its text has placeholders.
-  - An Oxlint rule of the project's own, `opensloper/user-text` (`web/lint/userText.ts`), reports text written where it is shown instead of in `strings.ts`, as `opensloper-make.sh check` does for Pascal text outside a `resourcestring`.
+  - An Oxlint rule of the project's own, `opensloper/user-text` (`web/lint/userText.ts`), reports text written where it is shown instead of in `strings.ts`, also when it is one part of a value (joined with `+`, chosen with `? :` or `??`), as `opensloper-make.sh check` does for Pascal text outside a `resourcestring`.
 
 ### The Publish editor
 

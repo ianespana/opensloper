@@ -29,6 +29,7 @@ export function parseReply(text: string, ms: number): Reply {
   if (isRecord(error)) {
     rpcError = {
       code: typeof error.code === 'number' ? error.code : 0,
+      // oxlint-disable-next-line opensloper/user-text -- a malformed reply, as above: the engine's errors always have a message
       message: typeof error.message === 'string' ? error.message : 'unknown error',
     };
   }
