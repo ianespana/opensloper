@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import type { Page } from 'puppeteer-core';
 import {
+  assertUpdateHidden,
   launchBrowser,
   pressWithMod,
   queuePicks,
@@ -43,6 +44,7 @@ try {
   const page = await openTab();
   const problems = watchProblems(page);
   await waitForData(page, 'offline', 'true');
+  await assertUpdateHidden(page);
   const original = await readFile('../docs/examples/skirt-block/skirt.slm', 'utf8');
   await writeOpfs(page, ORIGINAL, original);
   await queuePicks(page, ORIGINAL);

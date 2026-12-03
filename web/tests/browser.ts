@@ -1,6 +1,7 @@
 // What the browser tests share: the built app (out/design) served on a free
 // port, a headless browser (CHROMIUM overrides its path), and waiting
 // for the body data the app sets for tests.
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -252,4 +253,12 @@ export async function readOpfs(page: Page, path: string): Promise<string> {
     }
     return (await (await folder.getFileHandle(name)).getFile()).text();
   }, path);
+}
+
+// The Update button is on the toolbar and out of sight while no new build
+// waits: hidden, and not shown anyway by the page's button styles
+export async function assertUpdateHidden(page: Page): Promise<void> {
+  await page.waitForSelector('#update', { timeout: TIMEOUT_MS });
+  const shown = await page.$eval('#update', (button) => button.checkVisibility());
+  assert.equal(shown, false, 'no Update button while nothing waits');
 }

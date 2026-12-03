@@ -48,6 +48,16 @@
         cursor: pointer;
         white-space: nowrap;
       }
+      /* Shown at the toolbar's end while a new version waits */
+      #update {
+        margin-left: auto;
+        color: #fff;
+        background: #2574d6;
+        border-color: #2574d6;
+      }
+      #update[hidden] {
+        display: none;
+      }
       button:hover:not(:disabled) {
         border-color: #c8c5bc;
         background: #fbfaf7;
