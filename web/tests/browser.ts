@@ -255,6 +255,14 @@ export async function readOpfs(page: Page, path: string): Promise<string> {
   }, path);
 }
 
+// The Update button is on the toolbar and out of sight while no new build
+// waits: hidden, and not shown anyway by the page's button styles
+export async function assertUpdateHidden(page: Page): Promise<void> {
+  await page.waitForSelector('#update', { timeout: TIMEOUT_MS });
+  const shown = await page.$eval('#update', (button) => button.checkVisibility());
+  assert.equal(shown, false, 'no Update button while nothing waits');
+}
+
 // Help… at the toolbar's end: About shows the app's name and the version and
 // closes with OK; User Guide opens the app's section of the guide in a new tab
 export async function checkHelp(page: Page, title: string, section: string): Promise<void> {

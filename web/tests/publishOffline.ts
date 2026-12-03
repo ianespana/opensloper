@@ -5,7 +5,16 @@
 // tab that kept it has closed: opened again, it is as it was, not saved.
 import assert from 'node:assert/strict';
 import type { Browser, Page } from 'puppeteer-core';
-import { launchBrowser, serveApp, status, TIMEOUT_MS, waitForData, waitForStatus, watchProblems } from './browser.ts';
+import {
+  assertUpdateHidden,
+  launchBrowser,
+  serveApp,
+  status,
+  TIMEOUT_MS,
+  waitForData,
+  waitForStatus,
+  watchProblems,
+} from './browser.ts';
 
 const PATTERN = '../docs/examples/skirt-block/skirt-darts.sloper';
 const MEASUREMENTS = '../docs/examples/skirt-block/skirt.slm';
@@ -34,6 +43,7 @@ try {
   await waitForData(page, 'ready', 'true');
   // The first worker takes the page over once it has kept every file
   await waitForData(page, 'offline', 'true');
+  await assertUpdateHidden(page);
   const caches = await page.evaluate(async () => globalThis.caches.keys());
   assert.ok(
     caches.some((name) => name.startsWith('opensloper-publish-')),

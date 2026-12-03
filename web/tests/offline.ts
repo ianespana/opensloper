@@ -5,7 +5,16 @@
 // work not saved, and the old build's cache goes.
 import assert from 'node:assert/strict';
 import { type Page, TargetType } from 'puppeteer-core';
-import { launchBrowser, serveApp, status, TIMEOUT_MS, waitForData, waitForStatus, watchProblems } from './browser.ts';
+import {
+  assertUpdateHidden,
+  launchBrowser,
+  serveApp,
+  status,
+  TIMEOUT_MS,
+  waitForData,
+  waitForStatus,
+  watchProblems,
+} from './browser.ts';
 
 // What a new build changes in the service worker: its version
 const NEXT_VERSION = 'nextbuild0000000';
@@ -26,6 +35,7 @@ try {
   await waitForData(page, 'ready', 'true');
   // The first worker takes the page over once it has kept every file
   await waitForData(page, 'offline', 'true');
+  await assertUpdateHidden(page);
   const [cache] = await cacheNames(page);
   assert.ok(cache?.startsWith('opensloper-design-') === true, `the build's cache: ${String(cache)}`);
   // A malformed address is left to the network, not thrown on in the worker
