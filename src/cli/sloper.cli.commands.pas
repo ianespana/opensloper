@@ -779,6 +779,9 @@ var
   Server: TMcpServer;
   Line, Reply: string;
 begin
+  // JSON-RPC uses UTF-8 even if the console or redirected pipes use another code page.
+  SetTextCodePage(Input, CP_UTF8);
+  SetTextCodePage(Output, CP_UTF8);
   if Connect then
     Server := TMcpServer.CreateFor(TApiConnection.Create)
   else
