@@ -260,6 +260,11 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - Examples opens the user guide's example patterns. They are copied from `docs/examples` into the site at build time and fetched with the measurement file each names beside it. They are our files, not users', so the site may hold them.
 - Export SVG downloads the draft as the canvas shows it, as the desktop's Export Draft SVG.
 - Print… (`PrintDialog`) asks for the paper: A4, A3 or Letter, starting at Letter where that is the usual paper. It makes the publish app's tiled print of a new layout of the pattern as it is open, unsaved edits included: the pages with their captions, overlaps and marks, and the cover with the test square, the reminder to print at 100% and the page map. Open to print shows it in the browser's PDF viewer, in a tab opened while the click counts (a blocked tab downloads it instead). Download PDF saves it. Placing pieces by hand, leaving pages out and other kinds of output are the publish app's. Printer calibration waits for preferences on the web, so it prints at exactly 100%.
+- The *Help…* box ends the toolbar of each web app, Design, Publish and Measurements, as the desktop's Help menu (`ui/help.ts`, issue #222):
+  - User Guide opens the app's section of the guide in a new tab: `design/`, `publish/` or `measure/` under the guide's address.
+  - About shows the desktop's About box: the logo, the app's name, the version, what it does, the licence, and a link to the source code.
+  - The version and both addresses come from `editor_about`; the texts are the desktop's, from `Sloper.Editor.Captions`.
+  - The box is as wide as its caption, so it fits at the end of a full toolbar.
 
 **SVG stamps.** The toolbar reads the chosen SVG file locally and passes it as text to `editor_import_stamp`. The engine uses the desktop importer and the same one-step placement edit. It centres the stamp on the selection or in the canvas, stores the paths in the pattern and returns any import warnings. Files over the importer's size limit are refused before reading.
 

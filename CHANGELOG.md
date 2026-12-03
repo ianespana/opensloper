@@ -28,6 +28,9 @@ Changed, Fixed and Removed under each version.
   buttons and keys (#222).
 - In the web Design app, clicking again where lines lie on each other selects
   the next of them, and Alt+click the next of everything there (#222).
+- Every web app has a Help… box at the end of its toolbar: User Guide opens
+  the app's part of the guide, and About shows the version and licence, as
+  the desktop's Help menu (#222).
 
 - Dragging with Ctrl held (Cmd on a Mac) moves a point, note or curve handle
   that formulas place: each formula is kept, with a number added at its end,

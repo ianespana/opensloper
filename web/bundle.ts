@@ -121,6 +121,7 @@ await copyFile('src/ui/printDialog.css', 'out/design/printDialog.css');
 await copyFile('src/ui/deleteDialog.css', 'out/design/deleteDialog.css');
 await copyFile('src/ui/seamsDialog.css', 'out/design/seamsDialog.css');
 await copyFile('src/ui/convertDialog.css', 'out/design/convertDialog.css');
+await copyFile('src/ui/help.css', 'out/design/help.css');
 await copyFile(ENGINE, 'out/design/engine_lib.wasm');
 await cp('../data/icons', 'out/design/icons', { recursive: true });
 // Patterns and measurement files, laid out as in the guide so each finds its
@@ -143,6 +144,7 @@ await bundle(['src/publish/main.ts', 'src/engine/worker.ts'], PUBLISH);
 await copyFile('src/publish/index.html', join(PUBLISH, 'index.html'));
 await copyFile('src/ui/sidePanel.css', join(PUBLISH, 'sidePanel.css'));
 await copyFile('src/ui/printDialog.css', join(PUBLISH, 'printDialog.css'));
+await copyFile('src/ui/help.css', join(PUBLISH, 'help.css'));
 await copyFile(ENGINE, join(PUBLISH, 'engine_lib.wasm'));
 await cp('../data/icons', join(PUBLISH, 'icons'), { recursive: true });
 const publishExampleFiles = new Set(PUBLISH_EXAMPLES().flatMap(({ layout, sources }) => sources.concat(layout)));
@@ -160,6 +162,7 @@ await mkdir(MEASUREMENTS, { recursive: true });
 await bundle(['src/measurements/main.ts', 'src/engine/worker.ts'], MEASUREMENTS);
 await copyFile('src/measurements/index.html', join(MEASUREMENTS, 'index.html'));
 await copyFile('src/ui/listPanel.css', join(MEASUREMENTS, 'listPanel.css'));
+await copyFile('src/ui/help.css', join(MEASUREMENTS, 'help.css'));
 await copyFile(ENGINE, join(MEASUREMENTS, 'engine_lib.wasm'));
 await cp('../data/icons', join(MEASUREMENTS, 'icons'), { recursive: true });
 // The catalogue the page gives the engine, beside it, as Ni-zav's #111 served it

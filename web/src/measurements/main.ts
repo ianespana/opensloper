@@ -29,6 +29,7 @@ import { fetchExampleFile } from '../ui/examples.ts';
 import { FileAccess, MEASUREMENTS_EXTENSION } from '../ui/fileAccess.ts';
 import { keepOffline } from '../ui/offline.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
+import { helpBox, parseAbout } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { BodyFigure } from './bodyFigure.ts';
 import { CatalogueBrowser } from './catalogueBrowser.ts';
@@ -976,6 +977,14 @@ async function main(): Promise<void> {
     ]),
   );
   new MeasurementsApp(engine, shortcuts).start();
+  toolbar.append(
+    helpBox(parseAbout(await engine.call('editor_about')), {
+      title: STRINGS.measureApp,
+      summary: STRINGS.measurementsSummary,
+      logo: 'opensloper-measure.svg',
+      section: 'measure/',
+    }),
+  );
   showMessage('');
   document.body.dataset.ready = 'true';
 }
