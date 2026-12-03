@@ -73,6 +73,10 @@ type
     procedure TestMultiSizeReportsHeights;
     procedure TestRefusals;
     procedure TestBrokenFile;
+    // A document type could name other files to read or expand entities
+    // without end; measurement files never have one, so it is refused
+    procedure TestExternalEntityRefused;
+    procedure TestEntityExpansionRefused;
     procedure TestFailureLeavesSetEmpty;
     procedure TestNewerIsNoted;
     procedure TestFileNameBecomesName;
@@ -402,6 +406,39 @@ var
 begin
   AssertFalse(ImportSeamly('<smis><version>', FCatalogue, FSet, FReport, Err));
   AssertTrue(Err, Pos('could not be read', Err) > 0);
+end;
+
+procedure TTestSeamlyFormat.TestExternalEntityRefused;
+const
+  SECRET = 'not for the measurements';
+var
+  Err, Path, Url: string;
+begin
+  Path := ConcatPaths([FFolder, 'secret.txt']);
+  AssertTrue(Err, WriteTextFile(Path, SECRET, Err));
+  Url := StringReplace(Path, '\', '/', [rfReplaceAll]);
+  if Copy(Url, 1, 1) <> '/' then
+    Url := '/' + Url;
+  Url := 'file://' + Url;
+  AssertFalse('the file loads', ImportSeamly('<?xml version="1.0"?><!DOCTYPE smis [<!ENTITY x SYSTEM "' + Url + '">]>' +
+    '<smis><version>0.3.4</version><notes>&x;</notes><unit>mm</unit><personal><given-name>&x;</given-name></personal>' +
+    '<body-measurements><m name="waist_circ" value="1"/></body-measurements></smis>', FCatalogue, FSet, FReport, Err));
+  AssertTrue(Err, Pos('could not be read', Err) > 0);
+  AssertEquals('the message names no file text', 0, Pos(SECRET, Err));
+  AssertEquals(0, Pos(SECRET, FSet.Name));
+  AssertEquals(0, Pos(SECRET, FSet.Notes));
+end;
+
+procedure TTestSeamlyFormat.TestEntityExpansionRefused;
+var
+  Err: string;
+begin
+  AssertFalse('the file loads', ImportSeamly('<?xml version="1.0"?><!DOCTYPE smis [<!ENTITY a "aaaaaaaaaa">' +
+    '<!ENTITY b "&a;&a;&a;&a;&a;&a;&a;&a;&a;&a;"><!ENTITY c "&b;&b;&b;&b;&b;&b;&b;&b;&b;&b;">]>' +
+    '<smis><version>0.3.4</version><notes>&c;</notes><unit>mm</unit>' +
+    '<body-measurements><m name="waist_circ" value="1"/></body-measurements></smis>', FCatalogue, FSet, FReport, Err));
+  AssertTrue(Err, Pos('could not be read', Err) > 0);
+  AssertEquals(0, FSet.Count);
 end;
 
 procedure TTestSeamlyFormat.TestFailureLeavesSetEmpty;

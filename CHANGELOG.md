@@ -86,6 +86,8 @@ Changed, Fixed and Removed under each version.
 - A point along an edge dragged to the edge's end no longer rounds past it and
   becomes invalid (#238).
 - Ctrl+Plus zooms in the web Publish app on keyboards that type + with Shift.
+- A Seamly2D or Valentina measurement file with a document type is refused,
+  as those apps never write one (#90).
 
 ## 0.10.0
 
