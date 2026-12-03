@@ -13,6 +13,11 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+### Fixed
+
+- The Windows CLI includes relocation data so it can start under Windows
+  sandbox policies that require image relocation.
+
 ## 0.11.0 — 2026-12-03
 
 ### Added

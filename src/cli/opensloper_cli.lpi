@@ -54,6 +54,9 @@
         <DebugInfoType Value="dsDwarf3"/>
       </Debugging>
     </Linking>
+    <!-- Windows sandbox policies can require executable relocation data. -->
+    <Conditionals Value="if (TargetOS = &apos;win32&apos;) or (TargetOS = &apos;win64&apos;) then
+  CustomOptions += &apos; -WR&apos;;"/>
     <Other>
       <CustomOptions Value="-FcUTF8"/>
     </Other>
