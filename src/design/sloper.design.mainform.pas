@@ -441,7 +441,6 @@ resourcestring
   rsHintKey = '%s (%s)';
   rsMenuHelp = '&Help';
   rsMenuHelpAbout = '&About OpenSloper';
-  rsAboutSummary = 'Parametric sewing pattern drafting.';
   rsTitle = '%s%s - %s';
   rsPatternFilter = 'OpenSloper patterns (*.sloper)|*.sloper|All files|%s';
   rsMeasurementFilter = 'Measurement sets (*.slm)|*.slm|All files|%s';
@@ -2313,7 +2312,7 @@ end;
 
 procedure TMainForm.MenuHelpAboutClick(Sender: TObject);
 begin
-  ShowAboutDialog(Self, APP_NAME, rsAboutSummary);
+  ShowAboutDialog(Self, APP_NAME, rsDesignSummary);
 end;
 
 procedure TMainForm.MenuHelpUserGuideClick(Sender: TObject);

@@ -187,7 +187,6 @@ resourcestring
   rsMenuPreferences = 'Pre&ferences...';
   rsMenuHelp = '&Help';
   rsMenuAbout = '&About %s';
-  rsAboutSummary = 'Measurement sets and size tables.';
   rsName = 'Name';
   rsNotes = 'Notes';
   rsDelete = 'Delete';
@@ -1605,7 +1604,7 @@ end;
 
 procedure TMeasurementsForm.AboutClick(Sender: TObject);
 begin
-  ShowAboutDialog(Self, rsMeasurementsTitle, rsAboutSummary);
+  ShowAboutDialog(Self, rsMeasurementsTitle, rsMeasurementsSummary);
 end;
 
 procedure TMeasurementsForm.UserGuideClick(Sender: TObject);

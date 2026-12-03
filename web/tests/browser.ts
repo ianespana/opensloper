@@ -1,6 +1,7 @@
 // What the browser tests share: the built app (out/design) served on a free
 // port, a headless browser (CHROMIUM overrides its path), and waiting
 // for the body data the app sets for tests.
+import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -252,4 +253,39 @@ export async function readOpfs(page: Page, path: string): Promise<string> {
     }
     return (await (await folder.getFileHandle(name)).getFile()).text();
   }, path);
+}
+
+// Help… at the toolbar's end: About shows the app's name and the version and
+// closes with OK; User Guide opens the app's section of the guide in a new tab
+export async function checkHelp(page: Page, title: string, section: string): Promise<void> {
+  await page.select('#help-box', 'about');
+  await page.waitForSelector('dialog.about-dialog[open]', { timeout: TIMEOUT_MS });
+  assert.equal(
+    await page.$eval('dialog.about-dialog h2', (heading) => heading.textContent),
+    title,
+    'About names the app',
+  );
+  const version = await page.$eval('.about-version', (line) => line.textContent);
+  assert.match(version, /^Version \d+\.\d+\.\d+/, 'About gives the version');
+  const source = await page.$eval('.about-source', (link) => link instanceof HTMLAnchorElement && link.href);
+  assert.equal(source, 'https://github.com/opensloper/opensloper', 'About links to the source');
+  await page.click('.about-buttons button');
+  await page.waitForFunction(() => document.querySelector('dialog.about-dialog') === null, { timeout: TIMEOUT_MS });
+  assert.equal(
+    await page.$eval('#help-box', (box) => box instanceof HTMLSelectElement && box.value),
+    '',
+    'back to Help…',
+  );
+  // Where the guide opens, kept in body data in place of a new tab, once:
+  // later steps open tabs of their own
+  await page.evaluate(() => {
+    const original = window.open.bind(window);
+    window.open = (address?: string | URL): null => {
+      document.body.dataset.opened = String(address);
+      window.open = original;
+      return null;
+    };
+  });
+  await page.select('#help-box', 'guide');
+  await waitForData(page, 'opened', `https://docs.opensloper.com/${section}`);
 }

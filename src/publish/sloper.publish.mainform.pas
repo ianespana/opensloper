@@ -198,7 +198,6 @@ resourcestring
   rsMenuPreferences = 'Pre&ferences...';
   rsMenuHelp = '&Help';
   rsMenuAbout = '&About %s';
-  rsAboutSummary = 'Pattern layouts and printing.';
   rsMenuView = '&View';
   rsMenuFit = '&Fit Pages';
   rsMenuZoomIn = 'Zoom &In';
@@ -1713,7 +1712,7 @@ end;
 
 procedure TPublishForm.AboutClick(Sender: TObject);
 begin
-  ShowAboutDialog(Self, rsPublishTitle, rsAboutSummary);
+  ShowAboutDialog(Self, rsPublishTitle, rsPublishSummary);
 end;
 
 procedure TPublishForm.UserGuideClick(Sender: TObject);

@@ -39,6 +39,7 @@ import { listenForSaved, newLink, openAppWith, type HandedFile, type SavedSet } 
 import { CanvasRulers } from '../ui/ruler.ts';
 import { matchesShortcut, parseShortcut, shortcutText } from '../ui/shortcuts.ts';
 import { SideTabs } from '../ui/sideTabs.ts';
+import { helpBox, parseAbout } from '../ui/help.ts';
 import { loadStrings, STRINGS } from '../ui/strings.ts';
 import { VariablesPanel } from '../ui/variablesPanel.ts';
 
@@ -1795,6 +1796,14 @@ async function main(): Promise<void> {
   await loadStrings(engine);
   const app = new DesignApp(engine, parseTables(await engine.call('editor_tables')));
   await app.start();
+  toolbar.append(
+    helpBox(parseAbout(await engine.call('editor_about')), {
+      title: STRINGS.appName,
+      summary: STRINGS.designSummary,
+      logo: 'opensloper-design.svg',
+      section: 'design/',
+    }),
+  );
   document.body.dataset.ready = 'true';
 }
 
