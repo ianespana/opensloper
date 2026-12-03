@@ -88,6 +88,8 @@ Changed, Fixed and Removed under each version.
 - Ctrl+Plus zooms in the web Publish app on keyboards that type + with Shift.
 - A Seamly2D or Valentina measurement file with a document type is refused,
   as those apps never write one (#90).
+- A web app's service worker no longer fails on a malformed address; the
+  request goes to the network (#90).
 
 ## 0.10.0
 

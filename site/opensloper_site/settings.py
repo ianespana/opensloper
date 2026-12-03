@@ -1,7 +1,9 @@
 """Settings for the opensloper.com site.
 
-Development needs nothing set. In production the environment gives
-DJANGO_SECRET_KEY and sets DJANGO_DEBUG=0 (see deploy/opensloper-site.env.example).
+Debug pages are off unless DJANGO_DEBUG=1, which opensloper-make.sh site sets
+while developing. In production the environment gives DJANGO_SECRET_KEY (see
+deploy/opensloper-site.env.example), so a missing environment file stops the
+site rather than showing debug pages.
 The site keeps no data, so there is no database: no accounts yet, and no
 patterns or measurements ever (the web apps keep those on the user's machine).
 """
@@ -10,7 +12,7 @@ from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-DEBUG = os.environ.get("DJANGO_DEBUG", "1") == "1"
+DEBUG = os.environ.get("DJANGO_DEBUG", "0") == "1"
 
 SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY", "")
 if not SECRET_KEY:

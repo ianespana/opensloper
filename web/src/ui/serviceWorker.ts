@@ -30,7 +30,13 @@ function fileOf(request: Request): string | undefined {
   if (request.method !== 'GET' || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname)) {
     return undefined;
   }
-  const path = decodeURIComponent(url.pathname.slice(scope.pathname.length));
+  let path: string;
+  try {
+    path = decodeURIComponent(url.pathname.slice(scope.pathname.length));
+  } catch {
+    // A malformed escape names none of the app's files
+    return undefined;
+  }
   if (request.mode === 'navigate' && (path === '' || path === PAGE)) {
     return PAGE;
   }

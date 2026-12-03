@@ -321,6 +321,8 @@ cmd_site() {
   done
   [ -d venv ] || python3 -m venv venv
   ./venv/bin/python -c "import django" 2>/dev/null || ./venv/bin/pip install -r site/requirements.txt
+  # Developing: debug pages, a development key, and Django serving the apps
+  export DJANGO_DEBUG=1
   ./venv/bin/python site/manage.py import_opensloper . || exit 1
   ./venv/bin/python site/manage.py check || exit 1
   ./venv/bin/python site/manage.py test pages || exit 1
