@@ -31,6 +31,17 @@ Changed, Fixed and Removed under each version.
 - Every web app has a Help… box at the end of its toolbar: User Guide opens
   the app's part of the guide, and About shows the version and licence, as
   the desktop's Help menu (#222).
+- The web Design app has New, which asks for the new pattern's unit, and
+  Convert Pattern Units… and Suggest Seams… in its Tools box, as the desktop's
+  (#222).
+- The web Design app's Publish… button opens the pattern as it stands, unsaved
+  edits too, in the Publish app. Its Measurements… box opens a set, starts a
+  new one the pattern uses at once, or edits it in the Measurements app
+  (#222).
+- The web Design app's Properties tab has Draw as, Pieces and Change to rows,
+  shown where they apply (#253).
+- The web Design app's tools and commands are one list down the left, going on
+  in a second column when the window is short (#254).
 
 - Dragging with Ctrl held (Cmd on a Mac) moves a point, note or curve handle
   that formulas place: each formula is kept, with a number added at its end,

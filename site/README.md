@@ -34,8 +34,8 @@ Django serves the app and the static files; in production Apache does.
 The screenshots in `pages/static/pages/images/` are 1280x800 WebP:
 
 - `web-design`, the hero: the web Design app in headless Chromium with the
-  bodice block example opened from the Examples box, point SB chosen in the
-  Objects tab, then the Properties tab shown.
+  bodice block example opened from the Examples box, point H (the back
+  shoulder) chosen in the Objects tab, then the Properties tab shown.
 - `web-publish`, in the browser section: the web Publish app in headless
   Chromium at 1280x800, with `docs/examples/circle-skirt/circle-skirt.sloper`
   and `docs/examples/measurements/size-table.slm` opened together, then
