@@ -622,6 +622,8 @@ end;
 
 function ImportSeamly(const Text: string; Catalogue: TCatalogue; Measurements: TMeasurementSet; out Report: TImportReport; out ErrorMessage: string): boolean;
 var
+  Parser: TDOMParser;
+  Source: TXMLInputSource;
   Stream: TStringStream;
   Document: TXMLDocument;
   SavedMask: TFPUExceptionMask;
@@ -630,13 +632,20 @@ begin
   Report := Default(TImportReport);
   ErrorMessage := '';
   Measurements.Clear;
+  Parser := nil;
+  Source := nil;
   Document := nil;
   Stream := TStringStream.Create(Text);
   SavedMask := GetExceptionMask;
   SetExceptionMask(SavedMask + [exInvalidOp, exDenormalized, exZeroDivide, exOverflow, exUnderflow, exPrecision]);
   try
     try
-      ReadXMLFile(Document, Stream);
+      Parser := TDOMParser.Create;
+      // Seamly2D and Valentina write no document type. Refusing one keeps
+      // external entities (other files read in) and entity expansion out.
+      Parser.Options.DisallowDoctype := True;
+      Source := TXMLInputSource.Create(Stream);
+      Parser.Parse(Source, Document);
       Result := ReadRoot(Document.DocumentElement, Catalogue, Measurements, Report, ErrorMessage);
     except
       on Failure: EXMLReadError do
@@ -653,6 +662,8 @@ begin
     ClearExceptions(False);
     SetExceptionMask(SavedMask);
     FreeAndNil(Document);
+    FreeAndNil(Source);
+    FreeAndNil(Parser);
     FreeAndNil(Stream);
   end;
 end;
