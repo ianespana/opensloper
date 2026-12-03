@@ -4,7 +4,7 @@
 // server is back, waits until the Update button reloads into it, keeping the
 // work not saved, and the old build's cache goes.
 import assert from 'node:assert/strict';
-import type { Page } from 'puppeteer-core';
+import { type Page, TargetType } from 'puppeteer-core';
 import { launchBrowser, serveApp, status, TIMEOUT_MS, waitForData, waitForStatus, watchProblems } from './browser.ts';
 
 // What a new build changes in the service worker: its version
@@ -28,6 +28,20 @@ try {
   await waitForData(page, 'offline', 'true');
   const [cache] = await cacheNames(page);
   assert.ok(cache?.startsWith('opensloper-design-') === true, `the build's cache: ${String(cache)}`);
+  // A malformed address is left to the network, not thrown on in the worker
+  const workerTarget = await browser.waitForTarget((target) => target.type() === TargetType.SERVICE_WORKER, {
+    timeout: TIMEOUT_MS,
+  });
+  const workerSession = await workerTarget.createCDPSession();
+  const workerErrors: string[] = [];
+  workerSession.on('Runtime.exceptionThrown', (event) => {
+    workerErrors.push(event.exceptionDetails.exception?.description ?? event.exceptionDetails.text);
+  });
+  await workerSession.send('Runtime.enable');
+  const badStatus = await page.evaluate(async () => (await fetch('%E0')).status);
+  assert.equal(badStatus, 404, 'a malformed address is not found');
+  assert.deepEqual(workerErrors, [], 'no errors in the worker');
+  await workerSession.detach();
   const manifest = await page.$eval('link[rel="manifest"]', (link) => link.href);
   assert.ok(manifest.endsWith('manifest.webmanifest'), 'a manifest to install it by');
 
@@ -63,6 +77,10 @@ try {
     'up to date',
   );
 
+  // The page notes the malformed address's 404, the one error expected
+  const notFound = problems.findIndex((problem) => problem.includes('status of 404'));
+  assert.ok(notFound >= 0, 'the malformed address noted');
+  problems.splice(notFound, 1);
   assert.deepEqual(problems, [], 'no errors on the page');
   console.log(
     'Offline: kept the app, loaded it and opened an example with no server; a new build waited until Update ' +

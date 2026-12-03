@@ -28,6 +28,8 @@ drawings and version from the checkout, and `web/out/design`,
 checkout's history, so a version bump on `development` does not show until
 its release is tagged; without git it is `APP_VERSION`. Run it again after any of those change. While developing,
 Django serves the app and the static files; in production Apache does.
+`site` sets `DJANGO_DEBUG=1` for this; without it debug pages are off and
+`DJANGO_SECRET_KEY` must be set.
 
 The screenshots in `pages/static/pages/images/` are 1280x800 WebP:
 

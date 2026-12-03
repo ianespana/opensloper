@@ -1,9 +1,13 @@
 """The site's pages, after import_opensloper (opensloper-make.sh site runs both)."""
+import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
 from django.test import SimpleTestCase
+
+from django.conf import settings
 
 from .context import version
 from .management.commands.import_opensloper import release_version
@@ -69,3 +73,34 @@ class PagesTest(SimpleTestCase):
         self.assertContains(sitemap, "https://www.opensloper.com/publish/")
         self.assertContains(sitemap, "https://www.opensloper.com/measurements/")
         self.assertEqual(self.client.get("/favicon.svg")["Content-Type"], "image/svg+xml")
+
+
+class SettingsTest(SimpleTestCase):
+    """The settings as a server would load them, in a fresh interpreter."""
+
+    def load(self, **environment):
+        names = ("DJANGO_DEBUG", "DJANGO_SECRET_KEY", "DJANGO_ALLOWED_HOSTS")
+        env = {name: value for name, value in os.environ.items() if name not in names}
+        env.update(environment)
+        return subprocess.run(
+            [sys.executable, "-c", "import opensloper_site.settings as s; print(s.DEBUG)"],
+            cwd=settings.BASE_DIR,
+            env=env,
+            capture_output=True,
+            text=True,
+        )
+
+    def test_debug_is_off_unless_set(self):
+        run = self.load(DJANGO_SECRET_KEY="test-key")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.strip(), "False")
+
+    def test_no_key_and_no_debug_stops(self):
+        run = self.load()
+        self.assertNotEqual(run.returncode, 0)
+        self.assertIn("DJANGO_SECRET_KEY must be set", run.stderr)
+
+    def test_debug_when_set(self):
+        run = self.load(DJANGO_DEBUG="1")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(run.stdout.strip(), "True")

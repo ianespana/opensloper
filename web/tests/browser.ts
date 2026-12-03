@@ -36,7 +36,16 @@ export interface ServeOptions {
 export async function serveApp(options: ServeOptions = {}): Promise<{ port: number; close: () => void }> {
   const root = options.root ?? 'out/design';
   const server = createServer((request, response) => {
-    const path = normalize(join(root, decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname)));
+    let address: string;
+    try {
+      address = decodeURIComponent(new URL(request.url ?? '/', 'http://x').pathname);
+    } catch {
+      // A malformed escape, which no file has
+      response.writeHead(404);
+      response.end();
+      return;
+    }
+    const path = normalize(join(root, address));
     const file = path.endsWith('/') || path === root ? join(path, 'index.html') : path;
     readFile(file)
       .then((data) => {

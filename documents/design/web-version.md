@@ -559,3 +559,8 @@ To be checked with a lawyer before the service is sold.
 - no database yet;
 - `manage.py import_opensloper`, which copies the built app and the site's pictures and version from the checkout;
 - Django under gunicorn behind the ISPConfig server's Apache, which serves the app and the static files itself.
+- Apache sends the apps' security headers, as Django's middleware never sees them:
+  - a Content Security Policy that allows only the apps' own files, Wasm, inline styles, and `blob:` and `data:` pictures;
+  - no framing by other sites (`frame-ancestors 'none'`);
+  - `nosniff`, a referrer policy and HSTS.
+- Debug pages are off unless `DJANGO_DEBUG=1`, which only `opensloper-make.sh site` sets.
