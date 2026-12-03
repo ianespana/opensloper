@@ -50,6 +50,16 @@ function placeholders(template: string): number {
   return count;
 }
 
+// The specifiers in Template that format() cannot fill as Pascal's Format
+// would: %f (format gives significant figures, not decimals), a width (%2d,
+// %-8s), a precision of 0, or a kind it does not know. %% and the forms
+// format() handles are left out.
+function unsupported(template: string): string[] {
+  return [...template.matchAll(/%[^a-zA-Z%]*[a-zA-Z%]?/g)]
+    .map((match) => match[0])
+    .filter((spec) => !/^%(?:%|(?:\d+:)?(?:[sd]|(?:\.[1-9]\d*)?g))$/.test(spec));
+}
+
 const SERVE_WASM = new URL('../engine/out/engine_serve.wasm', import.meta.url);
 
 void test('%s and %d in turn', () => {
@@ -67,6 +77,15 @@ void test('by index, to a precision, and a percent sign', () => {
 
 void test('a missing argument leaves its specifier', () => {
   assert.equal(format('%s and %s', ['one']), 'one and %s');
+});
+
+void test('the specifiers format() cannot fill are found', () => {
+  assert.deepEqual(unsupported('%s, %d, %1:s, %0:d, %g, %.4g and 100%%'), []);
+  assert.deepEqual(unsupported('%.2f mm'), ['%.2f']);
+  assert.deepEqual(unsupported('%f'), ['%f']);
+  assert.deepEqual(unsupported('%2d of %-8s'), ['%2d', '%-8s']);
+  assert.deepEqual(unsupported('%.0g'), ['%.0g']);
+  assert.deepEqual(unsupported('%x and a lone % at the end %'), ['%x', '% a', '%']);
 });
 
 void test('a name the engine has not given stays as it is', () => {
@@ -100,6 +119,12 @@ void test('every resourcestring strings.ts names is in the engine', { skip: !exi
       return wanted === args ? [] : [`${name}: ${String(args)} given, ${String(wanted)} wanted`];
     });
     assert.deepEqual(mismatched, [], 'templates given the wrong number of values');
+    // Each template only uses what format() fills as Pascal's Format does
+    const unfillable = fillCalls(source).flatMap(({ name }) => {
+      const specs = unsupported(text.get(name.toLowerCase()) ?? '');
+      return specs.length === 0 ? [] : [`${name}: ${specs.join(' ')}`];
+    });
+    assert.deepEqual(unfillable, [], 'templates with specifiers format() cannot fill');
   } finally {
     rmSync(folder, { recursive: true });
   }
