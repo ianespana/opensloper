@@ -184,6 +184,8 @@ begin
   AssertEquals('the selected edge', FAB, ContextClickedKey(Pattern, [FA, FAB], [FAB]));
   AssertEquals('as a click picks', FA, ContextClickedKey(Pattern, [FA, FAB], []));
   AssertEquals('nothing there', '', ContextClickedKey(Pattern, [], [FAB]));
+  AssertEquals('a point on a selected piece', FA, ContextClickedKey(Pattern, [FA, FAB, FPiece], [FPiece]));
+  AssertEquals('inside a selected piece', FPiece, ContextClickedKey(Pattern, [FPiece], [FPiece]));
 end;
 
 procedure TTestContextMenu.TestRightClickOnNothingKeepsSelection;

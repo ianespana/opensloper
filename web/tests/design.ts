@@ -665,6 +665,44 @@ try {
   await page.mouse.click(at.x, at.y);
   await waitForData(page, 'selection', added);
 
+  // A right-click selects the object under it and shows the commands that fit
+  // it; Escape closes the menu and keeps the selection, and a command chosen
+  // runs as from the toolbar
+  const menuShown = async (): Promise<string[]> => {
+    await page.waitForSelector('.context-menu', { timeout: TIMEOUT_MS });
+    return page.$$eval('.context-menu > li > button', (buttons) => buttons.map((button) => button.textContent));
+  };
+  const menuGone = async (): Promise<void> => {
+    await page.waitForFunction(() => document.querySelector('.context-menu') === null, { timeout: TIMEOUT_MS });
+  };
+  await page.keyboard.press('Escape');
+  await waitForData(page, 'selection', '');
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await waitForData(page, 'selection', added);
+  const offered = await menuShown();
+  assert.ok(offered.includes('Delete'), `Delete offered: ${offered.join(', ')}`);
+  assert.ok(!offered.includes('Paste'), 'no paste on an object');
+  await page.keyboard.press('Escape');
+  await menuGone();
+  assert.equal(await bodyData(page, 'selection'), added, 'Escape keeps the selection');
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await menuShown();
+  await page.$$eval('.context-menu > li > button', (buttons) => {
+    buttons.find((button) => button.textContent === 'Delete')?.click();
+  });
+  await menuGone();
+  await waitForData(page, 'undo', 'Delete');
+  await pressWithMod(page, 'z');
+  await waitForData(page, 'undo', 'Add point');
+  // A click elsewhere closes it, running nothing
+  await page.mouse.click(at.x, at.y, { button: 'right' });
+  await menuShown();
+  await page.mouse.click(at.x + 200, at.y + 200);
+  await menuGone();
+  assert.equal(await bodyData(page, 'undo'), 'Add point', 'nothing run');
+  await page.mouse.click(at.x, at.y);
+  await waitForData(page, 'selection', added);
+
   // The arrow keys move the selection, a run of them as one undo step; focus in
   // the list beside the canvas goes when the canvas is clicked
   await page.focus('.list-panel:not([hidden]) .list-scroller');

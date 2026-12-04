@@ -60,6 +60,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_scene` | Everything to draw, in drawing order: the pattern's unit (which the rulers and grid count in); pieces with their grainline, fold, marking and notch strokes, label and chevrons; edges; seams with their sides; notes ready to draw; markers and points. Each with its state, lock, dimming and copies, and the slots of edges lying on others. A note comes with its lines (fields filled in), size, line height, font, box, frame and leader |
 | `editor_tables` | Tools, commands with icons and menus, shortcuts, roles and point types |
 | `editor_snap` | The snap for a place |
+| `editor_context_menu` | The canvas's right-click menu at a place (`BuildContextMenu` in `Sloper.Editor.ContextMenu`): the selection it acts on, which the canvas selects; its commands, each named as the method that runs it takes it, with caption, icon and group; and Select Here and Connected, each object with its caption |
 | `editor_objects_at` | The objects at a place. Given the selection, also the selected callout's tip and curve's handle there, which lie over everything. For a `click` (first, again in the same place, or all), also what it selects, through the desktop's `ClickedKey` |
 | `editor_objects_in_box` | The objects in a box |
 | `editor_bounds` | The box round objects, to reveal or zoom to a selection |
@@ -228,6 +229,7 @@ The design app's page is built (`web/`, see its README). The TypeScript is one n
 - Piece fills: tints and hatching of the piece's own colour or its material's, as the desktop's, from the look the scene gives each piece. The Piece Fills button hides and shows them, and Export SVG leaves them out while hidden.
 - The Zoom tool: a box, a click or a Shift+click. Zoom In, Zoom Out and True Size, by button and key. A browser tab may keep Ctrl+1, and True Size goes by the browser's 96 pixels an inch.
 - A click again in the same place goes on to the next edge there, and Alt+click to the next of everything there. The status bar says which it is of how many.
+- The right-click menu, as the desktop's (`ui/contextMenu.ts`, from `editor_context_menu`), with the Select tool: the commands that fit, Change Point To, Select Here and Connected. Its submenus open on hover or a click. With a drawing tool, a right-click stops it, as on the desktop.
 - Problem halos: a faint red halo under each object the Problems tab lists, as the desktop's, under the hover and selection paint. The Problem Marks button hides and shows them.
 - The Annotations button hides and shows the notes. It is kept in the pattern's view, as on the desktop (`editor_show_annotations`), and follows the scene's `annotations`. The other two buttons last for the session until the web has preferences.
 - Notes are drawn in the browser's sans-serif, as the desktop canvas uses the system's font. Their boxes come from the engine, which in Wasm has no font files and estimates text widths, so a box may be a little wider or narrower than its text.

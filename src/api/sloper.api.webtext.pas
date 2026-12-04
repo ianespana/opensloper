@@ -313,7 +313,7 @@ implementation
 
 uses
   Sloper.API.LayoutServer, Sloper.Core.IconSet, Sloper.Core.OutputProfiles, Sloper.Core.Shortcuts,
-  Sloper.Core.SvgImport, Sloper.Document.MeasurementDocument, Sloper.Editor.Captions, Sloper.Editor.DeleteChoice,
+  Sloper.Core.SvgImport, Sloper.Document.MeasurementDocument, Sloper.Editor.Captions, Sloper.Editor.ContextMenu, Sloper.Editor.DeleteChoice,
   Sloper.Editor.MaterialList, Sloper.Editor.ObjectList, Sloper.Editor.PropertyRows, Sloper.Editor.SelectionEdits,
   Sloper.Editor.SuggestionGrade, Sloper.Editor.ToolEdits, Sloper.Output.DraftPNG, Sloper.Output.LayoutDocument;
 
@@ -358,6 +358,8 @@ begin
     Sloper.API.WebText.rsPiecesBoxHint, Sloper.API.WebText.rsPiecesBoxHiddenOne,
     Sloper.API.WebText.rsPiecesBoxHiddenMany, Sloper.API.WebText.rsPiecesBoxIsolated, Sloper.API.WebText.rsToolsBox,
     Sloper.API.WebText.rsToolsBoxHint, Sloper.API.WebText.rsChangePointTo, Sloper.API.WebText.rsChangePointHint,
+    Sloper.Editor.ContextMenu.rsContextSelectHere, Sloper.Editor.ContextMenu.rsContextConnected,
+    Sloper.Editor.ContextMenu.rsContextChangeTo,
     Sloper.API.WebText.rsLabelsContextual, Sloper.API.WebText.rsLabelsAll, Sloper.API.WebText.rsLabelsNone,
     Sloper.API.WebText.rsOpened, Sloper.API.WebText.rsNeedsMeasurements, Sloper.API.WebText.rsMeasurementsUsed,
     Sloper.API.WebText.rsNotAPattern, Sloper.API.WebText.rsExamples, Sloper.API.WebText.rsExamplesHint,

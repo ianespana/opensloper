@@ -18,6 +18,7 @@ import {
 } from '../engine/replies.ts';
 import { parseTables, type Tables, type Scene } from '../editor/scene.ts';
 import { GO_TO_SOURCE, LABEL_MODES, PatternCanvas, SELECT_TOOL, ZOOM_TOOL, type LabelMode } from '../ui/canvas.ts';
+import { showContextMenu, type ContextItem } from '../ui/contextMenu.ts';
 import type { ListPanelEvents } from '../ui/listPanel.ts';
 import { baseName, downloadText } from '../ui/download.ts';
 import { Autosave, type Work } from '../ui/autosave.ts';
@@ -385,6 +386,17 @@ class DesignApp {
       },
       pointerAt: (model) => {
         rulers.showPointer(model);
+      },
+      canPaste: () => this.copied !== '',
+      contextMenu: (menu, clientX, clientY) => {
+        showContextMenu(menu, clientX, clientY, {
+          run: (item) => {
+            this.runContextItem(item);
+          },
+          pick: (id) => {
+            this.canvas.select([id]);
+          },
+        });
       },
     });
     this.objects = new ObjectsPanel(this.document, {
@@ -857,6 +869,35 @@ class DesignApp {
       text = undefined;
     }
     await this.paste(text);
+  }
+
+  // An entry of the canvas's right-click menu, as the same command on the toolbar or a box
+  private runContextItem(item: ContextItem): void {
+    switch (item.action) {
+      case 'selectionCommand':
+        this.run(this.canvas.selectionCommand(item.name));
+        break;
+      case 'changePoint':
+        this.run(this.canvas.convertPoint(item.name));
+        break;
+      case 'transform':
+        this.useTool(SELECT_TOOL);
+        this.canvas.startTransform(item.name);
+        break;
+      case 'pieceView':
+        this.run(this.canvas.pieceView(item.name));
+        break;
+      case 'cut':
+      case 'copy':
+        this.run(this.copy(item.action === 'cut'));
+        break;
+      case 'paste':
+        this.run(this.pasteFromButton());
+        break;
+      case 'delete':
+        this.run(this.canvas.deleteSelection());
+        break;
+    }
   }
 
   private run(pending: Promise<void>): void {

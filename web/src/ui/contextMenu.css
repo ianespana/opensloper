@@ -1,0 +1,77 @@
+/* The canvas's right-click menu, as the desktop's popup menu */
+.context-menu {
+  position: fixed;
+  z-index: 50;
+  margin: 0;
+  padding: 3px 0;
+  min-width: 180px;
+  list-style: none;
+  border: 1px solid #c8c5bc;
+  background: #fbfaf7;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 18%);
+  font-size: 13px;
+}
+.context-menu:focus {
+  outline: none;
+}
+.context-menu li {
+  position: relative;
+}
+.context-menu button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 3px 24px 3px 8px;
+  font: inherit;
+  text-align: left;
+  white-space: nowrap;
+  color: inherit;
+  border: 0;
+  background: none;
+}
+.context-menu button img,
+.context-menu button .no-icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+/* Over the page's own button:hover */
+.context-menu li > button:hover:not(:disabled),
+.context-menu li > button:focus-visible,
+.context-menu li.opened > button {
+  outline: none;
+  color: #fff;
+  background: #2574d6;
+}
+.context-menu li > button:hover:not(:disabled) img,
+.context-menu li > button:focus-visible img,
+.context-menu li.opened > button img {
+  filter: invert(1);
+}
+.context-menu li.divider {
+  margin: 3px 0;
+  border-top: 1px solid #dedbd2;
+}
+.context-menu li.submenu > button::after {
+  content: '▸';
+  position: absolute;
+  right: 8px;
+}
+/* A submenu opens beside its entry: on hover, or once clicked or tapped */
+.context-menu .context-menu {
+  display: none;
+  position: absolute;
+  top: -4px;
+  left: 100%;
+  max-height: 60vh;
+  overflow-y: auto;
+}
+.context-menu.open-left .context-menu {
+  left: auto;
+  right: 100%;
+}
+.context-menu li.submenu.opened > .context-menu,
+.context-menu li.submenu:hover > .context-menu {
+  display: block;
+}

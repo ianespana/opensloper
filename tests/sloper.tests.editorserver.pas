@@ -52,6 +52,7 @@ type
     procedure TestSnapFree;
     procedure TestObjectsAt;
     procedure TestObjectsAtClick;
+    procedure TestContextMenu;
     // An undo can take away what the canvas still has selected, for a
     // moment: what only shows things leaves it out rather than refusing (#133)
     procedure TestSelectionGoneByUndo;
@@ -418,6 +419,53 @@ begin
   Call('editor_objects_at', '{"x": 50, "y": 50, "pointRadius": 2, "edgeRadius": 2}');
   AssertEquals('inside, only the piece', 1, Answer.Arrays['objects'].Count);
   AssertEquals('the piece', IdFlap, Answer.Arrays['objects'].Integers[0]);
+end;
+
+// The right-click menu at a corner: it acts on the point clicked, offers what
+// fits a point, lists what lies there and what the point connects to
+procedure TTestEditorServer.TestContextMenu;
+const
+  CORNER = '{"x": 99.5, "y": 0, "pointRadius": 2, "edgeRadius": 2, ';
+var
+  IdB, IdFlap, Index: integer;
+  Items: TJSONArray;
+  Item: TJSONObject;
+  Names: string;
+begin
+  AddSquare;
+  IdB := IdOf('B');
+  IdFlap := IdOf('Flap');
+  Call('editor_context_menu', Format('%s"selection": [%d]}', [CORNER, IdFlap]));
+  AssertEquals('acts on the point alone', 1, Answer.Arrays['selection'].Count);
+  AssertEquals('the point', IdB, Answer.Arrays['selection'].Integers[0]);
+  Items := Answer.Arrays['items'];
+  Names := '';
+  for Index := 0 to Items.Count - 1 do
+  begin
+    Item := Items.Objects[Index];
+    AssertTrue('a caption', Item.Strings['caption'] <> '');
+    Names := Names + ' ' + Item.Strings['action'] + ':' + Item.Strings['name'];
+  end;
+  AssertTrue(Names, Pos('selectionCommand:breakPoint', Names) > 0);
+  AssertTrue(Names, Pos('transform:rotate', Names) > 0);
+  AssertTrue(Names, Pos('delete:delete', Names) > 0);
+  AssertTrue('no paste on an object', Pos('paste', Names) = 0);
+  AssertTrue('point, edges and piece here', Answer.Arrays['here'].Count >= 3);
+  AssertEquals('the point first', IdB, Answer.Arrays['here'].Objects[0].Integers['id']);
+  AssertTrue('named with its kind', Pos('B (', Answer.Arrays['here'].Objects[0].Strings['caption']) = 1);
+  AssertEquals('its two edges', 2, Answer.Arrays['connected'].Count);
+
+  Call('editor_context_menu', Format('{"x": 500, "y": 500, "pointRadius": 2, "edgeRadius": 2, "selection": [%d], ' +
+    '"canPaste": true}', [IdFlap]));
+  AssertEquals('nothing there keeps the piece', IdFlap, Answer.Arrays['selection'].Integers[0]);
+  Items := Answer.Arrays['items'];
+  AssertEquals('hide first', 'pieceView', Items.Objects[0].Strings['action']);
+  AssertEquals('hide first', 'hide', Items.Objects[0].Strings['name']);
+  Names := '';
+  for Index := 0 to Items.Count - 1 do
+    Names := Names + ' ' + Items.Objects[Index].Strings['action'];
+  AssertTrue(Names, Pos('paste', Names) > 0);
+  AssertEquals('nothing connected', 0, Answer.Arrays['connected'].Count);
 end;
 
 procedure TTestEditorServer.TestObjectsAtClick;
