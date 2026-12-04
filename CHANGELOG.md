@@ -16,7 +16,9 @@ Changed, Fixed and Removed under each version.
 ### Fixed
 
 - The Windows CLI includes relocation data so it can start under Windows
-  sandbox policies that require image relocation.
+  sandbox policies that require image relocation (#278).
+- The Automation API uses UTF-8 for requests and replies even when the
+  Windows console uses a different code page (#280).
 
 ## 0.11.0 — 2026-12-03
 
