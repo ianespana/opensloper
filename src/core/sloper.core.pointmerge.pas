@@ -42,6 +42,9 @@ function MergePoints(Pattern: TPattern; const Keys: array of string): TPointObje
 // the point until it is moved apart. The point first, nil with the reason in
 // the pattern's LastError when refused.
 function BreakPoint(Pattern: TPattern; Point: TPointObject): TPointObjectArray;
+// Lines, curves and curve paths that pass through or end at Point, in list
+// order; derived edges follow their sources and are left out
+function ConnectingEdges(Pattern: TPattern; Point: TPointObject): TDraftObjectArray;
 
 resourcestring
   rsPatternMergeTooFew = 'Select two or more points to merge';
@@ -279,8 +282,6 @@ begin
   Pattern.OrderObjectsByInputs;
 end;
 
-// Lines, curves and curve paths that pass through or end at Point, in list
-// order; derived edges follow their sources and are left out
 function ConnectingEdges(Pattern: TPattern; Point: TPointObject): TDraftObjectArray;
 var
   Index: integer;

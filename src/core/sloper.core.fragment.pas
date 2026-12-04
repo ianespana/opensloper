@@ -30,7 +30,7 @@ unit Sloper.Core.Fragment;
 interface
 
 uses
-  SysUtils, Sloper.Core.Pattern;
+  SysUtils, Sloper.Core.Evaluator, Sloper.Core.Pattern;
 
 const
   // The clipboard format the apps register for a fragment
@@ -58,6 +58,8 @@ type
 // The objects with these keys as a fragment. Pattern must be evaluated, for
 // copies of transform copies, which are copied as plain points and edges.
 function CopyFragment(Pattern: TPattern; const Keys: array of string): TFragmentCopy;
+// Points, repeats and edges; a transform copy as the plain point or edge it gives
+function CanCopy(Node: TEvalNode): boolean;
 // Whether Text looks like a fragment, without checking it all
 function IsFragmentText(const Text: string): boolean;
 // Adds the fragment to Pattern. On failure the pattern may hold part of it
@@ -75,7 +77,7 @@ resourcestring
 implementation
 
 uses
-  Math, Generics.Collections, fpjson, Sloper.Core.JSON, Sloper.Core.Evaluator, Sloper.Core.Geometry, Sloper.Core.Bezier, Sloper.Core.Draft,
+  Math, Generics.Collections, fpjson, Sloper.Core.JSON, Sloper.Core.Geometry, Sloper.Core.Bezier, Sloper.Core.Draft,
   Sloper.Core.Variables, Sloper.Core.Transform, Sloper.Core.Units, Sloper.Core.Names, Sloper.Core.PatternFile;
 
 const
@@ -94,7 +96,6 @@ begin
   Result := Edge.IsStraight or ((Length(Edge.Segments) = 1) and (Edge.Segments[0].Kind = skCurve));
 end;
 
-// Points, repeats and edges; a transform copy as the plain point or edge it gives
 function CanCopy(Node: TEvalNode): boolean;
 begin
   if Node is TEdgeCopy then
