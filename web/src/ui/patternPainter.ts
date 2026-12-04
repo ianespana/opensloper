@@ -122,6 +122,9 @@ const SNAP_INK = rgba(196, 48, 140);
 const BOX_FILL = rgba(37, 116, 214, 20);
 const PIECE_HOVER_TINT = rgba(37, 116, 214, 30);
 const HOVER_HALO = rgba(37, 116, 214, 60);
+const COPY_LINK_INK = rgba(37, 116, 214, 170);
+const COPY_LINK_WIDTH = 1.5;
+const COPY_LINK_DASH = [6, 4];
 const DEPENDENT_INK = rgba(140, 80, 200);
 const ERROR_INK = rgba(209, 52, 56);
 const BLOCKED_INK = rgba(226, 140, 40);
@@ -181,8 +184,18 @@ export interface DependencyArrow {
   dependent: boolean;
 }
 
+// From a transform's copy to its source, in model mm
+export interface CopyLink {
+  from: Vec2;
+  to: Vec2;
+}
+
 export interface PaintState {
   dependencyArrows: readonly DependencyArrow[];
+  // Faint dashed lines from the hovered and selected copies to their
+  // sources, which are lit as if hovered
+  copyLinks: readonly CopyLink[];
+  sourceIds: ReadonlySet<string>;
   view: ViewTransform;
   selection: ReadonlySet<string>;
   problemIds: ReadonlySet<string>;
@@ -965,6 +978,23 @@ export class PatternPainter {
     context.stroke();
   }
 
+  private drawCopyLinks(): void {
+    const { copyLinks, view } = this.paintState();
+    const context = this.context;
+    context.strokeStyle = css(COPY_LINK_INK);
+    context.lineWidth = COPY_LINK_WIDTH;
+    context.setLineDash(COPY_LINK_DASH);
+    context.beginPath();
+    for (const link of copyLinks) {
+      const from = view.toScreen(link.from);
+      const to = view.toScreen(link.to);
+      context.moveTo(from.x, from.y);
+      context.lineTo(to.x, to.y);
+    }
+    context.stroke();
+    context.setLineDash([]);
+  }
+
   private drawDependencyArrows(): void {
     const { dependencyArrows, view } = this.paintState();
     const context = this.context;
@@ -1033,7 +1063,7 @@ export class PatternPainter {
       color = inkFor(edge, color);
       const gap = edge.slot * COINCIDENT_GAP;
       this.tracePolyline(edge.line, { x: edge.normal.x * gap, y: edge.normal.y * gap });
-      if (edge.id === state.hoverId) {
+      if (edge.id === state.hoverId || state.sourceIds.has(edge.id)) {
         context.strokeStyle = css(HOVER_HALO);
         context.lineWidth = width + 6;
         context.setLineDash([]);
@@ -1071,7 +1101,10 @@ export class PatternPainter {
         this.strokeSegments(marker.strokes, css(this.isSelected(marker) ? SELECTED_INK : inkFor(marker, INK)), 1);
       }
     }
-    if (!dimmed) this.drawDependencyArrows();
+    if (!dimmed) {
+      this.drawCopyLinks();
+      this.drawDependencyArrows();
+    }
     for (const point of scene.points) {
       if (point.dimmed !== dimmed) {
         continue;
@@ -1079,7 +1112,7 @@ export class PatternPainter {
       const at = state.view.toScreen(point);
       let radius = POINT_RADIUS;
       let color = inkFor(point, INK);
-      if (point.id === state.hoverId) {
+      if (point.id === state.hoverId || state.sourceIds.has(point.id)) {
         context.fillStyle = css(HOVER_HALO);
         context.beginPath();
         context.arc(at.x, at.y, radius + 5, 0, 2 * Math.PI);

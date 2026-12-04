@@ -64,6 +64,7 @@ import { LatestOnly } from './latestOnly.ts';
 import { NoteEditor } from './noteEditor.ts';
 import {
   PatternPainter,
+  type CopyLink,
   type DependencyArrow,
   type DraggedTip,
   type FieldGuide,
@@ -201,6 +202,8 @@ export class PatternCanvas implements CanvasToolHost {
   private labelIds: string[] = [];
   private labelsRevision = 0;
   private dependencyArrows: DependencyArrow[] = [];
+  private copyLinks: CopyLink[] = [];
+  private sourceIds: ReadonlySet<string> = new Set();
   private showDependents = false;
   private showPieceFills = true;
   private showProblemHalos = true;
@@ -867,6 +870,12 @@ export class PatternCanvas implements CanvasToolHost {
       if (fromX === undefined || fromY === undefined || toX === undefined || toY === undefined) return [];
       return [{ from: { x: fromX, y: fromY }, to: { x: toX, y: toY }, dependent: link.dependent === true }];
     });
+    const copyLinks = recordsField(answer, 'copyLinks');
+    this.copyLinks = copyLinks.map((link) => ({
+      from: { x: numberField(link, 'fromX') ?? 0, y: numberField(link, 'fromY') ?? 0 },
+      to: { x: numberField(link, 'toX') ?? 0, y: numberField(link, 'toY') ?? 0 },
+    }));
+    this.sourceIds = new Set(copyLinks.map((link) => idField(link, 'source') ?? ''));
     this.labelIds = idsField(answer, 'objects');
     this.repaint();
   }
@@ -892,6 +901,8 @@ export class PatternCanvas implements CanvasToolHost {
     const box: [Vec2, Vec2] | undefined = this.mode === 'boxing' ? [this.pressAt, this.lastAt] : this.toolBox;
     this.painter.beginFrame(this.element.clientWidth, this.element.clientHeight, {
       dependencyArrows: this.dependencyArrows,
+      copyLinks: this.copyLinks,
+      sourceIds: this.sourceIds,
       view: this.view,
       selection: this.selection,
       problemIds: this.showProblemHalos ? this.problemIds : NO_PROBLEMS,
@@ -1007,6 +1018,8 @@ export class PatternCanvas implements CanvasToolHost {
       // Another pattern: what was selected or shown means nothing now
       this.generation = this.document.state.generation;
       this.dependencyArrows = [];
+      this.copyLinks = [];
+      this.sourceIds = new Set();
       this.labelsRevision += 1;
       this.autoFit = true;
       this.noteEditor.close();
@@ -1455,7 +1468,13 @@ export class PatternCanvas implements CanvasToolHost {
       return;
     }
     this.mode = 'dragging';
-    this.hoverId = '';
+    if (this.dragTransform) {
+      // As on the desktop, the dragged copy keeps its name and the line to its source
+      this.hoverId = id;
+      this.relabel();
+    } else {
+      this.hoverId = '';
+    }
     this.drags.push(this.lastAt);
   }
 

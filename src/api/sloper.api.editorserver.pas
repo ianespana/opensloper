@@ -342,8 +342,9 @@ resourcestring
   rsEditorHover = 'The hovered object''s ID';
   rsEditorSuggestObjects = 'The IDs of the objects the formula suggestions in view read, as editor_suggest gives them';
   rsEditorToolObjects = 'The IDs of the objects the tool is working with, as editor_tool_snap gives them';
-  rsEditorLabelKeysReturns = '`objects`, their IDs in pattern order, and `links` when requested, each with its endpoints in mm';
-  rsEditorLinks = 'Include arrows from the hovered and selected objects to their inputs';
+  rsEditorLabelKeysReturns = '`objects`, their IDs in pattern order, and `links` when requested, each with its endpoints in mm; ' +
+    'with them `copyLinks`, from the hovered and selected copies to their sources, each with the `source` ID and its endpoints';
+  rsEditorLinks = 'Include arrows from the hovered and selected objects to their inputs, and lines from copies to their sources';
   rsEditorDependents = 'Also include arrows to their dependents';
   rsEditorSeamPick = 'The Seam tool''s click: the piece''s edge at the place goes on the side being picked, or comes ' +
     'off it. Without a place, only says how the sides compare, as after Tab.';
@@ -3291,6 +3292,7 @@ var
   Selection: TStringArray;
   Links: TJSONArray;
   Link: TDependencyLink;
+  CopyLink: TCopyLink;
   Answer: TJSONObject;
 begin
   Mode := TLabelMode(ChoiceParam(Params, 'mode', LABEL_MODE_NAMES));
@@ -3309,6 +3311,11 @@ begin
       for Link in DependencyLinks(Document.Pattern, Selection, HoverKey, BooleanParam(Params, 'dependents')) do
         Links.Add(TJSONObject.Create(['fromX', Link.FromAt.X, 'fromY', Link.FromAt.Y,
           'toX', Link.ToAt.X, 'toY', Link.ToAt.Y, 'dependent', Link.Dependent]));
+      Links := TJSONArray.Create;
+      Answer.Add('copyLinks', Links);
+      for CopyLink in CopyLinks(Document.Pattern, Selection, HoverKey) do
+        Links.Add(TJSONObject.Create(['source', KeyToJSON(CopyLink.SourceKey), 'fromX', CopyLink.CopyAt.X, 'fromY',
+          CopyLink.CopyAt.Y, 'toX', CopyLink.SourceAt.X, 'toY', CopyLink.SourceAt.Y]));
     end;
     Result := Answer;
   except

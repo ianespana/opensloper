@@ -3166,6 +3166,12 @@ begin
   AssertFalse(Answer.Booleans['changed']);
   Call('get_object', '{"id": ' + Transform + '}');
   AssertEquals('cancelled', '-45', Answer.Objects['formulas'].Strings['angle']);
+  // The copy being dragged is hovered: a line to its source shows
+  Call('editor_label_keys', '{"hover": "B_r1", "links": true}');
+  AssertEquals('one copy', 1, Answer.Arrays['copyLinks'].Count);
+  AssertEquals('to B', IdOf('B'), Answer.Arrays['copyLinks'].Objects[0].Integers['source']);
+  AssertEquals('from the copy', 100 * Cos(Pi / 4), Answer.Arrays['copyLinks'].Objects[0].Floats['fromX'], 0.001);
+  AssertEquals('to B', 100, Answer.Arrays['copyLinks'].Objects[0].Floats['toX'], 0.001);
 end;
 
 procedure TTestEditorServer.TestCornerRows;
