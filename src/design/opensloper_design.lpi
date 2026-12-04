@@ -252,6 +252,11 @@
         <UnitName Value="Sloper.Editor.PieceView"/>
       </Unit>
       <Unit>
+        <Filename Value="../editor/sloper.editor.contextmenu.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Editor.ContextMenu"/>
+      </Unit>
+      <Unit>
         <Filename Value="../ui/sloper.ui.patternpainter.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.UI.PatternPainter"/>

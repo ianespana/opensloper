@@ -35,7 +35,8 @@ uses
   Sloper.UI.MaterialPanel, Sloper.UI.FeaturesPanel, Sloper.UI.MaterialDialog, Sloper.UI.RolesPanel, Sloper.Core.IconSet,
   Sloper.UI.Commands, Sloper.Core.Shortcuts, Sloper.UI.Preferences,
   Sloper.Core.Transform, Sloper.Core.Fragment, Sloper.UI.SideTabs, Sloper.UI.Automation, Sloper.UI.AssistantPanel,
-  Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson;
+  Sloper.UI.GarmentPanel, Sloper.UI.ProblemsPanel, Sloper.Core.Garment, Sloper.API.AppLink, fpjson, Sloper.Core.Pattern,
+  Sloper.Editor.SelectionEdits, Sloper.Editor.ContextMenu;
 
 type
 
@@ -122,6 +123,12 @@ type
     // Enabled only while there is something for them to work on
     FSaveAction, FSaveAsAction, FExportDraftAction, FPublishAction, FDrapeAction, FFitAction: TAction;
     FDeleteAction, FLockAction, FUnlockAction: TAction;
+    FCutAction, FCopyAction, FPasteAction: TAction;
+    // The Tools menu's commands, for the canvas's right-click menu
+    FSelectionActions: array[TSelectionCommand] of TAction;
+    FConversionActions: array[TPointConversion] of TAction;
+    FTransformActions: array[TTransformKind] of TAction;
+    FContextMenu: TPopupMenu;
     FRulerTop: TPanel;
     FRulerCorner: TRulerCorner;
     FHorzRuler, FVertRuler: TCanvasRuler;
@@ -232,6 +239,9 @@ type
     procedure ConvertUnitsClick(Sender: TObject);
     procedure CanvasToolChange(Sender: TObject);
     procedure CanvasSelectionChange(Sender: TObject);
+    procedure CanvasContextMenu(Sender: TObject; const Here: TStringArray; const ClickedKey: string; const ScreenAt: TPoint);
+    function ContextAction(const Item: TContextItem): TAction;
+    procedure ContextPickClick(Sender: TObject);
     procedure DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
     procedure CanvasCursorMove(Sender: TObject; const ModelPos: TVec2);
     procedure CanvasMessage(Sender: TObject; const AText: string);
@@ -274,14 +284,15 @@ uses
   Sloper.Core.Seam, Sloper.Core.SeamSuggest, Sloper.Core.Version, Sloper.UI.About, Sloper.UI.Help,
   Sloper.Core.AppPaths, Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.UnitConvert,
   Sloper.Core.PatternCheck, Sloper.Core.RecentFiles, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Core.Evaluator, Sloper.Core.Variables,
-  Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits, Sloper.Core.Pattern,
-  Sloper.Editor.SelectionEdits, Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice;
+  Sloper.API.Server, Sloper.API.Endpoint, Sloper.Core.VariableImport, Sloper.Editor.PanelEdits,
+  Sloper.Editor.ToolEdits, Sloper.Editor.UnitChoice;
 
 const
   // The Claude tab's key in the side panel, and in the settings
   CLAUDE_SECTION = 'claude';
   PROBLEMS_SECTION = 'problems';
   MARKING_ICONS: array[TMarkingKind] of TAppIcon = (aiHole, aiPlacement, aiStitchHoles);
+  MARKING_COMMANDS: array[TMarkingKind] of TSelectionCommand = (scMarkHole, scAttachMarking, scStitchHoles);
   TRANSFORM_ICONS: array[TTransformKind] of TAppIcon = (aiRotate, aiMirror, aiMove);
   CURSOR_DECIMALS: array[TMeasureUnit] of integer = (1, 2, 3);
 
@@ -507,6 +518,7 @@ begin
   FCanvas.OnMessage := @CanvasMessage;
   FCanvas.OnToolChange := @CanvasToolChange;
   FCanvas.OnSelectionChange := @CanvasSelectionChange;
+  FCanvas.OnContextMenu := @CanvasContextMenu;
   FCanvas.OnNoteAdded := @CanvasNoteAdded;
   FCanvas.OnNoteEdit := @CanvasNoteAdded;
   FProperties.OnNotePreview := @PropertiesNotePreview;
@@ -987,9 +999,12 @@ begin
   FRedoAction := FCommands.NewAction(rsMenuEditRedo, aiRedo, @MenuEditRedoClick, CommandShortCut(kcRedo));
   MenuEditRedo.Action := FRedoAction;
   // In a text field Cut, Copy and Paste work on its text
-  AddEditItem(FCommands.NewAction(rsMenuEditCut, aiCut, @EditCutClick, CommandShortCut(kcCut)));
-  AddEditItem(FCommands.NewAction(rsMenuEditCopy, aiCopy, @EditCopyClick, CommandShortCut(kcCopy)));
-  AddEditItem(FCommands.NewAction(rsMenuEditPaste, aiPaste, @EditPasteClick, CommandShortCut(kcPaste)));
+  FCutAction := FCommands.NewAction(rsMenuEditCut, aiCut, @EditCutClick, CommandShortCut(kcCut));
+  AddEditItem(FCutAction);
+  FCopyAction := FCommands.NewAction(rsMenuEditCopy, aiCopy, @EditCopyClick, CommandShortCut(kcCopy));
+  AddEditItem(FCopyAction);
+  FPasteAction := FCommands.NewAction(rsMenuEditPaste, aiPaste, @EditPasteClick, CommandShortCut(kcPaste));
+  AddEditItem(FPasteAction);
   // The canvas handles the Delete key, so typing in a field can still delete text
   FDeleteAction := FCommands.NewAction(rsMenuEditDelete, aiDelete, @MenuEditDeleteClick);
   MenuEditDelete.Action := FDeleteAction;
@@ -1001,6 +1016,8 @@ begin
   FLockAction := FCommands.NewAction(rsMenuEditLock, aiLock, @EditLockClick);
   FCommands.AddMenuItem(MenuEdit, FLockAction);
   FUnlockAction := FCommands.NewAction(rsMenuEditUnlock, aiUnlock, @EditUnlockClick);
+  FSelectionActions[scLock] := FLockAction;
+  FSelectionActions[scUnlock] := FUnlockAction;
   FCommands.AddMenuItem(MenuEdit, FUnlockAction);
   MenuEdit.AddSeparator;
   FCommands.AddMenuItem(MenuEdit, FCommands.NewAction(rsMenuEditMaterials, aiPieceFills, @MaterialsEditClick));
@@ -1204,6 +1221,13 @@ var
     FCommands.AddDivider(FToolBar);
   end;
 
+  // For the right-click menu, which shows the same action
+  function Keep(Command: TSelectionCommand; AAction: TAction): TAction;
+  begin
+    FSelectionActions[Command] := AAction;
+    Result := AAction;
+  end;
+
   function AddSubmenu(const ACaption: string): TMenuItem;
   begin
     Result := TMenuItem.Create(MenuTools);
@@ -1246,34 +1270,36 @@ begin
     Item.RadioItem := True;
     FCommands.AddButton(FToolActions[Tool], True, FToolBar);
   end;
-  AddCommand(MenuTools, FCommands.NewAction(rsMenuToolsArc, aiArc, @ArcClick));
+  AddCommand(MenuTools, Keep(scArc, FCommands.NewAction(rsMenuToolsArc, aiArc, @ArcClick)));
   AddBreak;
   SubMenu := AddSubmenu(rsMenuToolsEdge);
-  AddCommand(SubMenu, FCommands.NewAction(rsMenuToolsSplit, aiSplit, @SplitClick));
-  AddCommand(SubMenu, FCommands.NewAction(rsMenuToolsRoundCorner, aiRoundCorner, @RoundCornerClick));
+  AddCommand(SubMenu, Keep(scSplitEdge, FCommands.NewAction(rsMenuToolsSplit, aiSplit, @SplitClick)));
+  AddCommand(SubMenu, Keep(scRoundCorner, FCommands.NewAction(rsMenuToolsRoundCorner, aiRoundCorner, @RoundCornerClick)));
   // Menu only: on the toolbar they would look like the Line and Curve tools
   SubMenu.Add(NewLine);
-  FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsToLine, aiToLine, @ConvertClick, 0, Ord(False)));
-  FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsToCurve, aiToCurve, @ConvertClick, 0, Ord(True)));
-  FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsInsertNode, aiInsertNode, @InsertNodeClick));
-  FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsRemoveNode, aiRemoveNode, @RemoveNodeClick));
-  FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsCornerNode, aiCornerNode, @CornerNodeClick));
-  FCommands.AddMenuItem(SubMenu, FCommands.NewAction(rsMenuToolsSmoothNode, aiSmoothNode, @SmoothNodeClick));
+  FCommands.AddMenuItem(SubMenu, Keep(scToLine, FCommands.NewAction(rsMenuToolsToLine, aiToLine, @ConvertClick, 0, Ord(False))));
+  FCommands.AddMenuItem(SubMenu, Keep(scToCurve, FCommands.NewAction(rsMenuToolsToCurve, aiToCurve, @ConvertClick, 0, Ord(True))));
+  FCommands.AddMenuItem(SubMenu, Keep(scInsertNode, FCommands.NewAction(rsMenuToolsInsertNode, aiInsertNode, @InsertNodeClick)));
+  FCommands.AddMenuItem(SubMenu, Keep(scRemoveNode, FCommands.NewAction(rsMenuToolsRemoveNode, aiRemoveNode, @RemoveNodeClick)));
+  FCommands.AddMenuItem(SubMenu, Keep(scCornerNode, FCommands.NewAction(rsMenuToolsCornerNode, aiCornerNode, @CornerNodeClick)));
+  FCommands.AddMenuItem(SubMenu, Keep(scSmoothNode, FCommands.NewAction(rsMenuToolsSmoothNode, aiSmoothNode, @SmoothNodeClick)));
   SubMenu := AddSubmenu(rsMenuToolsOffset);
-  OffsetAction := FCommands.NewAction(rsMenuToolsOffsetLeft, aiOffsetLeft, @OffsetClick, 0, Ord(osLeft));
+  OffsetAction := Keep(scOffsetLeft, FCommands.NewAction(rsMenuToolsOffsetLeft, aiOffsetLeft, @OffsetClick, 0, Ord(osLeft)));
   AddShortItem(SubMenu, OffsetAction, rsMenuOffsetLeft);
   FCommands.AddButton(OffsetAction, False, FToolBar);
-  OffsetAction := FCommands.NewAction(rsMenuToolsOffsetRight, aiOffsetRight, @OffsetClick, 0, Ord(osRight));
+  OffsetAction := Keep(scOffsetRight, FCommands.NewAction(rsMenuToolsOffsetRight, aiOffsetRight, @OffsetClick, 0, Ord(osRight)));
   AddShortItem(SubMenu, OffsetAction, rsMenuOffsetRight);
   FCommands.AddButton(OffsetAction, False, FToolBar);
   // Menu only, as their icons would look like the two above
-  AddShortItem(SubMenu, FCommands.NewAction(rsMenuToolsOffsetInside, aiOffsetRight, @OffsetPieceClick, 0, Ord(True)), rsMenuOffsetInside);
-  AddShortItem(SubMenu, FCommands.NewAction(rsMenuToolsOffsetOutside, aiOffsetLeft, @OffsetPieceClick, 0, Ord(False)), rsMenuOffsetOutside);
+  AddShortItem(SubMenu, Keep(scOffsetInside, FCommands.NewAction(rsMenuToolsOffsetInside, aiOffsetRight, @OffsetPieceClick, 0, Ord(True))),
+    rsMenuOffsetInside);
+  AddShortItem(SubMenu, Keep(scOffsetOutside, FCommands.NewAction(rsMenuToolsOffsetOutside, aiOffsetLeft, @OffsetPieceClick, 0, Ord(False))),
+    rsMenuOffsetOutside);
   FCommands.AddDivider(FToolBar);
   SubMenu := AddSubmenu(rsMenuToolsPoints);
-  AddCommand(SubMenu, FCommands.NewAction(rsMenuToolsMerge, aiMergePoints, @MergeClick));
-  AddCommand(SubMenu, FCommands.NewAction(rsMenuToolsBreak, aiBreakPoint, @BreakClick));
-  AddCommand(SubMenu, FCommands.NewAction(rsMenuToolsRepeat, aiRepeat, @RepeatClick));
+  AddCommand(SubMenu, Keep(scMergePoints, FCommands.NewAction(rsMenuToolsMerge, aiMergePoints, @MergeClick)));
+  AddCommand(SubMenu, Keep(scBreakPoint, FCommands.NewAction(rsMenuToolsBreak, aiBreakPoint, @BreakClick)));
+  AddCommand(SubMenu, Keep(scRepeat, FCommands.NewAction(rsMenuToolsRepeat, aiRepeat, @RepeatClick)));
   // Menu only: the point is the first selected, the rest what it is placed from
   Item := TMenuItem.Create(SubMenu);
   Item.Caption := rsMenuToolsChangeTo;
@@ -1284,14 +1310,16 @@ begin
     ConvertAction := FCommands.NewAction(PointCaptions[Conversion], aiLine, @ConvertPointClick, 0, Ord(Conversion));
     ConvertAction.ImageIndex := -1;
     ConvertAction.Hint := PointConversionHint(Conversion);
+    FConversionActions[Conversion] := ConvertAction;
     FCommands.AddMenuItem(Item, ConvertAction);
   end;
   AddBreak;
   SubMenu := AddSubmenu(rsMenuToolsMarkings);
   for Marking := Low(TMarkingKind) to High(TMarkingKind) do
-    AddCommand(SubMenu, FCommands.NewAction(MarkingCaptions[Marking], MARKING_ICONS[Marking], @MarkingClick, 0, Ord(Marking)));
+    AddCommand(SubMenu, Keep(MARKING_COMMANDS[Marking], FCommands.NewAction(MarkingCaptions[Marking], MARKING_ICONS[Marking], @MarkingClick, 0,
+      Ord(Marking))));
   SubMenu.Add(NewLine);
-  AddCommand(SubMenu, FCommands.NewAction(rsMenuToolsRemoveMarking, aiRemoveMarking, @RemoveMarkingClick));
+  AddCommand(SubMenu, Keep(scRemoveMarking, FCommands.NewAction(rsMenuToolsRemoveMarking, aiRemoveMarking, @RemoveMarkingClick)));
   SubMenu := AddSubmenu(rsMenuToolsDrawAs);
   for Role := Low(TEdgeRole) to High(TEdgeRole) do
   begin
@@ -1304,10 +1332,13 @@ begin
   AddBreak;
   SubMenu := AddSubmenu(rsMenuToolsTransform);
   for Kind := Low(TTransformKind) to High(TTransformKind) do
-    AddCommand(SubMenu, FCommands.NewAction(TransformCaptions[Kind], TRANSFORM_ICONS[Kind], @TransformClick, 0, Ord(Kind)));
+  begin
+    FTransformActions[Kind] := FCommands.NewAction(TransformCaptions[Kind], TRANSFORM_ICONS[Kind], @TransformClick, 0, Ord(Kind));
+    AddCommand(SubMenu, FTransformActions[Kind]);
+  end;
   // Menu only: it finds rather than makes, and double-clicking a copy does it too
   SubMenu.Add(NewLine);
-  SourceAction := FCommands.NewAction(rsMenuToolsGoToSource, aiMove, @GoToSourceClick);
+  SourceAction := Keep(scGoToSource, FCommands.NewAction(rsMenuToolsGoToSource, aiMove, @GoToSourceClick));
   SourceAction.ImageIndex := -1;
   FCommands.AddMenuItem(SubMenu, SourceAction);
   AddCommand(MenuTools, FCommands.NewAction(rsMenuToolsSuggest, aiSuggestSeams, @SuggestSeamsClick));
@@ -1512,6 +1543,119 @@ begin
   FGarment.ShowSelection(FCanvas.Selection);
   FFeatures.ShowSelection(FCanvas.Selection);
   UpdateMenus;
+end;
+
+// The commands that fit the selection, through the same actions as the menus,
+// then what lies under the pointer and what the object clicked connects to
+procedure TMainForm.CanvasContextMenu(Sender: TObject; const Here: TStringArray; const ClickedKey: string; const ScreenAt: TPoint);
+var
+  Model: TContextMenu;
+  Item: TContextItem;
+  Group: TContextGroup;
+  ChangeTo: TMenuItem;
+
+  procedure AddAction(AParent: TMenuItem; AAction: TAction);
+  var
+    MenuItem: TMenuItem;
+  begin
+    MenuItem := TMenuItem.Create(FContextMenu);
+    MenuItem.Action := AAction;
+    AParent.Add(MenuItem);
+  end;
+
+  function AddSubmenu(const ACaption: string): TMenuItem;
+  begin
+    Result := TMenuItem.Create(FContextMenu);
+    Result.Caption := ACaption;
+    FContextMenu.Items.Add(Result);
+  end;
+
+  procedure AddPicks(const ACaption: string; const Keys: TStringArray);
+  var
+    Key: string;
+    Node: TEvalNode;
+    Submenu, MenuItem: TMenuItem;
+  begin
+    if Length(Keys) = 0 then
+      Exit;
+    Submenu := AddSubmenu(ACaption);
+    for Key in Keys do
+    begin
+      Node := FDocument.Pattern.FindNode(Key);
+      if not Assigned(Node) then
+        Continue;
+      MenuItem := TMenuItem.Create(FContextMenu);
+      MenuItem.Caption := Format(rsCanvasPickItem, [Node.DisplayName, TypeCaption(Node)]);
+      MenuItem.Hint := Key;
+      MenuItem.Checked := IndexStr(Key, FCanvas.Selection) >= 0;
+      MenuItem.OnClick := @ContextPickClick;
+      Submenu.Add(MenuItem);
+    end;
+  end;
+
+begin
+  // Cut, Copy and Paste act on a text field that has the focus
+  if FCanvas.CanSetFocus then
+    FCanvas.SetFocus;
+  Model := BuildContextMenu(FDocument.Pattern, FCanvas.Selection, Here, ClickedKey, Clipboard.HasFormat(FragmentFormat));
+  if not Assigned(FContextMenu) then
+  begin
+    FContextMenu := TPopupMenu.Create(Self);
+    FContextMenu.Images := FCommands.MenuIcons;
+  end;
+  FContextMenu.Items.Clear;
+  ChangeTo := nil;
+  Group := cgTools;
+  for Item in Model.Items do
+  begin
+    if (FContextMenu.Items.Count > 0) and (Item.Group <> Group) then
+      FContextMenu.Items.AddSeparator;
+    Group := Item.Group;
+    if Item.Action = caChangePoint then
+    begin
+      if not Assigned(ChangeTo) then
+        ChangeTo := AddSubmenu(rsContextChangeTo);
+      AddAction(ChangeTo, FConversionActions[Item.Conversion]);
+    end
+    else
+      AddAction(FContextMenu.Items, ContextAction(Item));
+  end;
+  // Picking one helps only where several lie together
+  if (FContextMenu.Items.Count > 0) and ((Length(Model.Here) > 1) or (Length(Model.Connected) > 0)) then
+    FContextMenu.Items.AddSeparator;
+  if Length(Model.Here) > 1 then
+    AddPicks(rsContextSelectHere, Model.Here);
+  AddPicks(rsContextConnected, Model.Connected);
+  if FContextMenu.Items.Count > 0 then
+    FContextMenu.PopUp(ScreenAt.X, ScreenAt.Y);
+end;
+
+function TMainForm.ContextAction(const Item: TContextItem): TAction;
+begin
+  case Item.Action of
+    caSelectionCommand: Result := FSelectionActions[Item.Command];
+    caChangePoint: Result := FConversionActions[Item.Conversion];
+    caTransform: Result := FTransformActions[Item.Transform];
+    caPieceView:
+      case Item.PieceView of
+        pvHide: Result := FHidePieceAction;
+        pvIsolate: Result := FIsolateAction;
+        pvBringToFront: Result := FBringToFrontAction;
+        pvSendToBack: Result := FSendToBackAction;
+        else
+          Result := FShowPiecesAction;
+      end;
+    caCut: Result := FCutAction;
+    caCopy: Result := FCopyAction;
+    caPaste: Result := FPasteAction;
+    else
+      Result := FDeleteAction;
+  end;
+end;
+
+procedure TMainForm.ContextPickClick(Sender: TObject);
+begin
+  FCanvas.SelectObjects([TMenuItem(Sender).Hint]);
 end;
 
 procedure TMainForm.FormDestroy(Sender: TObject);

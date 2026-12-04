@@ -1105,19 +1105,21 @@ begin
       Inc(Result);
 end;
 
-// Every selected edge can change, as ConvertSelection stops at the first that cannot
+// Every selected edge can change, as ConvertSelection stops at the first that
+// cannot: only plain lines, curves and arcs change, a line to a curve and a
+// curve or arc to a line (CheckConvertible)
 function EdgesConvert(Pattern: TPattern; const Selection: TStringArray; ToCurve: boolean): boolean;
 var
   Key: string;
-  Node: TEvalNode;
+  Kind: TClass;
 begin
   Result := False;
   for Key in EdgeKeys(Pattern, Selection) do
   begin
-    Node := Pattern.FindNode(Key);
-    if ToCurve and ((Node is TCurveObject) or (Node is TArcObject)) then
+    Kind := Pattern.FindNode(Key).ClassType;
+    if ToCurve and (Kind <> TLineObject) then
       Exit(False);
-    if not ToCurve and (Node is TLineObject) then
+    if not ToCurve and (Kind <> TCurveObject) and (Kind <> TArcObject) then
       Exit(False);
     Result := True;
   end;

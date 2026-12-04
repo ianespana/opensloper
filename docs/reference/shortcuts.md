@@ -98,7 +98,7 @@ On macOS, Cmd takes the place of Ctrl, except in Ctrl+Tab and Ctrl+Shift+Tab, wh
 | ++alt++ and click | Select the next of several lines in the same place; clicking again at the same spot does the same |
 | ++ctrl++ and drag | Move a point, note, curve handle or selection that formulas place, adding to the formulas |
 | ++shift++ and click | With the Curve tool, carry the last curve on through the point, as one curve path |
-| Right-click | With the Select tool, list everything under the pointer, to pick one; with a drawing tool, stop the line or curve |
+| Right-click | With the Select tool, show the commands for the object or selection, and what lies under the pointer; with a drawing tool, stop the line or curve |
 
 ## Measurements app
 

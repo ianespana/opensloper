@@ -59,6 +59,10 @@ type
     Connected: TStringArray;
   end;
 
+// The object a right-click is on, of Here as ObjectsAt gives it: one already
+// selected, so the whole selection stays, otherwise what a plain click there
+// selects; '' for nothing there
+function ContextClickedKey(Pattern: TPattern; const Here, Selection: TStringArray): string;
 // What a right-click acts on: the selection when ClickedKey is in it or is
 // empty (a right-click on nothing), otherwise the object clicked alone
 function ContextSelection(const Selection: TStringArray; const ClickedKey: string): TStringArray;
@@ -89,7 +93,17 @@ resourcestring
 implementation
 
 uses
-  StrUtils, Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Fragment;
+  StrUtils, Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Fragment, Sloper.Editor.Scene;
+
+function ContextClickedKey(Pattern: TPattern; const Here, Selection: TStringArray): string;
+var
+  Key, Message: string;
+begin
+  for Key in Here do
+    if IndexStr(Key, Selection) >= 0 then
+      Exit(Key);
+  Result := ClickedKey(Pattern, Here, Selection, ckFirst, Message);
+end;
 
 function ContextSelection(const Selection: TStringArray; const ClickedKey: string): TStringArray;
 begin
