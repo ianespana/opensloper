@@ -15,14 +15,11 @@ Agreed, but not built.
 **General**
 
 - **Translation**, for the community release (see Translation in the overview).
-- **One source for the web apps' text** (#156): the web's strings served by the engine from the Pascal `resourcestring`s, so translation is done once. Next, now the web Measurements app (#84) is built.
 - **Release signing** (#17): macOS notarisation, Intel macOS builds and signed Windows programs.
-- **More tutorials** (#46): moving a dart, a tote bag, a leather card wallet.
 - **Help in the apps** (#32): F1 and the Help menu open the page for the current tool or dialog through a table of help IDs. Translated and versioned documentation wait for the community release.
 
 **Web Measurements app**
 
-- **Examples**, as the Design and Publish pages have, opening the guide's measurement files.
 - **Show in** kept between visits; it starts at mm each time.
 
 **Design app**
@@ -32,11 +29,9 @@ Agreed, but not built.
     - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.
     - `TPattern.ReplaceInPath`, which the Dart feature uses, does most of it.
   - **Choosing the key** that makes a drag keep formulas (#220 has it as Ctrl, or Cmd), in Preferences: the desktop first, the web when it has preferences.
-- **The web editor's missing tools and commands** (#222): what the desktop Design app has and the web page lacks, listed in the issue. Drape stays desktop-only.
 - **How CAD items are built.**
   - The logic goes in the shared Pascal (`src/editor`, behind `editor_` methods), so the desktop and the web get it from one change.
   - Each CAD item ships in both apps in the same PR, or the PR says what the web still lacks.
-  - #222's items that a CAD item changes are done with that item, not copied first as the desktop has them now.
 
 - **Preferences in the web editor**: the grid's step per unit, whether the rulers show (for now they show at each start) and printer calibration.
   - They wait for web accounts (see Roadmap), as they are saved in the user's account. Until then the web apps have no preferences.
@@ -131,7 +126,6 @@ Agreed, but not built.
 
 ## Open questions
 
-- Should buttonholes become a marking role?
 - Should an output profile send roles to separate files or passes, one per laser operation?
 - What values does each leather marking need (skive width and depth)?
 - Leather hides: is there evidence the community needs them?
