@@ -113,6 +113,12 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 | `editor_garment` | The Garment tab: the pieces as the canvas shows them, of one material or all, drawn as the desktop's SVG export draws them. With each piece's outline, the box round them, notes on what was left out and the materials to choose from. The server keeps a `TGarmentBuilder`, so only changed pieces are built again |
 | `editor_garment_marks` | What a selection marks in the Garment tab: the selected pieces shown and the lines of selected seams (`Sloper.Editor.Garment`) |
 
+**Tours**
+
+| Method | Does |
+| --- | --- |
+| `editor_tour_list`, `editor_tour_start`, `editor_tour_state`, `editor_tour_next`, `editor_tour_goto`, `editor_tour_show_me`, `editor_tour_end` | A guided tour, from the tour file's text (`Sloper.API.TourSession`, on the runner in `Sloper.Editor.Tour`). See [Tours](tours.md) |
+
 **The document**
 
 | Method | Does |

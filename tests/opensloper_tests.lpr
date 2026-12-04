@@ -130,7 +130,8 @@ uses
   Sloper.Tests.PieceView,
   Sloper.Tests.Locking,
   Sloper.Tests.Tour,
-  Sloper.Tests.TourRunner;
+  Sloper.Tests.TourRunner,
+  Sloper.Tests.TourSession;
 
 var
   App: TTestRunner;

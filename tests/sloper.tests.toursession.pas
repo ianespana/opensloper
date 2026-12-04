@@ -1,0 +1,284 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// The editor_tour_ methods, as the web engine serves them: listing tours,
+// starting one on the editor's pattern, its state, Next, going to a step and
+// Show me
+unit Sloper.Tests.TourSession;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  fpcunit, testregistry, fpjson, Sloper.Tests.TestCase, Sloper.API.EditorServer;
+
+type
+  TTestTourSession = class(TOSTestCase)
+  private
+    FServer: TEditorApiServer;
+    FReply: TJSONObject;
+    procedure Call(const Method: string; Params: TJSONObject = nil);
+    function Answer: TJSONObject;
+    function ErrorCode: integer;
+    function ErrorMessage: string;
+    procedure Start(const Step: string = '');
+  protected
+    procedure SetUp; override;
+    procedure TearDown; override;
+  published
+    procedure TestList;
+    procedure TestStartMakesANewPattern;
+    procedure TestStartRefusesABadTour;
+    procedure TestNextWaitsUntilDone;
+    procedure TestShowMeAndUndo;
+    procedure TestGoToMakesThePatternAgain;
+    procedure TestShowMeRefusedWhenSomethingIsMissing;
+    procedure TestDiffersSaysHow;
+    procedure TestEndAndNotRunning;
+    procedure TestNotOfferedAsTools;
+  end;
+
+implementation
+
+uses
+  SysUtils, Sloper.Core.JSON, Sloper.API.Rpc, Sloper.API.MCP, Sloper.API.TourCaller, Sloper.Core.Units;
+
+const
+  TOUR =
+    '{"format": "tour", "version": 1, "units": "cm", "title": "Test", "description": "A test.", ' +
+    '"tutorial": "tutorials/tote-bag.md", "steps": [' +
+    '{"id": "intro", "say": "Hello"},' +
+    '{"id": "tool", "say": "Line tool", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
+    '{"id": "a", "say": "A", "wait": {"objects": ["A"], "match": "kind"},' +
+    ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}]},' +
+    '{"id": "b", "say": "B", "wait": {"objects": ["B"], "match": "kind"},' +
+    ' "do": [{"method": "add_point", "params": {"type": "offsetPoint", "base": "A", "mode": "polar", "length": "30", "angle": "0"}}]},' +
+    '{"id": "line", "say": "Line", "wait": {"objects": ["Line_A_B"], "match": "kind"},' +
+    ' "do": [{"method": "add_edge", "params": {"type": "line", "start": "A", "end": "B"}}]},' +
+    '{"id": "select", "say": "Select", "wait": {"select": ["Line_A_B"]}}]}';
+
+procedure TTestTourSession.SetUp;
+begin
+  FServer := TEditorApiServer.Create;
+end;
+
+procedure TTestTourSession.TearDown;
+begin
+  FreeAndNil(FReply);
+  FreeAndNil(FServer);
+end;
+
+// Params is freed here
+procedure TTestTourSession.Call(const Method: string; Params: TJSONObject);
+var
+  Err, Text: string;
+begin
+  FreeAndNil(FReply);
+  if Assigned(Params) then
+  begin
+    Text := Params.AsJSON;
+    FreeAndNil(Params);
+  end
+  else
+    Text := '{}';
+  if not ParseJSONObject(FServer.HandleLine('{"jsonrpc": "2.0", "id": 1, "method": "' + Method + '", "params": ' + Text + '}'),
+    FReply, Err) then
+    Fail(Err);
+end;
+
+function TTestTourSession.Answer: TJSONObject;
+begin
+  if not Assigned(FReply.Find('result')) then
+    Fail('Expected a result: ' + FReply.AsJSON);
+  Result := TJSONObject(FReply.Find('result'));
+end;
+
+function TTestTourSession.ErrorCode: integer;
+begin
+  if not Assigned(FReply.Find('error')) then
+    Fail('Expected an error: ' + FReply.AsJSON);
+  Result := TJSONObject(FReply.Find('error')).Get('code', 0);
+end;
+
+function TTestTourSession.ErrorMessage: string;
+begin
+  ErrorCode;
+  Result := TJSONObject(FReply.Find('error')).Get('message', '');
+end;
+
+procedure TTestTourSession.Start(const Step: string);
+var
+  Params: TJSONObject;
+begin
+  Params := TJSONObject.Create(['text', TOUR]);
+  if Step <> '' then
+    Params.Add('step', Step);
+  Call('editor_tour_start', Params);
+  Answer;
+end;
+
+procedure TTestTourSession.TestList;
+var
+  Tours: TJSONArray;
+begin
+  Call('editor_tour_list', TJSONObject.Create(['texts', TJSONArray.Create([TOUR, '{"format": "pattern"}',
+    StringReplace(TOUR, '"tool": "line"}}', '"tool": "pencil"}}', [])])]));
+  Tours := Answer.Arrays['tours'];
+  AssertEquals(3, Tours.Count);
+  AssertEquals('Test', Tours.Objects[0].Strings['title']);
+  AssertEquals('A test.', Tours.Objects[0].Strings['description']);
+  AssertEquals('cm', Tours.Objects[0].Strings['units']);
+  AssertEquals('tutorials/tote-bag.md', Tours.Objects[0].Strings['tutorial']);
+  AssertEquals(6, Tours.Objects[0].Integers['steps']);
+  AssertTrue('not a tour', Tours.Objects[1].Strings['error'] <> '');
+  AssertTrue('no such tool', Pos('pencil', Tours.Objects[2].Strings['error']) > 0);
+end;
+
+procedure TTestTourSession.TestStartMakesANewPattern;
+begin
+  Call('add_variable', TJSONObject.Create(['name', 'old', 'formula', '1']));
+  Start;
+  AssertEquals(0, Answer.Integers['index']);
+  AssertEquals(6, Answer.Integers['count']);
+  AssertEquals('intro', Answer.Strings['id']);
+  AssertEquals('Hello', Answer.Strings['say']);
+  AssertTrue('no point', Answer.Nulls['point']);
+  AssertTrue('no wait', Answer.Nulls['wait']);
+  AssertFalse(Answer.Booleans['showMe']);
+  AssertEquals('waiting', Answer.Strings['status']);
+  AssertTrue(FServer.Document.Pattern.Units = muCentimetre);
+  AssertEquals('the old pattern is gone', 0, FServer.Document.Pattern.VariableCount);
+  // Started at a step, with what comes before it
+  Start('line');
+  AssertEquals(4, Answer.Integers['index']);
+  AssertNotNull(FServer.Document.Pattern.FindObject('B'));
+  AssertNull(FServer.Document.Pattern.FindObject('Line_A_B'));
+  AssertTrue(Answer.Booleans['showMe']);
+  AssertEquals('Line_A_B', Answer.Objects['wait'].Arrays['objects'].Strings[0]);
+  AssertEquals('kind', Answer.Objects['wait'].Strings['match']);
+end;
+
+procedure TTestTourSession.TestStartRefusesABadTour;
+begin
+  Call('editor_tour_start', TJSONObject.Create(['text', '{"format": "tour"}']));
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+  Call('editor_tour_start', TJSONObject.Create(['text', TOUR, 'step', 'nothing']));
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+  Call('editor_tour_state');
+  AssertEquals('no tour left running', RPC_REFUSED, ErrorCode);
+end;
+
+procedure TTestTourSession.TestNextWaitsUntilDone;
+begin
+  Start;
+  Call('editor_tour_next');
+  AssertEquals('a step with no wait goes on', 'tool', Answer.Strings['id']);
+  AssertEquals('line', Answer.Objects['point'].Strings['tool']);
+  Call('editor_tour_next', TJSONObject.Create(['tool', 'select']));
+  AssertEquals(RPC_REFUSED, ErrorCode);
+  Call('editor_tour_state', TJSONObject.Create(['tool', 'line']));
+  AssertEquals('done', Answer.Strings['status']);
+  Call('editor_tour_next', TJSONObject.Create(['tool', 'line']));
+  AssertEquals('a', Answer.Strings['id']);
+end;
+
+procedure TTestTourSession.TestShowMeAndUndo;
+begin
+  Start('a');
+  Call('editor_tour_show_me');
+  AssertEquals('done', Answer.Strings['status']);
+  AssertNotNull(FServer.Document.Pattern.FindObject('A'));
+  AssertTrue(FServer.Document.UndoDescription.StartsWith(rsTourChangePrefix));
+  Call('undo');
+  Call('editor_tour_state');
+  AssertEquals('waiting', Answer.Strings['status']);
+  Call('editor_tour_show_me');
+  Call('editor_tour_next');
+  AssertEquals('b', Answer.Strings['id']);
+end;
+
+procedure TTestTourSession.TestGoToMakesThePatternAgain;
+begin
+  Start('select');
+  Call('delete', TJSONObject.Create(['name', 'Line_A_B']));
+  Call('editor_tour_goto', TJSONObject.Create(['step', 'select']));
+  AssertEquals(5, Answer.Integers['index']);
+  AssertNotNull('made again', FServer.Document.Pattern.FindObject('Line_A_B'));
+  Call('editor_tour_state', TJSONObject.Create(['selection', TJSONArray.Create([FServer.Document.Pattern.FindObject('Line_A_B').Key])]));
+  AssertEquals('done', Answer.Strings['status']);
+  AssertTrue(Answer.Booleans['last']);
+  Call('editor_tour_next');
+  AssertEquals('the end', RPC_REFUSED, ErrorCode);
+  Call('editor_tour_goto', TJSONObject.Create(['step', 'b']));
+  AssertNull('back', FServer.Document.Pattern.FindObject('B'));
+  Call('editor_tour_goto', TJSONObject.Create(['step', 'nothing']));
+  AssertEquals(RPC_INVALID_PARAMS, ErrorCode);
+end;
+
+procedure TTestTourSession.TestShowMeRefusedWhenSomethingIsMissing;
+begin
+  Start('line');
+  Call('delete', TJSONObject.Create(['name', 'B']));
+  Call('editor_tour_show_me');
+  AssertTrue(ErrorMessage, Pos('B is not in the pattern', ErrorMessage) = 1);
+  AssertNull('nothing made', FServer.Document.Pattern.FindObject('Line_A_B'));
+end;
+
+procedure TTestTourSession.TestDiffersSaysHow;
+begin
+  Start('b');
+  Call('add_point', TJSONObject.Create(['type', 'freePoint', 'x', '30', 'y', '0']));
+  Call('editor_tour_state');
+  AssertEquals('differs', Answer.Strings['status']);
+  AssertEquals('B should be: Offset point (it is: Free point)', Answer.Strings['message']);
+end;
+
+procedure TTestTourSession.TestEndAndNotRunning;
+begin
+  Call('editor_tour_state');
+  AssertEquals(RPC_REFUSED, ErrorCode);
+  Start('b');
+  Call('editor_tour_end');
+  AssertTrue(Answer.Booleans['ended']);
+  AssertNotNull('the pattern stays', FServer.Document.Pattern.FindObject('A'));
+  Call('editor_tour_show_me');
+  AssertEquals(RPC_REFUSED, ErrorCode);
+end;
+
+procedure TTestTourSession.TestNotOfferedAsTools;
+var
+  Tools: TJSONArray;
+  Index: integer;
+  ToolName: string;
+begin
+  Tools := McpTools;
+  try
+    for Index := 0 to Tools.Count - 1 do
+    begin
+      ToolName := Tools.Objects[Index].Strings['name'];
+      AssertFalse(ToolName, ToolName.StartsWith('editor_tour'));
+    end;
+  finally
+    FreeAndNil(Tools);
+  end;
+end;
+
+initialization
+  RegisterTest(TTestTourSession);
+end.

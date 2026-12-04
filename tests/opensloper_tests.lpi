@@ -401,6 +401,11 @@
         <UnitName Value="Sloper.Tests.TourRunner"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.toursession.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.TourSession"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.apptools.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.AppTools"/>

@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call and the runner. The rest is planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner and the engine's methods. The bubbles and the tours themselves are planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -110,10 +110,29 @@ A step ends when the user has done what it asks, checked after each change and e
 | The tour file: loading, checking and the schema's table | `Sloper.Core.Tour`, no LCL |
 | The runner: step, references, waits, matching, Show me, and the names a tour may use | `TTourRunner` and `CheckTourNames` in `Sloper.Editor.Tour`, no LCL. It takes the UI state (tool, tab, selection keys) from the front end on each check, and makes the calls through a `TTourCaller` |
 | The calls | `TApiTourCaller` in `Sloper.API.TourCaller`, which keeps to `TourAllowed` |
-| The engine's methods | `editor_tour_list`, `editor_tour_start`, `editor_tour_state`, `editor_tour_show_me`, `editor_tour_goto` in `Sloper.API.EditorServer`; not MCP tools |
+| The engine's methods | `TTourSession` in `Sloper.API.TourSession`, which `TEditorApiServer` hands the `editor_tour_` methods; not MCP tools. See below |
 | The desktop's bubble and anchors | `Sloper.UI.TourBubble`, `Sloper.UI.TourAnchors` |
 | The web's bubble | `web/src/ui/tourBubble.ts`, with `data-tour` attributes on the widgets |
 | Bundled tours | `data/tours/*.json`, read through `TAppPaths`; the web build copies them into the app and passes the text to the engine |
+
+## The engine's methods
+
+The web editor runs a tour through these, with the tour file's text; the desktop calls the runner directly.
+
+| Method | Does |
+| --- | --- |
+| `editor_tour_list` | Each tour's title, description, unit, tutorial and number of steps, from the texts given, or why it cannot be offered (it fails to load or `CheckTourNames`) |
+| `editor_tour_start` | Loads and checks the tour, then makes the pattern as at the step given (the first by default): a new pattern in the tour's unit and the earlier steps' calls. Like File → New, so the editor asks to save first |
+| `editor_tour_state` | The step and its check |
+| `editor_tour_next` | The next step. Refused until the step is done, unless it has no wait, and at the last step |
+| `editor_tour_goto` | A step by its id, making the pattern again: Back and Start from step |
+| `editor_tour_show_me` | Show me. Refused, with `MatchesBefore`'s reason, when the pattern lacks what the step needs |
+| `editor_tour_end` | Leaves the tour; the pattern stays |
+
+- Every method but list and end answers the step: `index`, `count`, `id`, `say`, `point` and `wait` as the file writes them (null for none), `showMe` when the step has calls, `last`, and `status` (`waiting`, `done`, `differs`) with `message`. Also the tour's `title` and `tutorial`.
+- The window's state comes with each call: `tool`, `tab` and `selection`. The engine cannot see them.
+- Start, go to and Show me are refused while a change is open, such as a drag.
+- A tour that fails to start leaves no tour running. One whose own call fails on Next is ended, with the reason.
 
 ## Security
 
