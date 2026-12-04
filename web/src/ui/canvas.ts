@@ -55,6 +55,7 @@ import {
   type CanvasToolHandler,
   type CanvasToolHost,
 } from './canvasTools.ts';
+import { closeContextMenu, parseContextMenu, type ContextMenuModel } from './contextMenu.ts';
 import { askDelete } from './deleteDialog.ts';
 import { chooseSeams } from './seamsDialog.ts';
 import { chooseConversion } from './convertDialog.ts';
@@ -122,6 +123,11 @@ export interface CanvasEvents {
   painted(view: ViewTransform, unit: MeasureUnit): void;
   // The pointer over the canvas, in model mm, or undefined once it leaves
   pointerAt(model: Vec2 | undefined): void;
+  // Whether Paste has something to paste, for the right-click menu
+  canPaste(): boolean;
+  // A right-click with the select tool, its menu's selection already made:
+  // where in the page to show the menu
+  contextMenu(menu: ContextMenuModel, clientX: number, clientY: number): void;
 }
 
 // An object as the API takes it: by ID, or by name for a repeat's point not yet given one
@@ -1081,6 +1087,30 @@ export class PatternCanvas implements CanvasToolHost {
     };
   }
 
+  // As the desktop: a right-click on an object not selected selects it alone,
+  // and on one selected keeps the selection; the menu acts on that
+  private async contextMenuAt(at: Vec2, clientX: number, clientY: number): Promise<void> {
+    closeContextMenu();
+    const model = this.view.toModel(at);
+    const radius = this.view.pixelsToMM(SNAP_RADIUS);
+    const menu = parseContextMenu(
+      await this.document.read('editor_context_menu', {
+        x: model.x,
+        y: model.y,
+        pointRadius: radius,
+        edgeRadius: radius,
+        noteMargin: this.view.pixelsToMM(NOTE_HIT_PIXELS),
+        fileName: this.document.fileName,
+        selection: this.selectionParams(),
+        canPaste: this.events.canPaste(),
+      }),
+    );
+    if (menu.selection.join(' ') !== [...this.selection].join(' ')) {
+      this.select(menu.selection);
+    }
+    this.events.contextMenu(menu, clientX, clientY);
+  }
+
   private clickKind(event: PointerEvent, at: Vec2): ClickKind {
     if (event.altKey) {
       return 'all';
@@ -1099,8 +1129,12 @@ export class PatternCanvas implements CanvasToolHost {
       this.mode = 'panning';
       this.autoFit = false;
     } else if (event.button === RIGHT_BUTTON) {
-      // Drops a tool's first click, as on the desktop
-      this.tools.get(this.tool)?.cancel();
+      if (this.tool === SELECT_TOOL) {
+        this.contextMenuAt(at, event.clientX, event.clientY).catch(this.fail.bind(this));
+      } else {
+        // Drops a tool's first click, as on the desktop
+        this.tools.get(this.tool)?.cancel();
+      }
       return;
     } else if (event.button === LEFT_BUTTON) {
       this.mode = 'pressed';

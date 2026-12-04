@@ -323,9 +323,9 @@ Any number of edges can join the same two points, each with its own role (`Line_
 
 ### Right-click menu
 
-A right-click on the canvas with the Select tool opens a menu of what can be done to the selection (#283). `Sloper.Editor.ContextMenu` builds it without the LCL, so the desktop and web apps show the same menu. The desktop's items are the main menu's own actions, with their icons and keys; a canvas without `OnContextMenu` lists what is under the pointer instead.
+A right-click on the canvas with the Select tool opens a menu of what can be done to the selection (#283). `Sloper.Editor.ContextMenu` builds it without the LCL, so the desktop and web apps show the same menu. The desktop's items are the main menu's own actions, with their icons and keys; a canvas without `OnContextMenu` lists what is under the pointer instead. The web canvas asks `editor_context_menu` for the menu, draws it in the page, and runs its items as its boxes and buttons do.
 
-- **What it acts on.** Right-clicking an object outside the selection selects that object alone. Right-clicking one in the selection keeps the whole selection. Right-clicking empty canvas keeps the selection and adds Paste when there is something to paste.
+- **What it acts on.** Right-clicking an object outside the selection selects that object alone. Right-clicking one in the selection keeps the whole selection. A selected piece lies under its own points and edges, so a right-click on one of those picks it out; inside the piece, away from them, keeps the piece. Right-clicking empty canvas keeps the selection and adds Paste when there is something to paste.
 - **What it offers.** Only the commands that fit the selection; the rest are left out, not greyed. Each Tools command has a check of what it needs (`SelectionCommandFits`, `PointConversionFits`). A command can still refuse, saying why, for where things lie; a command the check leaves out never works.
 - **Order.** The Tools menu's groups, each with a divider: Arc; Edge; Offset; Points, with Change Point To as a submenu; Markings; Transform; then the View menu's piece commands, Lock or Unlock, and Cut, Copy, Paste and Delete.
 - **Select Here.** A submenu of everything under the pointer, to pick one, shown where more than one object lies.

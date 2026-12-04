@@ -103,6 +103,7 @@ type
     function DoScene(Params: TJSONObject): TJSONData;
     function DoSnap(Params: TJSONObject): TJSONData;
     function DoObjectsAt(Params: TJSONObject): TJSONData;
+    function DoContextMenu(Params: TJSONObject): TJSONData;
     function DoObjectsInBox(Params: TJSONObject): TJSONData;
     function DoHandles(Params: TJSONObject): TJSONData;
     function DoBounds(Params: TJSONObject): TJSONData;
@@ -222,6 +223,15 @@ resourcestring
     'click, `clicked`, what it selects, or null, and `message`, which it is of several, or empty';
   rsEditorObjectsSelection = 'The selected objects'' IDs, whose callouts'' tips and curves'' handles lie over ' +
     'everything else; any gone since, as after an undo, are left out';
+  rsEditorContextMenu = 'The right-click menu at a place, as the desktop shows it: what it acts on, the commands that ' +
+    'fit that, and the objects to pick from. Changes nothing; the caller selects what it acts on.';
+  rsEditorContextSelection = 'The selected objects'' IDs; a right-click on one of them keeps them all';
+  rsEditorContextCanPaste = 'Whether there is something to paste, offered on a right-click where nothing lies';
+  rsEditorContextMenuReturns = '`selection`, the IDs the menu acts on; `items`, the commands in menu order, each with ' +
+    '`action` (selectionCommand, changePoint, transform, pieceView, cut, copy, paste or delete), `group` (a divider ' +
+    'goes between two groups), `name` (the command as editor_selection_command, editor_convert_point, the transforms ' +
+    'or editor_piece_view name it), `caption` and `icon`; `here`, everything under the place, and `connected`, what ' +
+    'the object clicked reads and what reads it, each `id` and `caption`';
   rsEditorVariableAdd = 'Adds a variable as the Variables tab''s Add does: the next free name, with formula 0, as one ' +
     'undo step.';
   rsEditorVariableAddReturns = '`id`, the new variable''s';
@@ -687,6 +697,7 @@ uses
   Sloper.Core.Shortcuts, Sloper.Core.IconSet, Sloper.Core.JSON, Sloper.API.WebText, Sloper.Editor.UnitChoice, Sloper.Editor.Scene,
   Sloper.Editor.Completion, Sloper.Editor.ObjectList,
   Sloper.Editor.Suggestion, Sloper.Editor.Tools, Sloper.Editor.SelectionEdits, Sloper.Editor.PieceView, Sloper.Editor.ToolEdits, Sloper.Editor.PropertyText,
+  Sloper.Editor.ContextMenu,
   Sloper.Core.Note, Sloper.Core.Stamp, Sloper.Core.Seam, Sloper.Core.Settings, Sloper.Core.Measurements, Sloper.Editor.PropertyRows,
   Sloper.Editor.FeatureForms, Sloper.Editor.MaterialList, Sloper.Core.Units, base64, Sloper.Core.PatternSources, Sloper.Core.Fragment,
   Sloper.Core.VariableImport, Sloper.API.Shapes,
@@ -750,6 +761,15 @@ begin
     AddApiParam(Built, 'y', apNumber, True, rsEditorY);
     AddApiParam(Built, 'radius', apNumber, True, rsEditorRadius);
     AddApiParam(Built, 'anchor', apReference, False, rsEditorAnchor);
+    AddApiMethod(Built, 'editor_context_menu', rsEditorContextMenu, rsEditorContextMenuReturns, True);
+    AddApiParam(Built, 'x', apNumber, True, rsEditorX);
+    AddApiParam(Built, 'y', apNumber, True, rsEditorY);
+    AddApiParam(Built, 'pointRadius', apNumber, True, rsEditorPointRadius);
+    AddApiParam(Built, 'edgeRadius', apNumber, True, rsEditorEdgeRadius);
+    AddApiParam(Built, 'noteMargin', apNumber, False, rsEditorNoteMargin);
+    AddApiParam(Built, 'fileName', apText, False, rsEditorFileName);
+    AddApiParam(Built, 'selection', apReferences, False, rsEditorContextSelection);
+    AddApiParam(Built, 'canPaste', apFlag, False, rsEditorContextCanPaste);
     AddApiMethod(Built, 'editor_objects_at', rsEditorObjectsAt, rsEditorObjectsAtReturns, True);
     AddApiParam(Built, 'x', apNumber, True, rsEditorX);
     AddApiParam(Built, 'y', apNumber, True, rsEditorY);
@@ -1408,6 +1428,72 @@ begin
     Answer.Add('message', Message);
   end;
   Result := Answer;
+end;
+
+// The command an item runs, as the method that runs it names it
+function ContextItemName(const Item: TContextItem): string;
+begin
+  case Item.Action of
+    caSelectionCommand: Result := SELECTION_COMMAND_NAMES[Item.Command];
+    caChangePoint: Result := POINT_CONVERSION_TYPES[Item.Conversion];
+    caTransform: Result := TRANSFORM_KIND_NAMES[Item.Transform];
+    caPieceView: Result := PIECE_VIEW_NAMES[Item.PieceView];
+    else
+      Result := CONTEXT_ACTION_NAMES[Item.Action];
+  end;
+end;
+
+// As the desktop's menus show it; a point conversion has none
+function ContextItemIcon(const Item: TContextItem): string;
+const
+  TRANSFORM_ICONS: array[TTransformKind] of TAppIcon = (aiRotate, aiMirror, aiMove);
+  PIECE_VIEW_ICONS: array[TPieceViewCommand] of TAppIcon = (aiHidePiece, aiShowPieces, aiIsolate, aiBringToFront, aiSendToBack);
+begin
+  case Item.Action of
+    caSelectionCommand: Result := APP_ICON_NAMES[SelectionCommandIcon(Item.Command)];
+    caChangePoint: Result := '';
+    caTransform: Result := APP_ICON_NAMES[TRANSFORM_ICONS[Item.Transform]];
+    caPieceView: Result := APP_ICON_NAMES[PIECE_VIEW_ICONS[Item.PieceView]];
+    caCut: Result := APP_ICON_NAMES[aiCut];
+    caCopy: Result := APP_ICON_NAMES[aiCopy];
+    caPaste: Result := APP_ICON_NAMES[aiPaste];
+    else
+      Result := APP_ICON_NAMES[aiDelete];
+  end;
+end;
+
+function ContextPicksToJSON(Pattern: TPattern; const Keys: TStringArray): TJSONArray;
+var
+  Key: string;
+begin
+  Result := TJSONArray.Create;
+  for Key in Keys do
+    if Assigned(Pattern.FindNode(Key)) then
+      Result.Add(TJSONObject.Create(['id', KeyToJSON(Key), 'caption', ContextPickCaption(Pattern, Key)]));
+end;
+
+function TEditorApiServer.DoContextMenu(Params: TJSONObject): TJSONData;
+var
+  At: TVec2;
+  NoteMargin: double;
+  Here: TStringArray;
+  Menu: TContextMenu;
+  Item: TContextItem;
+  Items: TJSONArray;
+begin
+  At := Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y'));
+  NoteMargin := 0;
+  OptionalNumber(Params, 'noteMargin', NoteMargin);
+  Here := Concat(NotesAt(Document.Pattern, At, FieldValuesFor(Params), NoteMargin),
+    ObjectsAt(Document.Pattern, At, RequireNumber(Params, 'pointRadius'), RequireNumber(Params, 'edgeRadius')));
+  Menu := BuildContextMenu(Document.Pattern, ShownKeysParam(Params, 'selection'), Here,
+    ContextClickedKey(Document.Pattern, Here, ShownKeysParam(Params, 'selection')), BooleanParam(Params, 'canPaste'));
+  Items := TJSONArray.Create;
+  for Item in Menu.Items do
+    Items.Add(TJSONObject.Create(['action', CONTEXT_ACTION_NAMES[Item.Action], 'group', CONTEXT_GROUP_NAMES[Item.Group],
+      'name', ContextItemName(Item), 'caption', ContextItemCaption(Item), 'icon', ContextItemIcon(Item)]));
+  Result := TJSONObject.Create(['selection', KeysToJSON(Menu.Selection), 'items', Items, 'here',
+    ContextPicksToJSON(Document.Pattern, Menu.Here), 'connected', ContextPicksToJSON(Document.Pattern, Menu.Connected)]);
 end;
 
 function TEditorApiServer.DoVariableAdd: TJSONData;
@@ -3707,6 +3793,7 @@ begin
     'editor_nudge': Result := DoNudge(Params);
     'editor_convert_point': Result := DoConvertPoint(Params);
     'editor_selection_command': Result := DoSelectionCommand(Params);
+    'editor_context_menu': Result := DoContextMenu(Params);
     'editor_show_annotations': Result := DoShowAnnotations(Params);
     'editor_piece_view': Result := DoPieceView(Params);
     'editor_copy': Result := DoCopy(Params, False);

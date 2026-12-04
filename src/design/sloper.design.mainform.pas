@@ -1573,7 +1573,6 @@ var
   procedure AddPicks(const ACaption: string; const Keys: TStringArray);
   var
     Key: string;
-    Node: TEvalNode;
     Submenu, MenuItem: TMenuItem;
   begin
     if Length(Keys) = 0 then
@@ -1581,11 +1580,10 @@ var
     Submenu := AddSubmenu(ACaption);
     for Key in Keys do
     begin
-      Node := FDocument.Pattern.FindNode(Key);
-      if not Assigned(Node) then
+      if not Assigned(FDocument.Pattern.FindNode(Key)) then
         Continue;
       MenuItem := TMenuItem.Create(FContextMenu);
-      MenuItem.Caption := Format(rsCanvasPickItem, [Node.DisplayName, TypeCaption(Node)]);
+      MenuItem.Caption := ContextPickCaption(FDocument.Pattern, Key);
       MenuItem.Hint := Key;
       MenuItem.Checked := IndexStr(Key, FCanvas.Selection) >= 0;
       MenuItem.OnClick := @ContextPickClick;

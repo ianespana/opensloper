@@ -59,9 +59,10 @@ type
     Connected: TStringArray;
   end;
 
-// The object a right-click is on, of Here as ObjectsAt gives it: one already
-// selected, so the whole selection stays, otherwise what a plain click there
-// selects; '' for nothing there
+// The object a right-click is on, of Here as ObjectsAt gives it: a selected
+// point, edge or note there, so the whole selection stays, otherwise what a
+// plain click there selects; '' for nothing there. A selected piece counts
+// only where a click would pick it, as it lies under all its points and edges.
 function ContextClickedKey(Pattern: TPattern; const Here, Selection: TStringArray): string;
 // What a right-click acts on: the selection when ClickedKey is in it or is
 // empty (a right-click on nothing), otherwise the object clicked alone
@@ -76,6 +77,8 @@ function BuildContextMenu(Pattern: TPattern; const Selection, Here: TStringArray
 function ConnectedKeys(Pattern: TPattern; const Key: string): TStringArray;
 // "Split Edge", "Rotate Copy", "Hide Piece", "Cut"
 function ContextItemCaption(const Item: TContextItem): string;
+// An object in Select Here or Connected: "Line_A_B (Line)"
+function ContextPickCaption(Pattern: TPattern; const Key: string): string;
 
 const
   // As the API names them
@@ -89,18 +92,20 @@ resourcestring
   rsContextConnected = 'Connected';
   rsContextChangeTo = 'Change Point To';
   rsContextCopy = 'Copy';
+  // An object's name and kind
+  rsContextPickItem = '%s (%s)';
 
 implementation
 
 uses
-  StrUtils, Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Fragment, Sloper.Editor.Scene;
+  StrUtils, Sloper.Core.Evaluator, Sloper.Core.Draft, Sloper.Core.Fragment, Sloper.Editor.Scene, Sloper.Editor.ObjectList, Sloper.Core.Piece;
 
 function ContextClickedKey(Pattern: TPattern; const Here, Selection: TStringArray): string;
 var
   Key, Message: string;
 begin
   for Key in Here do
-    if IndexStr(Key, Selection) >= 0 then
+    if (IndexStr(Key, Selection) >= 0) and not (Pattern.FindNode(Key) is TPieceObject) then
       Exit(Key);
   Result := ClickedKey(Pattern, Here, Selection, ckFirst, Message);
 end;
@@ -299,6 +304,17 @@ begin
     else
       Result := rsSelectionDelete;
   end;
+end;
+
+function ContextPickCaption(Pattern: TPattern; const Key: string): string;
+var
+  Node: TEvalNode;
+begin
+  Node := Pattern.FindNode(Key);
+  if Assigned(Node) then
+    Result := Format(rsContextPickItem, [Node.DisplayName, TypeCaption(Node)])
+  else
+    Result := '';
 end;
 
 end.

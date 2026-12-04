@@ -201,8 +201,8 @@ listed in
 
 ## The right-click menu
 
-In the desktop app, right-click an object with the Select tool for the
-commands that fit it.
+Right-click an object with the Select tool for the commands that fit it.
+The desktop and web apps show the same menu.
 
 - Right-clicking an object that isn't selected selects it first.
 - Right-clicking one that is selected keeps the whole selection, so the menu

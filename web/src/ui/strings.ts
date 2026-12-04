@@ -191,6 +191,10 @@ export const STRINGS = {
   toolsBoxHint: 'Sloper.API.WebText.rsToolsBoxHint',
   changePointTo: 'Sloper.API.WebText.rsChangePointTo',
   changePointHint: 'Sloper.API.WebText.rsChangePointHint',
+  // The canvas's right-click menu's submenus
+  contextSelectHere: 'Sloper.Editor.ContextMenu.rsContextSelectHere',
+  contextConnected: 'Sloper.Editor.ContextMenu.rsContextConnected',
+  contextChangeTo: 'Sloper.Editor.ContextMenu.rsContextChangeTo',
   labelsContextual: 'Sloper.API.WebText.rsLabelsContextual',
   labelsAll: (holdKeys: string): string => fill('Sloper.API.WebText.rsLabelsAll', holdKeys),
   labelsNone: 'Sloper.API.WebText.rsLabelsNone',
