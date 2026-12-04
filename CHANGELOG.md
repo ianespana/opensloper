@@ -13,6 +13,12 @@ Changed, Fixed and Removed under each version.
 
 ## Unreleased
 
+### Added
+
+- Right-clicking an object in the Design app offers the commands that fit
+  what is selected, with Select Here and Connected submenus to pick the
+  objects under the pointer or those linked to the one clicked (#283).
+
 ## 0.11.1 — 2026-12-04
 
 ### Fixed

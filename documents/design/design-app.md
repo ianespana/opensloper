@@ -321,6 +321,16 @@ A line with a marking role or a point with a marker joins every piece it lies in
 
 Any number of edges can join the same two points, each with its own role (`Line_A_B2`). Coinciding edges are drawn 3 px apart on screen only. A click picks points first, then the nearest edge (highest role on top), then the smallest piece; clicking again or Alt-click cycles through what is there, and a right-click lists it (`ObjectsAt`, `CoincidentEdges`, `NextKey`).
 
+### Right-click menu
+
+A right-click on the canvas with the Select tool opens a menu of what can be done to the selection (#283). `Sloper.Editor.ContextMenu` builds it without the LCL, so the desktop and web apps show the same menu.
+
+- **What it acts on.** Right-clicking an object outside the selection selects that object alone. Right-clicking one in the selection keeps the whole selection. Right-clicking empty canvas keeps the selection and adds Paste when there is something to paste.
+- **What it offers.** Only the commands that fit the selection; the rest are left out, not greyed. Each Tools command has a check of what it needs (`SelectionCommandFits`, `PointConversionFits`). A command can still refuse, saying why, for where things lie; a command the check leaves out never works.
+- **Order.** The Tools menu's groups, each with a divider: Arc; Edge; Offset; Points, with Change Point To as a submenu; Markings; Transform; then the View menu's piece commands, Lock or Unlock, and Cut, Copy, Paste and Delete.
+- **Select Here.** A submenu of everything under the pointer, to pick one, as the right-click list was before.
+- **Connected.** A submenu of what the object clicked reads and what reads it: a point's edges, an edge's end points and pieces, a piece's edges.
+
 **Offset edge.** Topstitching runs a fixed distance from an edge, so an offset edge makes it from one edge or a run joined end to end, following its sources. Outer corners mitre as allowance does, inner corners trim. Inside or outside a piece is worked out once and stored as left or right, so the offset reads only its edges, never the piece (which would be circular). Tools → Offset → Inside Piece makes a stitch line that joins the piece. Where an inner corner leaves no room for a part, so the mitre falls past its end, the parts either side are joined where they cross, carried on straight if need be (`CrossJoin`); a short part swallowed whole between its neighbours, as the step out to a button extension under a facing's width, is left out (`JoinAll`), and only a run whose first part is swallowed collapses. Either end can be **limited** by an edge (`startLimit`, `endLimit`): the offset is cut back to where it crosses that edge, or carried on straight along its end's direction to it, the crossing nearest that end, and its end is moved exactly onto the crossing so a point there can split the limit. A facing's inner edge meets the shoulder and centre front this way whatever the width or the angle at the corner; a limit it cannot reach makes it invalid.
 
 A fold on the piece's own edge is not a line but the piece's `foldEdge`.

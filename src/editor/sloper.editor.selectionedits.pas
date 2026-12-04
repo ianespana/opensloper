@@ -130,6 +130,14 @@ function LockSelection(Document: TPatternDocument; const Selection: TStringArray
 // Role is the one new edges get, for the arc
 function RunSelectionCommand(Document: TPatternDocument; const Selection: TStringArray; Command: TSelectionCommand;
   Role: TEdgeRole = erOutline): TSelectionEdit;
+// Whether the selection is what Command needs, as far as can be told without
+// making the change, for a menu of the commands that fit. The command may
+// still refuse, saying why, for where things lie or how they are placed; it
+// never works when this says no.
+function SelectionCommandFits(Pattern: TPattern; const Selection: TStringArray; Command: TSelectionCommand): boolean;
+// Whether the first selected is a point that can become Conversion, and the
+// rest are the points and edges it is placed from, in order
+function PointConversionFits(Pattern: TPattern; const Selection: TStringArray; Conversion: TPointConversion): boolean;
 // "Split Edge", as the Icons page names it, the menu or submenu of Tools it
 // is in ('' for Tools itself), and what it does
 function SelectionCommandCaption(Command: TSelectionCommand): string;
@@ -229,7 +237,8 @@ resourcestring
 implementation
 
 uses
-  StrUtils, Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.TypeChange, Sloper.Core.Drag,
+  StrUtils, Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.TypeChange, Sloper.Core.Drag, Sloper.Core.CurveNodes,
+  Sloper.Core.PointMerge,
   Sloper.Core.Note, Sloper.Core.Transform, Sloper.Editor.DeleteChoice, Sloper.Editor.Scene, Sloper.Editor.SelectionDrag;
 
 const
@@ -1084,6 +1093,245 @@ begin
     scLock: Result := LockSelection(Document, Selection, True);
     scUnlock: Result := LockSelection(Document, Selection, False);
   end;
+end;
+
+function CountPoints(Pattern: TPattern; const Selection: TStringArray): integer;
+var
+  Key: string;
+begin
+  Result := 0;
+  for Key in Selection do
+    if Pattern.FindNode(Key) is TPointObject then
+      Inc(Result);
+end;
+
+// Every selected edge can change, as ConvertSelection stops at the first that cannot
+function EdgesConvert(Pattern: TPattern; const Selection: TStringArray; ToCurve: boolean): boolean;
+var
+  Key: string;
+  Node: TEvalNode;
+begin
+  Result := False;
+  for Key in EdgeKeys(Pattern, Selection) do
+  begin
+    Node := Pattern.FindNode(Key);
+    if ToCurve and ((Node is TCurveObject) or (Node is TArcObject)) then
+      Exit(False);
+    if not ToCurve and (Node is TLineObject) then
+      Exit(False);
+    Result := True;
+  end;
+end;
+
+// A curve, and points it does not run through yet
+function InsertNodeFits(Pattern: TPattern; const Selection: TStringArray): boolean;
+var
+  EdgeKey, Key: string;
+  Points: TStringArray;
+begin
+  if not CurveAndPoints(Pattern, Selection, EdgeKey, Points) or not HasNodes(Pattern, EdgeKey) then
+    Exit(False);
+  for Key in Points do
+    if IndexStr(Key, Pattern.FindNode(EdgeKey).InputKeys) >= 0 then
+      Exit(False);
+  Result := True;
+end;
+
+function NodeEditFits(Pattern: TPattern; const Selection: TStringArray; Command: TSelectionCommand): boolean;
+var
+  EdgeKey: string;
+  Points: TStringArray;
+  Edge: TEdgeObject;
+begin
+  if not CurveAndPoints(Pattern, Selection, EdgeKey, Points) then
+    Exit(False);
+  Edge := TEdgeObject(Pattern.FindNode(EdgeKey));
+  if Command = scRemoveNode then
+    Result := RemoveNodesRefusal(Pattern, Edge, Points) = ''
+  else
+    Result := SetCornerRefusal(Pattern, Edge, Points, Command = scCornerNode) = '';
+end;
+
+function BreakFits(Pattern: TPattern; const Selection: TStringArray): boolean;
+var
+  Node: TEvalNode;
+begin
+  Node := nil;
+  if Length(Selection) = 1 then
+    Node := Pattern.FindNode(Selection[0]);
+  Result := (Node is TPointObject) and not (Node is TRepeatPoint) and not (Node is TPointCopy) and
+    (Length(ConnectingEdges(Pattern, TPointObject(Node))) >= 2);
+end;
+
+function RepeatFits(Pattern: TPattern; const Selection: TStringArray): boolean;
+var
+  Points, Edges: integer;
+begin
+  Points := CountPoints(Pattern, Selection);
+  Edges := Length(EdgeKeys(Pattern, Selection));
+  Result := (Points = 2) and (Edges = 0) or (Points = 0) and (Edges = 1);
+end;
+
+// As MarkSelection reads the selection. A line attached to a piece is one
+// with a marking role, inside the piece rather than on its outline; a point
+// attached has a marker.
+function MarkingFits(Pattern: TPattern; const Selection: TStringArray; Kind: TMarkingKind): boolean;
+var
+  Key: string;
+  Node, Target: TEvalNode;
+  Piece: TPieceObject;
+begin
+  Piece := nil;
+  Target := nil;
+  for Key in Selection do
+  begin
+    Node := Pattern.FindNode(Key);
+    if Kind = mkPoint then
+    begin
+      if ((Node is TPointObject) or (Node is TRepeatObject)) and (TDraftObject(Pattern.FindNode(MarkerKey(Pattern, Key))).Marker <> pmHole) then
+        Exit(True);
+    end
+    else if Node is TPieceObject then
+      Piece := TPieceObject(Node)
+    else if (Node is TEdgeObject) or ((Kind = mkLine) and ((Node is TPointObject) or (Node is TRepeatObject))) then
+      Target := Node;
+  end;
+  Result := Assigned(Piece) and Assigned(Target) and (Length(Selection) = 2);
+  if Result and (Kind = mkLine) and (Target is TEdgeObject) then
+    Result := (TEdgeObject(Target).Role in MARKING_ROLES) and (Piece.PathIndexOf(Target.Key) < 0)
+  else if Result and (Kind = mkLine) then
+    Result := TDraftObject(Pattern.FindNode(MarkerKey(Pattern, Target.Key))).Marker <> pmPlain;
+end;
+
+// The selected piece has a marking on the other selected object
+function UnmarkFits(Pattern: TPattern; const Selection: TStringArray): boolean;
+var
+  Key, Target: string;
+  Piece: TPieceObject;
+  Marking: TPieceMarking;
+begin
+  Piece := SelectedPiece(Pattern, Selection);
+  if not Assigned(Piece) then
+    Exit(False);
+  Target := '';
+  for Key in Selection do
+    if not (Pattern.FindNode(Key) is TPieceObject) then
+      Target := MarkerKey(Pattern, Key);
+  Result := False;
+  if Target <> '' then
+    for Marking in Piece.Markings do
+      if (Marking.PointKey = Target) or (Marking.EdgeKey = Target) then
+        Exit(True);
+end;
+
+function HasCopies(Pattern: TPattern; const Selection: TStringArray): boolean;
+var
+  Key: string;
+  Node: TEvalNode;
+begin
+  Result := False;
+  for Key in Selection do
+  begin
+    Node := Pattern.FindNode(Key);
+    if (Node is TPointCopy) or (Node is TEdgeCopy) or (Node is TTransformObject) then
+      Exit(True);
+  end;
+end;
+
+// Something selected is not yet as Lock would leave it
+function LockFits(Pattern: TPattern; const Selection: TStringArray; Lock: boolean): boolean;
+var
+  Key: string;
+  Node: TEvalNode;
+begin
+  Result := False;
+  for Key in Selection do
+  begin
+    Node := Pattern.FindNode(Key);
+    if (Node is TDraftObject) and (Pattern.IsLocked(Node) <> Lock) then
+      Exit(True);
+  end;
+end;
+
+// Two different edges with an end in common, as AddRoundCorner needs
+function CornerFits(Pattern: TPattern; const Selection: TStringArray): boolean;
+var
+  First, Second: TEvalNode;
+begin
+  if Length(Selection) <> 2 then
+    Exit(False);
+  First := Pattern.FindNode(Selection[0]);
+  Second := Pattern.FindNode(Selection[1]);
+  Result := (First is TEdgeObject) and (Second is TEdgeObject) and (First <> Second) and
+    ((TEdgeObject(First).StartKey = TEdgeObject(Second).StartKey) or (TEdgeObject(First).StartKey = TEdgeObject(Second).EndKey) or
+    (TEdgeObject(First).EndKey = TEdgeObject(Second).StartKey) or (TEdgeObject(First).EndKey = TEdgeObject(Second).EndKey));
+end;
+
+// Only edges, one or a run joined end to end
+function OffsetFits(Pattern: TPattern; const Selection: TStringArray): boolean;
+var
+  Edges: TStringArray;
+  Run: TRunEdgeArray;
+begin
+  Edges := EdgeKeys(Pattern, Selection);
+  Result := (Length(Edges) > 0) and (Length(Edges) = Length(Selection));
+  if Result and (Length(Edges) > 1) then
+    Result := Pattern.ChainRun(Edges, Run);
+end;
+
+function SelectionCommandFits(Pattern: TPattern; const Selection: TStringArray; Command: TSelectionCommand): boolean;
+var
+  EdgeKey, PointKey, Reason: string;
+  Edges: integer;
+begin
+  case Command of
+    scArc: Result := (Length(Selection) = 1) and (Pattern.FindNode(Selection[0]) is TPointObject);
+    scSplitEdge: Result := SplitFromSelection(Pattern, Selection, EdgeKey, PointKey, Reason);
+    scRoundCorner: Result := CornerFits(Pattern, Selection);
+    scToLine, scToCurve: Result := EdgesConvert(Pattern, Selection, Command = scToCurve);
+    scInsertNode: Result := InsertNodeFits(Pattern, Selection);
+    scRemoveNode, scCornerNode, scSmoothNode: Result := NodeEditFits(Pattern, Selection, Command);
+    scOffsetLeft, scOffsetRight: Result := OffsetFits(Pattern, Selection);
+    scOffsetInside, scOffsetOutside:
+    begin
+      Edges := Length(EdgeKeys(Pattern, Selection));
+      Result := Assigned(SelectedPiece(Pattern, Selection)) and (Edges > 0) and (Edges + 1 = Length(Selection));
+    end;
+    scMergePoints: Result := CountPoints(Pattern, Selection) >= 2;
+    scBreakPoint: Result := BreakFits(Pattern, Selection);
+    scRepeat: Result := RepeatFits(Pattern, Selection);
+    scMarkHole: Result := MarkingFits(Pattern, Selection, mkPoint);
+    scAttachMarking: Result := MarkingFits(Pattern, Selection, mkLine);
+    scStitchHoles: Result := MarkingFits(Pattern, Selection, mkStitchHoles);
+    scRemoveMarking: Result := UnmarkFits(Pattern, Selection);
+    scGoToSource: Result := HasCopies(Pattern, Selection);
+    scLock: Result := LockFits(Pattern, Selection, True);
+    scUnlock: Result := LockFits(Pattern, Selection, False);
+  end;
+end;
+
+function PointConversionFits(Pattern: TPattern; const Selection: TStringArray; Conversion: TPointConversion): boolean;
+var
+  Kinds: string;
+  Point, Input: TEvalNode;
+  Index: integer;
+begin
+  Kinds := POINT_CONVERSION_INPUTS[Conversion];
+  if Length(Selection) <> Length(Kinds) + 1 then
+    Exit(False);
+  Point := Pattern.FindNode(Selection[0]);
+  if not (Point is TPointObject) or (Point is TRepeatPoint) or (Point is TPointCopy) then
+    Exit(False);
+  // A free point is free already; the others can be placed again from new inputs
+  if (Conversion = pcFree) and (Point is TFreePoint) then
+    Exit(False);
+  for Index := 1 to Length(Kinds) do
+  begin
+    Input := Pattern.FindNode(Selection[Index]);
+    if (Input = Point) or (Kinds[Index] = 'P') and not (Input is TPointObject) or (Kinds[Index] = 'E') and not (Input is TEdgeObject) then
+      Exit(False);
+  end;
+  Result := True;
 end;
 
 function SelectionCommandCaption(Command: TSelectionCommand): string;

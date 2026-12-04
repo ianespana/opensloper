@@ -461,6 +461,11 @@
         <UnitName Value="Sloper.Tests.SelectionEdits"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.contextmenu.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.ContextMenu"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.objectlist.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.ObjectList"/>
