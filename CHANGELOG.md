@@ -19,6 +19,8 @@ Changed, Fixed and Removed under each version.
   sandbox policies that require image relocation (#278).
 - The Automation API uses UTF-8 for requests and replies even when the
   Windows console uses a different code page (#280).
+- The apps start listening for each other only once their window is up, as a
+  possible fix for crashes at start on some Linux systems (#266).
 
 ## 0.11.0 — 2026-12-03
 

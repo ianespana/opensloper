@@ -127,6 +127,7 @@ type
     procedure WatchTick(Sender: TObject);
     // Comes to the front when asked to show the layout open here
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
+    procedure StartAppLink(Data: PtrInt);
     procedure RefreshProblems;
     procedure StatusResize(Sender: TObject);
     procedure StatusMouseMove(Sender: TObject; Shift: TShiftState; X, Y: integer);
@@ -322,7 +323,6 @@ constructor TPublishForm.Create(AOwner: TComponent);
 var
   PreviewPanel: TPanel;
   HorzBar, VertBar: TScrollBar;
-  Reason: string;
 begin
   inherited CreateNew(AOwner);
   Caption := rsPublishTitle;
@@ -418,11 +418,21 @@ begin
     OpenPath(ParamStr(1));
   // Without it, Publish… opens another window rather than this one, and
   // preferences changed in another app show only after a restart
+  Application.QueueAsyncCall(@StartAppLink, 0);
+end;
+
+// Once the message loop runs and the window is up, so that the listener's
+// thread does not start while Qt is still setting the window up
+procedure TPublishForm.StartAppLink(Data: PtrInt);
+var
+  Reason: string;
+begin
   FAppLink := TAppLink.Start(PUBLISH_KIND, @AppLinkMessage, True, Reason);
 end;
 
 destructor TPublishForm.Destroy;
 begin
+  Application.RemoveAsyncCalls(Self);
   FreeAndNil(FAppLink);
   // Stops a question in progress, which works on the document
   FAssistant.Host := nil;

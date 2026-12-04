@@ -163,6 +163,7 @@ type
     procedure SaveUnit;
     procedure ShowUserUnit;
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
+    procedure StartAppLink(Data: PtrInt);
   public
     constructor Create(AOwner: TComponent); override;
     destructor Destroy; override;
@@ -258,8 +259,6 @@ const
   MODIFIED_MARK: array[boolean] of string = ('', '*');
 
 constructor TMeasurementsForm.Create(AOwner: TComponent);
-var
-  Reason: string;
 begin
   inherited CreateNew(AOwner);
   Caption := rsMeasurementsTitle;
@@ -293,6 +292,15 @@ begin
   FWatch.OnTimer := @WatchTick;
   OpenArguments;
   // Without it, preferences changed in another app show only after a restart
+  Application.QueueAsyncCall(@StartAppLink, 0);
+end;
+
+// Once the message loop runs and the window is up, so that the listener's
+// thread does not start while Qt is still setting the window up
+procedure TMeasurementsForm.StartAppLink(Data: PtrInt);
+var
+  Reason: string;
+begin
   FAppLink := TAppLink.Start(MEASUREMENTS_KIND, @AppLinkMessage, True, Reason);
 end;
 

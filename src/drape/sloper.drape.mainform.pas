@@ -128,6 +128,7 @@ type
     procedure TabsCollapsedChange(Sender: TObject);
     procedure WatchTick(Sender: TObject);
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
+    procedure StartAppLink(Data: PtrInt);
     procedure CloseAsked(Sender: TObject; var CanClose: boolean);
     function ConfirmDiscard: boolean;
     procedure OpenPath(const Path: string);
@@ -283,8 +284,6 @@ const
   VIEW_CAPTIONS: array[TDrapeView] of string = (rsMenuFront, rsMenuBack, rsMenuLeft, rsMenuRight, rsMenuTop, rsMenuThreeQuarter);
 
 constructor TDrapeForm.Create(AOwner: TComponent);
-var
-  Reason: string;
 begin
   inherited CreateNew(AOwner);
   Caption := rsDrapeTitle;
@@ -341,11 +340,21 @@ begin
   FWatch.OnTimer := @WatchTick;
   if (ParamCount >= 1) and FileExists(ParamStr(1)) then
     OpenPath(ParamStr(1));
+  Application.QueueAsyncCall(@StartAppLink, 0);
+end;
+
+// Once the message loop runs and the window is up, so that the listener's
+// thread does not start while Qt is still setting the window up
+procedure TDrapeForm.StartAppLink(Data: PtrInt);
+var
+  Reason: string;
+begin
   FAppLink := TAppLink.Start(DRAPE_KIND, @AppLinkMessage, True, Reason);
 end;
 
 destructor TDrapeForm.Destroy;
 begin
+  Application.RemoveAsyncCalls(Self);
   FreeAndNil(FAppLink);
   // Stops a question in progress, which works on the document
   FAssistant.Host := nil;

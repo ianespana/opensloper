@@ -156,6 +156,7 @@ type
     procedure PreferencesClick(Sender: TObject);
     procedure AssistantKeyClick(Sender: TObject);
     function AppLinkMessage(const Method: string; Params: TJSONObject): boolean;
+    procedure StartAppLink(Data: PtrInt);
     procedure EditCutClick(Sender: TObject);
     procedure EditCopyClick(Sender: TObject);
     procedure PutOnClipboard(const Copied: TFragmentCopy);
@@ -458,8 +459,6 @@ resourcestring
   { TMainForm }
 
 procedure TMainForm.FormCreate(Sender: TObject);
-var
-  Reason: string;
 begin
   MenuFile.Caption := rsMenuFile;
   MenuEdit.Caption := rsMenuEdit;
@@ -534,6 +533,15 @@ begin
   UpdateStatus;
   Application.AddOnDropFilesHandler(@SystemOpenFiles);
   // Without it, preferences changed in another app show only after a restart
+  Application.QueueAsyncCall(@StartAppLink, 0);
+end;
+
+// Once the message loop runs and the window is up, so that the listener's
+// thread does not start while Qt is still setting the window up
+procedure TMainForm.StartAppLink(Data: PtrInt);
+var
+  Reason: string;
+begin
   FAppLink := TAppLink.Start(DESIGN_KIND, @AppLinkMessage, True, Reason);
 end;
 
@@ -1509,6 +1517,7 @@ end;
 procedure TMainForm.FormDestroy(Sender: TObject);
 begin
   Application.RemoveOnDropFilesHandler(@SystemOpenFiles);
+  Application.RemoveAsyncCalls(Self);
   FreeAndNil(FAppLink);
   // Stops answering Claude before anything it would touch goes
   FreeAndNil(FAutomation);
