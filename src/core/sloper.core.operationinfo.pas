@@ -48,7 +48,8 @@ type
     mkFormula,         // a formula giving any value
     mkPatternObject,   // one of the objects this table lists
     mkList,            // a list of objects, whose members are listed after it as list[].member
-    mkGroup);          // an object, whose members are listed after it as group.member
+    mkGroup,           // an object, whose members are listed after it as group.member
+    mkAnyObject);      // an object with any members, such as an API call's parameters
 
   // A name ending in [] is a list of values of its kind, such as sources[]
   TOperationMember = record

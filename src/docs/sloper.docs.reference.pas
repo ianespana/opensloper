@@ -31,8 +31,8 @@ const
   // A page is written to docs/reference/TOPIC.md, and a schema, whose topic is
   // its file name, to docs/reference/schemas/TOPIC; opensloper.py, the Python
   // client of the Automation API, to docs/reference/opensloper.py
-  DOC_TOPICS: array[0..12] of string = ('functions', 'operations', 'files', 'shortcuts', 'icons', 'cli', 'api', 'pattern.schema.json',
-    'measurements.schema.json', 'layout.schema.json', 'drape.schema.json', 'blender.schema.json',
+  DOC_TOPICS: array[0..13] of string = ('functions', 'operations', 'files', 'shortcuts', 'icons', 'cli', 'api', 'pattern.schema.json',
+    'measurements.schema.json', 'layout.schema.json', 'drape.schema.json', 'blender.schema.json', 'tour.schema.json',
     'opensloper.py');
 
 // The page or schema for Topic; False when there is no such topic
@@ -182,6 +182,7 @@ resourcestring
   rsDocKeyMiddleDrag = 'drag with the middle button';
   rsDocKeyRightClick = 'right-click';
   rsDocKindGroup = 'group';
+  rsDocKindAnyObject = 'object';
   rsDocApiDescription = 'OpenSloper''s Automation API: JSON-RPC 2.0 methods to draft and change sewing patterns from a script or an AI assistant such as Claude.';
   rsDocApiTitle = 'Automation API';
   rsDocApiIntro = '`opensloper-cli serve` lets a script or an assistant such as Claude drive a pattern. It reads ' +
@@ -234,7 +235,7 @@ const
   MEMBER_KIND_TEXTS: array[TMemberKind] of string = (rsDocKindLength, rsDocKindAngle, rsDocKindNumber, rsDocKindLengthOrRatio,
     rsDocKindPoint, rsDocKindEdge, rsDocKindPiece, rsDocKindObject, rsDocKindMaterial, rsDocKindChoice, rsDocKindFlag,
     rsDocKindWhole, rsDocKindText, rsDocKindSize, rsDocKindSizeOrNull, rsDocKindFormula, rsDocKindPatternObject,
-    rsDocKindList, rsDocKindGroup);
+    rsDocKindList, rsDocKindGroup, rsDocKindAnyObject);
   KEY_WORDS: array[0..5] of string = ('Arrows', 'Wheel', 'Drag', 'Click', 'Middle-drag', 'Right-click');
   KEY_WORD_TEXTS: array[0..5] of string = (rsDocKeyArrows, rsDocKeyWheel, rsDocKeyDrag, rsDocKeyClick, rsDocKeyMiddleDrag,
     rsDocKeyRightClick);

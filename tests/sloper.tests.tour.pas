@@ -1,0 +1,233 @@
+{
+  OpenSloper - parametric sewing pattern drafting
+  Copyright (C) 2026 The OpenSloper authors
+
+  This program is free software: you can redistribute it and/or modify
+  it under the terms of the GNU General Public License as published by
+  the Free Software Foundation, either version 3 of the License, or
+  (at your option) any later version.
+
+  This program is distributed in the hope that it will be useful,
+  but WITHOUT ANY WARRANTY; without even the implied warranty of
+  MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+  GNU General Public License for more details.
+
+  You should have received a copy of the GNU General Public License
+  along with this program.  If not, see <https://www.gnu.org/licenses/>.
+}
+
+// Tour files: what loads, what is refused and why, and the API methods a
+// tour's Show me may call
+unit Sloper.Tests.Tour;
+
+{$mode ObjFPC}{$H+}
+
+interface
+
+uses
+  fpcunit, testregistry, Sloper.Tests.TestCase;
+
+type
+  TTestTour = class(TOSTestCase)
+  published
+    procedure TestLoadsSteps;
+    procedure TestRefusedFiles;
+    procedure TestTooManySteps;
+    procedure TestTutorialPaths;
+    procedure TestFailedLoadKeepsNothing;
+    procedure TestAllowedMethodsOnlyEdit;
+  end;
+
+implementation
+
+uses
+  SysUtils, fpjson, Sloper.Core.Tour, Sloper.Core.Units, Sloper.API.Methods;
+
+const
+  HEAD = '{"format": "tour", "version": 1, "units": "cm", "title": "Tote", ';
+  ONE_STEP = '"steps": [{"id": "a", "say": "Hello"}]}';
+
+// A tour of one step with Members inside it, after its id and say
+function StepWith(const Members: string): string;
+begin
+  Result := HEAD + '"steps": [{"id": "a", "say": "Hello", ' + Members + '}]}';
+end;
+
+procedure TTestTour.TestLoadsSteps;
+var
+  Tour: TTour;
+  Err: string;
+begin
+  Tour := TTour.Create;
+  try
+    AssertTrue(Err, Tour.LoadFromText(HEAD + '"tutorial": "tutorials/tote-bag.md", "steps": [' +
+      '{"id": "tool", "say": "Choose the Line tool.\n\nThen click.", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
+      '{"id": "a", "say": "Click for A.", "point": {"drawAs": true}, "wait": {"objects": ["A", "B"], "match": "kind"},' +
+      ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}, {"method": "add_edge"}]},' +
+      '{"id": "next", "say": "Done."}]}', Err));
+    AssertEquals('Tote', Tour.Title);
+    AssertTrue(Tour.Units = muCentimetre);
+    AssertEquals('tutorials/tote-bag.md', Tour.Tutorial);
+    AssertEquals(3, Length(Tour.Steps));
+    AssertEquals('Choose the Line tool.'#10#10'Then click.', Tour.Steps[0].Say);
+    AssertTrue(Tour.Steps[0].Point.Kind = ttTool);
+    AssertEquals('line', Tour.Steps[0].Point.Name);
+    AssertTrue(Tour.Steps[0].Wait.Kind = twTool);
+    AssertTrue(Tour.Steps[1].Point.Kind = ttDrawAs);
+    AssertTrue(Tour.Steps[1].Wait.Kind = twObjects);
+    AssertTrue(Tour.Steps[1].Wait.Match = tmKind);
+    AssertEquals(2, Length(Tour.Steps[1].Wait.Names));
+    AssertEquals('B', Tour.Steps[1].Wait.Names[1]);
+    AssertEquals(2, Length(Tour.Steps[1].Calls));
+    AssertEquals('add_point', Tour.Steps[1].Calls[0].Method);
+    AssertEquals('freePoint', Tour.Steps[1].Calls[0].Params.Strings['type']);
+    AssertNull(Tour.Steps[1].Calls[1].Params);
+    AssertTrue(Tour.Steps[2].Point.Kind = ttNone);
+    AssertTrue(Tour.Steps[2].Wait.Kind = twNext);
+    AssertEquals(2, Tour.IndexOfStep('next'));
+    AssertEquals(-1, Tour.IndexOfStep('nothing'));
+  finally
+    FreeAndNil(Tour);
+  end;
+end;
+
+procedure TTestTour.TestRefusedFiles;
+const
+  // Each is refused with the words given in its message
+  CASES: array[0..27, 0..1] of string = (
+    ('{"format": "pattern", "version": 1, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
+    ('{"format": "tour", "version": 2, "units": "cm", "title": "T", ' + ONE_STEP, 'version 2'),
+    ('{"format": "tour", "version": 0, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
+    (HEAD + '"script": "x", ' + ONE_STEP, 'unknown member "script"'),
+    ('{"format": "tour", "version": 1, "units": "ft", "title": "T", ' + ONE_STEP, '"units"'),
+    ('{"format": "tour", "version": 1, "units": "CM", "title": "T", ' + ONE_STEP, '"units"'),
+    ('{"format": "tour", "version": 1, "units": "cm", "title": "", ' + ONE_STEP, '"title"'),
+    ('{"format": "tour", "version": 1, "units": "cm", "title": "A\u0007", ' + ONE_STEP, '"title"'),
+    (HEAD + '"tutorial": "../secret.md", ' + ONE_STEP, '"tutorial"'),
+    (HEAD + '"tutorial": "https://example.com/x.md", ' + ONE_STEP, '"tutorial"'),
+    (HEAD + '"steps": []}', 'no steps'),
+    (HEAD + '"steps": [{"id": "a", "say": ""}]}', '"say"'),
+    (HEAD + '"steps": [{"id": "a", "say": "Tab\there"}]}', '"say"'),
+    (HEAD + '"steps": [{"id": "a b", "say": "Hello"}]}', '"id"'),
+    (HEAD + '"steps": [{"id": "a", "say": "One"}, {"id": "a", "say": "Two"}]}', 'same id'),
+    (HEAD + '"steps": [{"id": "a", "say": "Hello", "run": "x"}]}', 'unknown member "run"'),
+    ('', 'exactly one'),
+    ('"point": {"tool": "line", "tab": "variables"}', 'exactly one'),
+    ('"point": {"window": "main"}', '"point"'),
+    ('"point": {"drawAs": false}', '"point"'),
+    ('"point": {"object": "1A"}', '"point"'),
+    ('"wait": {"tool": "line", "tab": "variables"}', 'exactly one'),
+    ('"wait": {"tool": "line", "match": "kind"}', '"wait"'),
+    ('"wait": {"objects": []}', '"wait"'),
+    ('"wait": {"objects": ["A"], "match": "most"}', '"wait"'),
+    ('"do": [{"method": "add_point", "params": [1]}]', 'call 1'),
+    ('"do": [{"method": "Add Point"}]', 'call 1'),
+    ('"do": [{"method": "add_point", "shell": "rm"}]', 'call 1'));
+var
+  Tour: TTour;
+  Err, Text: string;
+  Index: integer;
+begin
+  Tour := TTour.Create;
+  try
+    for Index := Low(CASES) to High(CASES) do
+    begin
+      Text := CASES[Index, 0];
+      if Text = '' then
+        Text := StepWith('"point": {}')
+      else if not Text.StartsWith('{') then
+        Text := StepWith(Text);
+      AssertFalse(Text, Tour.LoadFromText(Text, Err));
+      AssertTrue(Text + ': ' + Err, Pos(CASES[Index, 1], Err) > 0);
+    end;
+  finally
+    FreeAndNil(Tour);
+  end;
+end;
+
+procedure TTestTour.TestTooManySteps;
+var
+  Tour: TTour;
+  Err, Steps: string;
+  Index: integer;
+begin
+  Steps := '';
+  for Index := 0 to TOUR_MAX_STEPS do
+  begin
+    if Steps <> '' then
+      Steps := Steps + ', ';
+    Steps := Steps + Format('{"id": "s%d", "say": "Hello"}', [Index]);
+  end;
+  Tour := TTour.Create;
+  try
+    AssertFalse(Tour.LoadFromText(HEAD + '"steps": [' + Steps + ']}', Err));
+    AssertTrue(Err, Pos(IntToStr(TOUR_MAX_STEPS), Err) > 0);
+  finally
+    FreeAndNil(Tour);
+  end;
+end;
+
+procedure TTestTour.TestTutorialPaths;
+begin
+  AssertTrue(IsTourTutorialPath('tutorials/tote-bag.md'));
+  AssertTrue(IsTourTutorialPath('index.md'));
+  AssertFalse(IsTourTutorialPath('tutorials/tote-bag.html'));
+  AssertFalse(IsTourTutorialPath('/tutorials/tote-bag.md'));
+  AssertFalse(IsTourTutorialPath('tutorials//tote-bag.md'));
+  AssertFalse(IsTourTutorialPath('tutorials/../x.md'));
+  AssertFalse(IsTourTutorialPath('tutorials\x.md'));
+  AssertFalse(IsTourTutorialPath('http://x.md'));
+  AssertFalse(IsTourTutorialPath('.md'));
+end;
+
+// A file refused after steps with calls were read leaves an empty tour, with
+// the calls' parameters freed (heaptrc reports any left)
+procedure TTestTour.TestFailedLoadKeepsNothing;
+var
+  Tour: TTour;
+  Err: string;
+begin
+  Tour := TTour.Create;
+  try
+    AssertFalse(Tour.LoadFromText(HEAD + '"steps": [{"id": "a", "say": "One", "do": [{"method": "add_point", "params": {"x": "1"}}]},' +
+      ' {"id": "b", "say": "Two", "do": [{"method": "add_point", "params": {"x": "1"}}, {"method": "add_edge", "params": 3}]}]}', Err));
+    AssertEquals(0, Length(Tour.Steps));
+    AssertEquals('', Tour.Title);
+  finally
+    FreeAndNil(Tour);
+  end;
+end;
+
+// Show me may only edit the pattern: no file is read or written, nothing is
+// only read, and undo and redo are the user's
+procedure TTestTour.TestAllowedMethodsOnlyEdit;
+const
+  NEVER: array[0..8] of string = ('open', 'save', 'export', 'use_measurements', 'set_measurement', 'import_variables', 'undo',
+    'redo', 'render');
+var
+  Method: TApiMethod;
+  Param: TApiParam;
+  Name: string;
+  Allowed: integer;
+begin
+  Allowed := 0;
+  for Method in ApiMethods do
+  begin
+    if not Method.TourAllowed then
+      Continue;
+    Inc(Allowed);
+    AssertFalse(Method.Name + ' only reads', Method.ReadOnly);
+    for Name in NEVER do
+      AssertFalse(Method.Name + ' is never allowed', Method.Name = Name);
+    for Param in Method.Params do
+      AssertFalse(Method.Name + ' takes a file: ' + Param.Name, (Param.Name = 'path') or (Param.Name = 'file') or
+        Param.Name.EndsWith('Path') or Param.Name.EndsWith('File'));
+  end;
+  AssertTrue('the drafting methods are allowed', Allowed > 40);
+  AssertTrue(FindApiMethod('add_point', Method) and Method.TourAllowed);
+  AssertTrue(FindApiMethod('open', Method) and not Method.TourAllowed);
+end;
+
+initialization
+  RegisterTest(TTestTour);
+end.

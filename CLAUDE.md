@@ -49,7 +49,7 @@ git submodule update --init --recursive
 ./opensloper-make.sh pr-check # format, check, test and build in turn, stopping at the first failure; lists files format changed
 ./opensloper-make.sh docs     # regenerate docs/reference/ and build the site into release/site_docs (--serve to preview)
 ./opensloper-make.sh devdocs  # developer documentation of the code with PasDoc into release/dev_docs (not published or packaged)
-./venv/bin/python check-schemas.py  # check example and regression files against the file schemas (opensloper-make.sh docs runs it)
+./venv/bin/python check-schemas.py  # check example, regression and tour files against the file schemas (opensloper-make.sh docs runs it)
 ```
 
 Always build, test, format, check and make docs through `./opensloper-make.sh`, even for a quick check: never call `lazbuild`, the compiler or `tests/opensloper_tests` directly, as the script sets the flags (`-B`, heaptrc, the widgetset) and checks the results.
