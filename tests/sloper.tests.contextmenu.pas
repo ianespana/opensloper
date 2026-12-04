@@ -49,6 +49,7 @@ type
   published
     procedure TestRightClickOnSelectedKeepsSelection;
     procedure TestRightClickOnOtherActsOnIt;
+    procedure TestRightClickPicksSelectedFirst;
     procedure TestRightClickOnNothingKeepsSelection;
     procedure TestOnePoint;
     procedure TestCornerPointBreaks;
@@ -57,6 +58,7 @@ type
     procedure TestOneEdge;
     procedure TestCornerEdges;
     procedure TestCurveAndPoint;
+    procedure TestCopiedEdgeDoesNotChange;
     procedure TestPiece;
     procedure TestPieceAndEdge;
     procedure TestPlacementLineAttaches;
@@ -176,6 +178,14 @@ begin
   AssertFalse('no merge for one edge', Offers(Menu([FA, FB], FAB), scMergePoints));
 end;
 
+// Where a point lies on an edge: the one already selected, else the point, as a click picks
+procedure TTestContextMenu.TestRightClickPicksSelectedFirst;
+begin
+  AssertEquals('the selected edge', FAB, ContextClickedKey(Pattern, [FA, FAB], [FAB]));
+  AssertEquals('as a click picks', FA, ContextClickedKey(Pattern, [FA, FAB], []));
+  AssertEquals('nothing there', '', ContextClickedKey(Pattern, [], [FAB]));
+end;
+
 procedure TTestContextMenu.TestRightClickOnNothingKeepsSelection;
 begin
   AssertEquals(2, Length(ContextSelection([FA, FB], '')));
@@ -272,6 +282,34 @@ begin
   AssertTrue('insert node', Offers(M, scInsertNode));
   AssertFalse('not a node yet', Offers(M, scRemoveNode));
   AssertFalse('no corner to make', Offers(M, scCornerNode));
+end;
+
+// Only plain lines, curves and arcs change type; a transform's copy follows its source
+procedure TTestContextMenu.TestCopiedEdgeDoesNotChange;
+var
+  Spec: TTransformSpec;
+  Index: integer;
+  Copied: string;
+  M: TContextMenu;
+begin
+  Spec := Default(TTransformSpec);
+  Spec.Kind := tkMove;
+  Spec.Sources := [FAB];
+  Spec.DX := '200';
+  Spec.DY := '0';
+  AssertTrue(Pattern.LastError, Assigned(Pattern.AddTransform(Spec)));
+  Pattern.Evaluate;
+  Copied := '';
+  for Index := 0 to Pattern.ObjectCount - 1 do
+    if Pattern.Objects[Index] is TEdgeCopy then
+      Copied := Pattern.Objects[Index].Key;
+  M := Menu([Copied], Copied);
+  AssertFalse('not to a line', Offers(M, scToLine));
+  AssertFalse('not to a curve', Offers(M, scToCurve));
+  AssertTrue('go to its source', Offers(M, scGoToSource));
+  M := Menu([FAB, FFG], FFG);
+  AssertFalse('a line and a curve: not all to a line', Offers(M, scToLine));
+  AssertFalse('nor all to a curve', Offers(M, scToCurve));
 end;
 
 procedure TTestContextMenu.TestPiece;

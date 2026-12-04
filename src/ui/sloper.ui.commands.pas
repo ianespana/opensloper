@@ -51,6 +51,8 @@ type
     procedure AddDivider(ABar: TToolBar = nil);
     property Actions: TActionList read FActions;
     property Bar: TToolBar read FBar;
+    // The menus' icons, for a popup menu showing the same actions
+    property MenuIcons: TImageList read FMenuIcons;
   end;
 
 // The tooltip: the caption without its accelerator or dots. The LCL adds the

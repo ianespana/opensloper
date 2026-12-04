@@ -198,3 +198,29 @@ while a point is selected. Select the objects first.
 rounded corners, transforms and repeats. Every operation and its settings are
 listed in
 [Operations and objects](../reference/operations.md).
+
+## The right-click menu
+
+In the desktop app, right-click an object with the Select tool for the
+commands that fit it.
+
+- Right-clicking an object that isn't selected selects it first.
+- Right-clicking one that is selected keeps the whole selection, so the menu
+  offers what works on all of it: Merge Points for several points, Round
+  Corner for two edges that meet.
+- Right-clicking empty canvas keeps the selection, and offers Paste when
+  there is something to paste.
+
+The menu lists only what fits. A point offers Arc, Mark Hole, Break Point
+where edges meet at it, and Change Point To when the other selected objects
+can place it. An edge offers Change to Line or Change to Curve, Offset and
+Repeat Points. A piece offers Hide, Isolate, Bring to Front and Send to Back.
+Transforms, Lock or Unlock, and Cut, Copy and Delete follow.
+
+Two submenus come last:
+
+- **Select Here** lists everything under the pointer, to pick one where
+  several lie together.
+- **Connected** lists what the object reads and what reads it: a point's
+  lines, a line's end points and pieces, a piece's edges. Choose one to
+  select it.

@@ -137,8 +137,8 @@ resourcestring
   rsKeyCycle = 'Select the next of several lines in the same place; clicking again at the same spot does the same';
   rsKeyDragFormula = 'Move a point, note, curve handle or selection that formulas place, adding to the formulas';
   rsKeyExtendCurve = 'With the Curve tool, carry the last curve on through the point, as one curve path';
-  rsKeyPickList = 'With the Select tool, list everything under the pointer, to pick one; with a drawing tool, stop the ' +
-    'line or curve';
+  rsKeyPickList = 'With the Select tool, show the commands for the object or selection, and what lies under the ' +
+    'pointer; with a drawing tool, stop the line or curve';
   rsKeyExcludePage = 'Leave a page out of the print, or put it back';
   rsKeyGuessPlacements = 'Place every piece not yet placed where it would likely go';
   rsKeyUnplacePiece = 'Take the selected piece off the body, so it is left out; Backspace does the same';

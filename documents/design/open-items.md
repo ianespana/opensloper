@@ -27,7 +27,7 @@ Agreed, but not built.
 
 **Design app**
 
-- **Right-click menu** (#283): the desktop and web canvases to show the menu `Sloper.Editor.ContextMenu` builds (see Right-click menu in the Design app), the web through an editor method.
+- **Right-click menu in the web app** (#283): the web canvas to show the menu `Sloper.Editor.ContextMenu` builds, as the desktop does (see Right-click menu in the Design app), through an editor method.
 - **Changing a transform by dragging**: select a transform and drag its copies to change its angle or offset, with the same ghost and snapping as placing it.
 - **Editing as in professional CAD.** Editing a drawn draft should be as direct as in a CAD program.
   - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.

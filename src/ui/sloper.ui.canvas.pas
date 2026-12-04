@@ -33,12 +33,17 @@ uses
   Sloper.Core.Measurements, Sloper.Core.Units, Sloper.Core.Note, Sloper.Core.TextFields, Sloper.Core.Fragment,
   Sloper.Core.PatternCheck, Sloper.Document.PatternDocument, Sloper.Editor.View, Sloper.Editor.Snap,
   Sloper.Editor.Scene, Sloper.UI.CanvasInput, Sloper.Editor.SelectionEdits, Sloper.Editor.SelectionDrag, Sloper.Editor.PieceView,
-  Sloper.UI.PatternPainter, Sloper.UI.CanvasTools,
+  Sloper.UI.PatternPainter, Sloper.UI.CanvasTools, Sloper.Editor.ContextMenu,
   Sloper.Editor.EndGrips, Sloper.Editor.Tools, Sloper.Editor.SuggestionGrade, Sloper.Editor.TransformPlace, Sloper.Core.Stamp;
 
 type
   TCursorMoveEvent = procedure(Sender: TObject; const ModelPos: TVec2) of object;
   TCanvasMessageEvent = procedure(Sender: TObject; const Text: string) of object;
+  // A right-click with the Select tool on ClickedKey ('' for nothing), with
+  // Here under the pointer, at ScreenAt; the selection is already what the
+  // menu acts on (ContextSelection)
+  TCanvasContextEvent = procedure(Sender: TObject; const Here: TStringArray; const ClickedKey: string;
+    const ScreenAt: TPoint) of object;
 
   TPatternCanvas = class(TCustomControl)
   private
@@ -119,6 +124,7 @@ type
     // The view last reported through OnViewChange
     FReportedView: TViewTransform;
     FOnMessage: TCanvasMessageEvent;
+    FOnContextMenu: TCanvasContextEvent;
     FOnSelectionChange: TNotifyEvent;
     FOnNoteAdded: TNotifyEvent;
     // The point and field a drag is locked to while its formula suggestions
@@ -140,6 +146,7 @@ type
     procedure FinishTipDrag;
     function ClickKey(X, Y: integer; Shift: TShiftState): string;
     procedure ShowPickMenu(X, Y: integer);
+    procedure ShowContextMenu(X, Y: integer);
     procedure PickMenuClick(Sender: TObject);
     procedure SetDocument(ADocument: TPatternDocument);
     procedure DocumentChanged(Document: TPatternDocument; Changes: TDocumentChanges);
@@ -292,6 +299,9 @@ type
     // A hint or the reason something could not be done
     property OnMessage: TCanvasMessageEvent read FOnMessage write FOnMessage;
     property OnSelectionChange: TNotifyEvent read FOnSelectionChange write FOnSelectionChange;
+    // A right-click with the Select tool; without it, the right-click lists
+    // what is under the pointer to pick one
+    property OnContextMenu: TCanvasContextEvent read FOnContextMenu write FOnContextMenu;
     // After the Text tool places a note, which is then selected, so its text
     // can be typed
     property OnNoteAdded: TNotifyEvent read FOnNoteAdded write FOnNoteAdded;
@@ -1451,7 +1461,10 @@ begin
   end;
   if Button = mbRight then
   begin
-    ShowPickMenu(X, Y);
+    if Assigned(FOnContextMenu) then
+      ShowContextMenu(X, Y)
+    else
+      ShowPickMenu(X, Y);
     Exit;
   end;
   if Button <> mbLeft then
@@ -1697,6 +1710,20 @@ begin
   end;
   Screen := ClientToScreen(Point(X, Y));
   FPickMenu.PopUp(Screen.X, Screen.Y);
+end;
+
+// Selects what the menu acts on, then asks for the menu
+procedure TPatternCanvas.ShowContextMenu(X, Y: integer);
+var
+  Here, Acting: TStringArray;
+  Clicked: string;
+begin
+  Here := Concat(NotesHere(X, Y), ObjectsAt(FDocument.Pattern, ModelAt(X, Y), FView.PixelsToMM(POINT_HIT_RADIUS), FView.PixelsToMM(EDGE_HIT_RADIUS)));
+  Clicked := ContextClickedKey(FDocument.Pattern, Here, FSelection);
+  Acting := ContextSelection(FSelection, Clicked);
+  if string.Join(#0, Acting) <> string.Join(#0, FSelection) then
+    SetSelection(Acting);
+  FOnContextMenu(Self, Here, Clicked, ClientToScreen(Point(X, Y)));
 end;
 
 procedure TPatternCanvas.PickMenuClick(Sender: TObject);
