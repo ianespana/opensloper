@@ -91,6 +91,33 @@ function TransformClick(Document: TPatternDocument; var Place: TTransformPlace; 
 // What to click first, for the status bar
 function TransformStartMessage(Kind: TTransformKind): string;
 
+type
+  // Dragging a copy changes its transform (#287): a Rotate's angle, a Move's
+  // offset or a Mirror's axis angle, with the ghost and snapping of placing
+  // it. Nothing changes until the drop, one undo step.
+  TTransformDrag = record
+    TransformKey: string;
+    // The copy pressed, the point it copies ('' for an edge), and where the
+    // press was
+    CopyKey, SourceKey: string;
+    Press: TVec2;
+    // What moves with the pointer: a pressed point copy, else the press
+    Grab: TVec2;
+  end;
+
+// True when the copy with CopyKey can be dragged to change its transform:
+// every field the drag sets is a plain number and nothing is locked.
+// Otherwise Message says why.
+function StartTransformDrag(Pattern: TPattern; const CopyKey: string; const Press: TVec2; out Drag: TTransformDrag;
+  out Message: string): boolean;
+// The transform as a drag to At would leave it: Spec holds its new fields,
+// with Kind; Ready when they can be set. NoSnap and Coarse are as for TransformAim.
+function TransformDragAim(Pattern: TPattern; const Drag: TTransformDrag; const At: TVec2; Radius: double;
+  NoSnap, Coarse: boolean): TTransformAim;
+// Sets the fields TransformDragAim gives, as one undo step
+function TransformDragDrop(Document: TPatternDocument; const Drag: TTransformDrag; const At: TVec2; Radius: double;
+  NoSnap, Coarse: boolean): TSelectionEdit;
+
 resourcestring
   rsPlacePickPivot = 'Rotate Copy: click the point to turn about; Escape cancels';
   rsPlaceTurn = 'Rotate Copy: %s°; click to place; Escape cancels';
@@ -105,6 +132,16 @@ resourcestring
   rsPlacePickSecond = 'Mirror Copy: click the second point; Escape cancels';
   rsPlaceNotAPoint = 'Click a point';
   rsPlaceNotAnAxis = 'Click a straight edge or a point';
+  rsDragTurn = '%s: %s°; release to place; Escape cancels';
+  rsDragTurnOnto = '%s: %s°, %s on the line to %s; release to place';
+  rsDragTurnAlong = '%s: %s°, %s along %s; release to place';
+  rsDragMove = '%s: %s across, %s down; release to place; Escape cancels';
+  rsDragMoveOnto = '%s: %s onto %s; release to place';
+  rsDragMirror = '%s: mirrored in a line at %s°; release to place; Escape cancels';
+  rsDragTransformStep = 'Change %s';
+  rsDragTransformField = 'The %0:s of %1:s is a formula; change it in its properties';
+  rsDragMirrorAxis = '%s mirrors in an edge or two points; change them in its properties';
+  rsDragTransformFails = '%s cannot be worked out; change it in its properties';
 
 implementation
 
@@ -249,10 +286,19 @@ begin
   Result := Pattern.FindNode(Key).DisplayName;
 end;
 
+// Whether Node reads the transform Exclude, being one of its copies or
+// following one; nothing does when Exclude is nil
+function FollowsTransform(Pattern: TPattern; Node, Exclude: TEvalNode): boolean;
+begin
+  Result := Assigned(Exclude) and Assigned(Node) and Pattern.Reaches(Node, Exclude);
+end;
+
 // The turn nearest Raw, within Reach degrees, that puts a copied point on the
 // line from the pivot to another point, or a copied straight edge along
-// another straight edge
-function SnapTurn(Pattern: TPattern; const Place: TTransformPlace; const Pivot: TVec2; Raw, Reach: double): TTurnSnap;
+// another straight edge. What follows Exclude, a transform being dragged, is
+// left out.
+function SnapTurn(Pattern: TPattern; const Sources: TStringArray; const PivotKey: string; const Pivot: TVec2;
+  Raw, Reach: double; Exclude: TEvalNode): TTurnSnap;
 var
   Points, Edges: TStringArray;
   Key: string;
@@ -280,16 +326,16 @@ var
 
 begin
   Result := Default(TTurnSnap);
-  SourceParts(Pattern, Place.Sources, Points, Edges);
+  SourceParts(Pattern, Sources, Points, Edges);
   for Key in Points do
   begin
-    if (Key = Place.PointKey) or not PointPlace(Pattern, Key, From) or PointsNear(From, Pivot) then
+    if (Key = PivotKey) or not PointPlace(Pattern, Key, From) or PointsNear(From, Pivot) then
       Continue;
     for Index := 0 to Pattern.ObjectCount - 1 do
     begin
       Other := Pattern.Objects[Index];
-      if not (Other is TPointObject) or not Other.HasResult or (Other.Key = Place.PointKey) or (IndexStr(Other.Key, Points) >= 0) or
-        not Pattern.IsActive(TDraftObject(Other)) then
+      if not (Other is TPointObject) or not Other.HasResult or (Other.Key = PivotKey) or (IndexStr(Other.Key, Points) >= 0) or
+        not Pattern.IsActive(TDraftObject(Other)) or FollowsTransform(Pattern, Other, Exclude) then
         Continue;
       Onto := TPointObject(Other).Position;
       if PointsNear(Onto, Pivot) then
@@ -308,7 +354,8 @@ begin
     begin
       Other := Pattern.Objects[Index];
       if not (Other is TEdgeObject) or (IndexStr(Other.Key, Edges) >= 0) or not TEdgeObject(Other).IsStraight or not
-        Other.HasResult or (TEdgeObject(Other).Length <= 0) or not Pattern.IsActive(TDraftObject(Other)) then
+        Other.HasResult or (TEdgeObject(Other).Length <= 0) or not Pattern.IsActive(TDraftObject(Other)) or
+        FollowsTransform(Pattern, Other, Exclude) then
         Continue;
       for Half := 0 to 1 do
         Consider(AngleBetween(TEdgeObject(Other).PointAtLength(0), TEdgeObject(Other).PointAtLength(TEdgeObject(Other).Length)) +
@@ -317,12 +364,67 @@ begin
   end;
 end;
 
+// The turn for a raw one, the pointer being Reach mm from the pivot: snapped
+// as SnapTurn finds, else to whole degrees or steps of 15, or as it is with
+// NoSnap. Returns it as formula text.
+function TurnText(Pattern: TPattern; const Sources: TStringArray; const PivotKey: string; const Pivot: TVec2;
+  Raw, Reach, Radius: double; NoSnap, Coarse: boolean; Exclude: TEvalNode; out Snap: TTurnSnap): string;
+var
+  Angle, Step: double;
+begin
+  Raw := TurnBetween(0, Raw);
+  Snap := Default(TTurnSnap);
+  if not NoSnap and (Reach > Radius) then
+    Snap := SnapTurn(Pattern, Sources, PivotKey, Pivot, Raw, RadToDeg(Radius / Reach), Exclude);
+  if Snap.Found then
+    Angle := Snap.Angle
+  else if NoSnap then
+    Angle := Raw
+  else
+  begin
+    Step := FINE_TURN_STEP;
+    if Coarse then
+      Step := COARSE_TURN_STEP;
+    Angle := Round(Raw / Step) * Step;
+  end;
+  if NoSnap then
+    Result := RoundedText(Angle, FREE_TURN_DECIMALS)
+  else
+    Result := RoundedText(Angle, DRAG_ANGLE_DECIMALS);
+end;
+
+// Marks where a turn snapped and says so, with the formats for placing or
+// for dragging; Title, for dragging, is the transform's name
+procedure DescribeTurn(Pattern: TPattern; const Snap: TTurnSnap; const AngleText: string; Dragging: boolean; const Title: string;
+  var Aim: TTransformAim);
+begin
+  if not Snap.Found then
+  begin
+    if Dragging then
+      Aim.Message := Format(rsDragTurn, [Title, AngleText])
+    else
+      Aim.Message := Format(rsPlaceTurn, [AngleText]);
+    Exit;
+  end;
+  Aim.HasMark := True;
+  Aim.Mark := Snap.At;
+  Insert([Snap.Moved, Snap.Target], Aim.Keys, Length(Aim.Keys));
+  if Dragging and Snap.OnLine then
+    Aim.Message := Format(rsDragTurnOnto, [Title, AngleText, DisplayNameOf(Pattern, Snap.Moved), DisplayNameOf(Pattern, Snap.Target)])
+  else if Dragging then
+    Aim.Message := Format(rsDragTurnAlong, [Title, AngleText, DisplayNameOf(Pattern, Snap.Moved), DisplayNameOf(Pattern, Snap.Target)])
+  else if Snap.OnLine then
+    Aim.Message := Format(rsPlaceTurnOnto, [AngleText, DisplayNameOf(Pattern, Snap.Moved), DisplayNameOf(Pattern, Snap.Target)])
+  else
+    Aim.Message := Format(rsPlaceTurnAlong, [AngleText, DisplayNameOf(Pattern, Snap.Moved), DisplayNameOf(Pattern, Snap.Target)]);
+end;
+
 procedure AimRotate(Pattern: TPattern; const Place: TTransformPlace; const At: TVec2; Radius: double; NoSnap, Coarse: boolean;
   var Aim: TTransformAim);
 var
   Pivot, Centre: TVec2;
   Bounds: TRect2;
-  Raw, Angle, Reach, Step: double;
+  Raw: double;
   Snap: TTurnSnap;
   AngleText: string;
   Point: TPointObject;
@@ -351,45 +453,14 @@ begin
     if not PointsNear(Pivot, Centre) then
       Raw := Raw - AngleBetween(Pivot, Centre);
   end;
-  Raw := TurnBetween(0, Raw);
-  Snap := Default(TTurnSnap);
-  if not NoSnap and (Distance(Pivot, At) > Radius) then
-  begin
-    Reach := RadToDeg(Radius / Distance(Pivot, At));
-    Snap := SnapTurn(Pattern, Place, Pivot, Raw, Reach);
-  end;
-  if Snap.Found then
-    Angle := Snap.Angle
-  else if NoSnap then
-    Angle := Raw
-  else
-  begin
-    Step := FINE_TURN_STEP;
-    if Coarse then
-      Step := COARSE_TURN_STEP;
-    Angle := Round(Raw / Step) * Step;
-  end;
-  AngleText := RoundedText(Angle, DRAG_ANGLE_DECIMALS);
-  if NoSnap then
-    AngleText := RoundedText(Angle, FREE_TURN_DECIMALS);
+  AngleText := TurnText(Pattern, Place.Sources, Place.PointKey, Pivot, Raw, Distance(Pivot, At), Radius, NoSnap, Coarse, nil, Snap);
   Aim.Spec.Kind := tkRotate;
   Aim.Spec.Sources := Place.Sources;
   Aim.Spec.Pivot := Place.PointKey;
   Aim.Spec.Angle := AngleText;
   Aim.Ready := True;
   GhostOf(Pattern, Place.Sources, AffineTurnAbout(Pivot, TextValue(AngleText)), Aim);
-  if Snap.Found then
-  begin
-    Aim.HasMark := True;
-    Aim.Mark := Snap.At;
-    Insert([Snap.Moved, Snap.Target], Aim.Keys, Length(Aim.Keys));
-    if Snap.OnLine then
-      Aim.Message := Format(rsPlaceTurnOnto, [AngleText, DisplayNameOf(Pattern, Snap.Moved), DisplayNameOf(Pattern, Snap.Target)])
-    else
-      Aim.Message := Format(rsPlaceTurnAlong, [AngleText, DisplayNameOf(Pattern, Snap.Moved), DisplayNameOf(Pattern, Snap.Target)]);
-  end
-  else
-    Aim.Message := Format(rsPlaceTurn, [AngleText]);
+  DescribeTurn(Pattern, Snap, AngleText, False, '', Aim);
 end;
 
 // Where the pointer goes for Move: a point, an edge or a crossing near it
@@ -579,6 +650,273 @@ begin
       Result := tcPicked;
     end;
   end;
+end;
+
+{ Dragging a copy }
+
+// Where the transform takes the origin, or the pivot of a Move that turns:
+// its offset either way, as Map is the offset after any turn
+function MoveOffset(Pattern: TPattern; Transform: TTransformObject): TVec2;
+var
+  Pivot: TVec2;
+begin
+  if (Transform.PivotKey <> '') and PointPlace(Pattern, Transform.PivotKey, Pivot) then
+    Result := Transform.Map.Apply(Pivot) - Pivot
+  else
+    Result := Transform.Map.Apply(Vec2(0, 0));
+end;
+
+// The fields a drag of the transform sets
+function DragFieldNames(Transform: TTransformObject): TStringArray;
+begin
+  case Transform.Kind of
+    tkRotate: Result := [FIELD_ANGLE];
+    tkMirror: Result := [FIELD_ANGLE];
+    else
+      if Transform.Polar then
+        Result := [FIELD_LENGTH, FIELD_ANGLE]
+      else
+        Result := [FIELD_DX, FIELD_DY];
+  end;
+end;
+
+function DraggedTransform(Pattern: TPattern; const Drag: TTransformDrag): TTransformObject;
+var
+  Node: TEvalNode;
+begin
+  Node := Pattern.FindNode(Drag.TransformKey);
+  Result := nil;
+  if Node is TTransformObject then
+    Result := TTransformObject(Node);
+end;
+
+function StartTransformDrag(Pattern: TPattern; const CopyKey: string; const Press: TVec2; out Drag: TTransformDrag;
+  out Message: string): boolean;
+var
+  Copied: TEvalNode;
+  Transform: TTransformObject;
+  FieldName: string;
+begin
+  Drag := Default(TTransformDrag);
+  Message := '';
+  Copied := Pattern.FindNode(CopyKey);
+  Drag.TransformKey := CopyTransformKey(Copied);
+  Transform := DraggedTransform(Pattern, Drag);
+  if not Assigned(Transform) then
+    Exit(False);
+  if Pattern.IsLocked(Copied) or Pattern.IsLocked(Transform) then
+  begin
+    Message := Format(rsDragLocked, [Transform.DisplayName]);
+    Exit(False);
+  end;
+  if (Transform.Kind = tkMirror) and ((Transform.AxisEdgeKey <> '') or (Transform.AxisBKey <> '')) then
+  begin
+    Message := Format(rsDragMirrorAxis, [Transform.DisplayName]);
+    Exit(False);
+  end;
+  for FieldName in DragFieldNames(Transform) do
+    if not Transform.Field(FieldName).IsLiteral then
+    begin
+      Message := Format(rsDragTransformField, [FieldName, Transform.DisplayName]);
+      Exit(False);
+    end;
+  if not Transform.HasResult or not Copied.HasResult then
+  begin
+    Message := Format(rsDragTransformFails, [Transform.DisplayName]);
+    Exit(False);
+  end;
+  Drag.CopyKey := CopyKey;
+  Drag.Press := Press;
+  Drag.Grab := Press;
+  if Copied is TPointCopy then
+  begin
+    Drag.SourceKey := TPointCopy(Copied).Source;
+    Drag.Grab := TPointCopy(Copied).Position;
+  end;
+  Result := True;
+end;
+
+// The turn between where the press was and where the pointer is, seen from
+// Centre; none when either is on it
+function TurnSincePress(const Drag: TTransformDrag; const Centre, At: TVec2): double;
+begin
+  Result := 0;
+  if (Distance(Centre, Drag.Press) > MIN_TURN_REACH) and (Distance(Centre, At) > MIN_TURN_REACH) then
+    Result := TurnBetween(AngleBetween(Centre, Drag.Press), AngleBetween(Centre, At));
+end;
+
+procedure DragRotate(Pattern: TPattern; Transform: TTransformObject; const Drag: TTransformDrag; const At: TVec2;
+  Radius: double; NoSnap, Coarse: boolean; var Aim: TTransformAim);
+var
+  Pivot: TVec2;
+  Current: double;
+  Snap: TTurnSnap;
+  AngleText: string;
+begin
+  if not PointPlace(Pattern, Transform.PivotKey, Pivot) then
+    Exit;
+  Aim.Keys := [Transform.PivotKey];
+  Current := AngleBetween(Pivot, Transform.Map.Apply(PolarPoint(Pivot, 1, 0)));
+  AngleText := TurnText(Pattern, Transform.Sources, Transform.PivotKey, Pivot, Current + TurnSincePress(Drag, Pivot, At),
+    Distance(Pivot, At), Radius, NoSnap, Coarse, Transform, Snap);
+  Aim.Spec.Angle := AngleText;
+  Aim.Ready := True;
+  GhostOf(Pattern, Transform.Sources, AffineTurnAbout(Pivot, TextValue(AngleText)), Aim);
+  DescribeTurn(Pattern, Snap, AngleText, True, Transform.DisplayName, Aim);
+end;
+
+// Where the dragged spot snaps, but not to what follows the transform, which
+// moves with it
+function DragMoveSnap(Pattern: TPattern; Transform: TTransformObject; const At: TVec2; Radius: double; NoSnap: boolean): TSnap;
+
+  function Follows(const Key: string): boolean;
+  begin
+    Result := (Key <> '') and FollowsTransform(Pattern, Pattern.FindNode(Key), Transform);
+  end;
+
+begin
+  Result := MoveSnap(Pattern, At, Radius, NoSnap);
+  if Follows(Result.PointKey) or Follows(Result.EdgeKey) or Follows(Result.OtherEdgeKey) then
+  begin
+    Result := Default(TSnap);
+    Result.Position := At;
+  end;
+end;
+
+procedure DragMove(Pattern: TPattern; Transform: TTransformObject; const Drag: TTransformDrag; const At: TVec2;
+  Radius: double; NoSnap: boolean; var Aim: TTransformAim);
+var
+  Snap: TSnap;
+  Offset, Moved: TVec2;
+  Rest: TAffine2;
+  Units: TMeasureUnit;
+begin
+  Units := Pattern.Units;
+  Snap := DragMoveSnap(Pattern, Transform, Drag.Grab + (At - Drag.Press), Radius, NoSnap);
+  if Snap.Kind <> snFree then
+  begin
+    Aim.HasMark := True;
+    Aim.Mark := Snap.Position;
+  end;
+  Offset := MoveOffset(Pattern, Transform);
+  // The turn of a Move that has one, which the offset follows
+  Rest := AffineThen(AffineShift(-Offset), Transform.Map);
+  Moved := Offset + (Snap.Position - Drag.Grab);
+  Aim.Ready := True;
+  if (Snap.Kind = snPoint) and not Transform.Polar and (Transform.PivotKey = '') and (Drag.SourceKey <> '') and
+    (Snap.PointKey <> Drag.SourceKey) and NameIsPlain(Pattern, Snap.PointKey) and NameIsPlain(Pattern, Drag.SourceKey) then
+  begin
+    // The copy stays on the point, as placing it there does
+    Aim.Spec.DX := Format('%s.x - %s.x', [DisplayNameOf(Pattern, Snap.PointKey), DisplayNameOf(Pattern, Drag.SourceKey)]);
+    Aim.Spec.DY := Format('%s.y - %s.y', [DisplayNameOf(Pattern, Snap.PointKey), DisplayNameOf(Pattern, Drag.SourceKey)]);
+    Aim.Keys := [Drag.SourceKey, Snap.PointKey];
+    Aim.Message := Format(rsDragMoveOnto, [Transform.DisplayName, DisplayNameOf(Pattern, Drag.CopyKey),
+      DisplayNameOf(Pattern, Snap.PointKey)]);
+  end
+  else if Transform.Polar then
+  begin
+    Aim.Spec.Length := RoundLengthFormulaText(Moved.Length, Units);
+    Aim.Spec.Angle := RoundedText(TurnBetween(0, AngleBetween(Vec2(0, 0), Moved)), DRAG_ANGLE_DECIMALS);
+    Moved := PolarPoint(Vec2(0, 0), TextValue(Aim.Spec.Length) * MILLIMETRES_PER_UNIT[Units], TextValue(Aim.Spec.Angle));
+    Aim.Message := Format(rsDragMove, [Transform.DisplayName, LengthWithUnit(Moved.X, Units), LengthWithUnit(Moved.Y, Units)]);
+  end
+  else
+  begin
+    Aim.Spec.DX := RoundLengthFormulaText(Moved.X, Units);
+    Aim.Spec.DY := RoundLengthFormulaText(Moved.Y, Units);
+    Moved := Vec2(TextValue(Aim.Spec.DX), TextValue(Aim.Spec.DY)) * MILLIMETRES_PER_UNIT[Units];
+    Aim.Message := Format(rsDragMove, [Transform.DisplayName, LengthWithUnit(Moved.X, Units), LengthWithUnit(Moved.Y, Units)]);
+  end;
+  GhostOf(Pattern, Transform.Sources, AffineThen(AffineShift(Moved), Rest), Aim);
+end;
+
+// A mirror in a line through a point at an angle: the line turns half as far
+// as the pointer, as the copies turn twice as far as the line
+procedure DragMirror(Pattern: TPattern; Transform: TTransformObject; const Drag: TTransformDrag; const At: TVec2;
+  NoSnap, Coarse: boolean; var Aim: TTransformAim);
+var
+  First: TVec2;
+  Raw, Angle, Step: double;
+begin
+  if not PointPlace(Pattern, Transform.AxisAKey, First) then
+    Exit;
+  Aim.Keys := [Transform.AxisAKey];
+  Raw := AngleBetween(First, Transform.Map.Apply(PolarPoint(First, 1, 0))) / 2 + TurnSincePress(Drag, First, At) / 2;
+  Raw := TurnBetween(0, Raw);
+  if NoSnap then
+    Aim.Spec.Angle := RoundedText(Raw, FREE_TURN_DECIMALS)
+  else
+  begin
+    Step := FINE_TURN_STEP;
+    if Coarse then
+      Step := COARSE_TURN_STEP;
+    Angle := Round(Raw / Step) * Step;
+    Aim.Spec.Angle := RoundedText(Angle, DRAG_ANGLE_DECIMALS);
+  end;
+  Aim.Ready := True;
+  GhostOf(Pattern, Transform.Sources, AffineReflect(First, PolarPoint(First, 1, TextValue(Aim.Spec.Angle))), Aim);
+  Aim.Message := Format(rsDragMirror, [Transform.DisplayName, Aim.Spec.Angle]);
+end;
+
+function TransformDragAim(Pattern: TPattern; const Drag: TTransformDrag; const At: TVec2; Radius: double;
+  NoSnap, Coarse: boolean): TTransformAim;
+var
+  Transform: TTransformObject;
+begin
+  Result := Default(TTransformAim);
+  Transform := DraggedTransform(Pattern, Drag);
+  if not Assigned(Transform) then
+    Exit;
+  Result.Spec.Kind := Transform.Kind;
+  Result.Spec.Sources := Transform.Sources;
+  Result.Spec.Polar := Transform.Polar;
+  case Transform.Kind of
+    tkRotate: DragRotate(Pattern, Transform, Drag, At, Radius, NoSnap, Coarse, Result);
+    tkMirror: DragMirror(Pattern, Transform, Drag, At, NoSnap, Coarse, Result);
+    else
+      DragMove(Pattern, Transform, Drag, At, Radius, NoSnap, Result);
+  end;
+end;
+
+function TransformDragDrop(Document: TPatternDocument; const Drag: TTransformDrag; const At: TVec2; Radius: double;
+  NoSnap, Coarse: boolean): TSelectionEdit;
+var
+  Pattern: TPattern;
+  Transform: TTransformObject;
+  Aim: TTransformAim;
+  Names, Texts: TStringArray;
+  Index: integer;
+  Done: boolean;
+  Reason: string;
+begin
+  Result := Default(TSelectionEdit);
+  Pattern := Document.Pattern;
+  Transform := DraggedTransform(Pattern, Drag);
+  if not Assigned(Transform) then
+    Exit;
+  Aim := TransformDragAim(Pattern, Drag, At, Radius, NoSnap, Coarse);
+  if not Aim.Ready then
+    Exit;
+  Names := DragFieldNames(Transform);
+  case Transform.Kind of
+    tkRotate, tkMirror: Texts := [Aim.Spec.Angle];
+    else
+      if Transform.Polar then
+        Texts := [Aim.Spec.Length, Aim.Spec.Angle]
+      else
+        Texts := [Aim.Spec.DX, Aim.Spec.DY];
+  end;
+  Document.BeginChange(Format(rsDragTransformStep, [Transform.DisplayName]));
+  Done := True;
+  for Index := 0 to High(Names) do
+    if Done and not Pattern.SetFormula(Transform, Names[Index], Texts[Index]) then
+      Done := False;
+  Reason := Pattern.LastError;
+  Result.Done := Document.Commit(Done);
+  if Document.ChangeRefused then
+    Reason := Pattern.LastError;
+  if not Result.Done and not Done then
+    Result.Message := Reason;
 end;
 
 end.

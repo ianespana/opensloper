@@ -115,6 +115,9 @@ type
     FPicking: boolean;
     FPlace: TTransformPlace;
     FAim: TTransformAim;
+    // A copy being dragged to change its transform, with FAim its ghost (#287)
+    FTransformDragging: boolean;
+    FTransformDrag: TTransformDrag;
     // The document's generation, which changes when another pattern is opened
     FGeneration: integer;
     FOnToolChange: TNotifyEvent;
@@ -144,6 +147,9 @@ type
     procedure UpdateGripSnap(X, Y: integer);
     procedure FinishGripDrag;
     procedure FinishTipDrag;
+    procedure BeginTransformDrag(X, Y: integer; Shift: TShiftState);
+    procedure AimTransformDrag(X, Y: integer; Shift: TShiftState);
+    procedure FinishTransformDrag(X, Y: integer; Shift: TShiftState);
     function ClickKey(X, Y: integer; Shift: TShiftState): string;
     procedure ShowPickMenu(X, Y: integer);
     procedure ShowContextMenu(X, Y: integer);
@@ -931,6 +937,13 @@ begin
     ShowMessageText('');
     Invalidate;
   end
+  else if FTransformDragging then
+  begin
+    FTransformDragging := False;
+    FAim := Default(TTransformAim);
+    ShowMessageText('');
+    Invalidate;
+  end
   else if FInput.Mode = cmDragging then
     FDocument.CancelChange
   else if FInput.Mode = cmToolDrag then
@@ -1377,6 +1390,47 @@ begin
   Invalidate;
 end;
 
+// Dragging a copy changes its transform; nothing changes until the drop.
+// Ctrl turns snapping off, Shift turns in steps of 15 degrees.
+procedure TPatternCanvas.BeginTransformDrag(X, Y: integer; Shift: TShiftState);
+var
+  Reason: string;
+begin
+  if not StartTransformDrag(FDocument.Pattern, FPressKey, ModelAt(FPressPos.X, FPressPos.Y), FTransformDrag, Reason) then
+  begin
+    ShowMessageText(Reason);
+    FInput.Mode := cmRefused;
+    Exit;
+  end;
+  FTransformDragging := True;
+  FInput.Mode := cmDragging;
+  AimTransformDrag(X, Y, Shift);
+end;
+
+procedure TPatternCanvas.AimTransformDrag(X, Y: integer; Shift: TShiftState);
+begin
+  FAim := TransformDragAim(FDocument.Pattern, FTransformDrag, ModelAt(X, Y), FView.PixelsToMM(SNAP_RADIUS), ssModifier in Shift,
+    ssShift in Shift);
+  ShowMessageText(FAim.Message);
+  Invalidate;
+end;
+
+procedure TPatternCanvas.FinishTransformDrag(X, Y: integer; Shift: TShiftState);
+var
+  Edit: TSelectionEdit;
+begin
+  FTransformDragging := False;
+  FAim := Default(TTransformAim);
+  Edit := TransformDragDrop(FDocument, FTransformDrag, ModelAt(X, Y), FView.PixelsToMM(SNAP_RADIUS), ssModifier in Shift,
+    ssShift in Shift);
+  // The aim's message goes; the edit's own, if any, takes its place
+  ShowMessageText('');
+  ApplyEdit(Edit);
+  if not IsSelected(FPressKey) then
+    SetSelection([FPressKey]);
+  Invalidate;
+end;
+
 // Tab would otherwise move the focus to the next control
 procedure TPatternCanvas.CMWantSpecialKey(var Message: TCMWantSpecialKey);
 begin
@@ -1556,6 +1610,8 @@ begin
           if FInput.Mode = cmDragging then
             DragTo(X, Y);
         end
+        else if (FPressKey <> '') and (CopyTransformKey(FDocument.Pattern.FindNode(FPressKey)) <> '') then
+          BeginTransformDrag(X, Y, Shift)
         else if PressDragsSelection then
         begin
           StartSelectionDrag;
@@ -1578,6 +1634,8 @@ begin
         UpdateTipSnap(X, Y)
       else if FGripDragging then
         UpdateGripSnap(X, Y)
+      else if FTransformDragging then
+        AimTransformDrag(X, Y, Shift)
       else
         DragTo(X, Y);
     cmBoxing:
@@ -1621,6 +1679,8 @@ begin
         FinishTipDrag
       else if FGripDragging then
         FinishGripDrag
+      else if FTransformDragging then
+        FinishTransformDrag(X, Y, Shift)
       else
       begin
         FDocument.EndChange;
@@ -2000,7 +2060,7 @@ begin
     end;
     FPainter.DrawLabels(ShownLabelKeys);
     ActiveTool.Paint(FPainter);
-    if FPicking then
+    if FPicking or FTransformDragging then
       FPainter.DrawTransformGhost(FAim.Lines, FAim.Points, FAim.HasMark, FAim.Mark);
     if FTipDragging and FTipSnapShown then
       FPainter.DrawSnap(FTipSnap, spNone, FTipSnap.Position);

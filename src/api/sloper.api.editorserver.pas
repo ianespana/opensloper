@@ -62,6 +62,13 @@ type
     FDragEnd, FDragAtStart, FEndMoved: boolean;
     FEndSnap: TSnap;
     FTipSnap: TSnap;
+    // A transform's copy is being dragged, changing nothing until dropped,
+    // where the pointer last was, with the keys held then (#287)
+    FDragTransform, FTransformMoved: boolean;
+    FTransformDrag: TTransformDrag;
+    FTransformAt: TVec2;
+    FTransformRadius: double;
+    FTransformNoSnap, FTransformCoarse: boolean;
     FTipClick: TVec2;
     // The values at each size of the field whose suggestions were last asked
     // for, kept while it stays the same and the pattern does not change, or
@@ -92,6 +99,8 @@ type
     function DoSelectionDragBegin(Node: TEvalNode; const Selection: TStringArray; Keep: boolean): TJSONData;
     function DoDragTo(Params: TJSONObject): TJSONData;
     function DoDragEnd(Cancel: boolean): TJSONData;
+    function DoTransformTo(Params: TJSONObject): TJSONData;
+    function DoTransformDrop(Cancel: boolean): TJSONData;
     procedure DocumentChanged(ADocument: TPatternDocument; Changes: TDocumentChanges);
     function DoChanges: TJSONData;
     function DoSnapshot: TJSONData;
@@ -643,11 +652,17 @@ resourcestring
     'editor_drag_end reconnects it, with a `message` when that opened a gap in a piece';
   rsEditorDragTip = 'For a callout, drag its tip: each move snaps and changes nothing, and editor_drag_end hangs ' +
     'the callout from where it last snapped';
+  rsEditorDragTransform = 'For a copy made by Rotate, Mirror or Move Copy, drag it to change its transform: a Rotate''s ' +
+    'angle, a Move''s offset or the angle of a Mirror in a line through a point. Each move snaps as placing it does and ' +
+    'changes nothing, answering as editor_transform_aim does; editor_drag_end sets the transform''s fields as one undo step';
+  rsEditorDragPressX = 'With `transform`, where the press was across, in mm';
+  rsEditorDragPressY = 'With `transform`, where the press was down, in mm';
+  rsEditorNotCopy = '%s is not a copy made by a transform';
   rsEditorDragKeep = 'Also move what formulas place, adding a number at a formula''s end or changing the one there; by ' +
     'default a drag leaves formulas alone. With `field`, it is ignored';
   rsEditorDragSelection = 'The selected objects. When the object is one of them, and an edge or one of several, they all move ' +
     'as one shape: an edge by the points it is drawn through, with what follows other objects left to follow. Ignored with `field`';
-  rsEditorDragRadius = 'For a callout''s tip, how far round the place to snap, in mm';
+  rsEditorDragRadius = 'For a callout''s tip, an edge''s end or a transform''s copy, how far round the place to snap, in mm';
   rsEditorDragField = 'For a point, the one field to change, as while formula suggestions are open on it; by default ' +
     'every field a drag sets';
   rsEditorDragBeginReturns = '`x` and `y`, where the point, the note''s top left, the handle''s end or an edge''s start is now, in mm; ' +
@@ -1004,6 +1019,9 @@ begin
     AddApiParam(Built, 'field', apText, False, rsEditorDragField);
     AddApiParam(Built, 'handle', apText, False, rsEditorDragHandle);
     AddApiParam(Built, 'tip', apFlag, False, rsEditorDragTip);
+    AddApiParam(Built, 'transform', apFlag, False, rsEditorDragTransform);
+    AddApiParam(Built, 'x', apNumber, False, rsEditorDragPressX);
+    AddApiParam(Built, 'y', apNumber, False, rsEditorDragPressY);
     AddApiParam(Built, 'end', apChoice, False, rsEditorDragEndOf, 'start, end');
     AddApiParam(Built, 'keepFormulas', apFlag, False, rsEditorDragKeep);
     AddApiParam(Built, 'selection', apReferences, False, rsEditorDragSelection);
@@ -1011,6 +1029,8 @@ begin
     AddApiParam(Built, 'x', apNumber, True, rsEditorDragX);
     AddApiParam(Built, 'y', apNumber, True, rsEditorDragY);
     AddApiParam(Built, 'radius', apNumber, False, rsEditorDragRadius);
+    AddApiParam(Built, 'noSnap', apFlag, False, rsEditorTransformNoSnap);
+    AddApiParam(Built, 'coarse', apFlag, False, rsEditorTransformCoarse);
     AddApiParam(Built, 'fileName', apText, False, rsEditorFileName);
     AddApiMethod(Built, 'editor_drag_end', rsEditorDragEnd, rsEditorDragEndReturns);
     AddApiMethod(Built, 'editor_drag_cancel', rsEditorDragCancel, rsEditorDragCancelReturns);
@@ -2929,6 +2949,18 @@ begin
     FTipMoved := False;
     Exit(DragPosition);
   end;
+  // Nor for a transform's copy
+  if BooleanParam(Params, 'transform') then
+  begin
+    if CopyTransformKey(Node) = '' then
+      raise EApiError.Create(RPC_REFUSED, Format(rsEditorNotCopy, [Node.DisplayName]));
+    if not StartTransformDrag(Document.Pattern, Node.Key, PlaceOf(Params), FTransformDrag, Reason) then
+      raise EApiError.Create(RPC_REFUSED, Reason);
+    FDragKey := Node.Key;
+    FDragTransform := True;
+    FTransformMoved := False;
+    Exit(TJSONObject.Create(['x', ReportFloat(FTransformDrag.Press.X), 'y', ReportFloat(FTransformDrag.Press.Y)]));
+  end;
   if Assigned(Params.Find('end')) then
   begin
     AtStart := ChoiceParam(Params, 'end', ['start', 'end']) = 0;
@@ -2992,6 +3024,8 @@ begin
     Exit(DoTipTo(Params));
   if FDragEnd then
     Exit(DoEndTo(Params));
+  if FDragTransform then
+    Exit(DoTransformTo(Params));
   Target := Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y'));
   Pattern := Document.Pattern;
   Node := Pattern.FindNode(FDragKey);
@@ -3023,6 +3057,8 @@ begin
     Exit(DoTipEnd(Cancel));
   if FDragEnd then
     Exit(DoEndDrop(Cancel));
+  if FDragTransform then
+    Exit(DoTransformDrop(Cancel));
   FreeAndNil(FSelectionDrag);
   FDragKey := '';
   FDragField := '';
@@ -3525,39 +3561,72 @@ begin
   Answer.Add('base', Base);
 end;
 
-function TEditorApiServer.DoTransformAim(Params: TJSONObject): TJSONData;
+// The aim as editor_transform_aim gives it
+function AimToJSON(const Aim: TTransformAim): TJSONObject;
 var
-  Aim: TTransformAim;
   Line: TVec2Array;
   Lines, Points: TJSONArray;
   Point: TVec2;
-  Answer: TJSONObject;
 begin
-  Aim := TransformAim(Document.Pattern, TransformPlaceParam(Params), Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y')),
-    RequireNumber(Params, 'radius'), BooleanParam(Params, 'noSnap'), BooleanParam(Params, 'coarse'));
-  Answer := TJSONObject.Create(['ready', Aim.Ready, 'message', Aim.Message]);
+  Result := TJSONObject.Create(['ready', Aim.Ready, 'message', Aim.Message]);
   try
     Lines := TJSONArray.Create;
-    Answer.Add('lines', Lines);
+    Result.Add('lines', Lines);
     for Line in Aim.Lines do
       Lines.Add(LineToJSON(Line));
     Points := TJSONArray.Create;
-    Answer.Add('points', Points);
+    Result.Add('points', Points);
     for Point in Aim.Points do
     begin
       Points.Add(ReportFloat(Point.X));
       Points.Add(ReportFloat(Point.Y));
     end;
     if Aim.HasMark then
-      Answer.Add('mark', TJSONObject.Create(['x', ReportFloat(Aim.Mark.X), 'y', ReportFloat(Aim.Mark.Y)]))
+      Result.Add('mark', TJSONObject.Create(['x', ReportFloat(Aim.Mark.X), 'y', ReportFloat(Aim.Mark.Y)]))
     else
-      Answer.Add('mark', TJSONNull.Create);
-    Answer.Add('objects', KeysToJSON(Aim.Keys));
-    Result := Answer;
+      Result.Add('mark', TJSONNull.Create);
+    Result.Add('objects', KeysToJSON(Aim.Keys));
   except
-    FreeAndNil(Answer);
+    FreeAndNil(Result);
     raise;
   end;
+end;
+
+function TEditorApiServer.DoTransformAim(Params: TJSONObject): TJSONData;
+begin
+  Result := AimToJSON(TransformAim(Document.Pattern, TransformPlaceParam(Params), Vec2(RequireNumber(Params, 'x'),
+    RequireNumber(Params, 'y')), RequireNumber(Params, 'radius'), BooleanParam(Params, 'noSnap'), BooleanParam(Params, 'coarse')));
+end;
+
+function TEditorApiServer.DoTransformTo(Params: TJSONObject): TJSONData;
+var
+  Answer: TJSONObject;
+begin
+  FTransformAt := Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y'));
+  FTransformRadius := 0;
+  OptionalNumber(Params, 'radius', FTransformRadius);
+  FTransformNoSnap := BooleanParam(Params, 'noSnap');
+  FTransformCoarse := BooleanParam(Params, 'coarse');
+  FTransformMoved := True;
+  Answer := AimToJSON(TransformDragAim(Document.Pattern, FTransformDrag, FTransformAt, FTransformRadius, FTransformNoSnap,
+    FTransformCoarse));
+  Answer.Add('moved', True);
+  Result := Answer;
+end;
+
+function TEditorApiServer.DoTransformDrop(Cancel: boolean): TJSONData;
+var
+  Edit: TSelectionEdit;
+begin
+  Edit := Default(TSelectionEdit);
+  if FTransformMoved and not Cancel then
+    Edit := TransformDragDrop(Document, FTransformDrag, FTransformAt, FTransformRadius, FTransformNoSnap, FTransformCoarse);
+  FDragKey := '';
+  FDragTransform := False;
+  FTransformMoved := False;
+  if not Edit.Done and (Edit.Message <> '') then
+    raise EApiError.Create(RPC_REFUSED, Edit.Message);
+  Result := TJSONObject.Create(['changed', Edit.Done]);
 end;
 
 function TEditorApiServer.DoTransformClick(Params: TJSONObject): TJSONData;

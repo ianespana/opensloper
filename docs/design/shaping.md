@@ -174,14 +174,28 @@ dart's angle, for example, is the difference between its legs' angles,
 
 In the web app, the three commands are in the Tools box.
 
+To change a transform later, drag one of its copies, a point or an edge.
+The dashed ghost follows the pointer and snaps as when placing it, and
+nothing changes until you let go, one undo step:
+
+- **Rotate** turns by as much as the pointer turns about the pivot.
+- **Move** shifts by as much as the pointer moves. Dropping a copied point
+  onto another point writes the formulas that follow both.
+- **Mirror** can be dragged only when it is in a line through a point at an
+  angle. One in an edge or two points keeps to them.
+- Hold ++shift++ for steps of 15°, and ++ctrl++ to turn snapping off.
+  ++escape++ gives up.
+- A field written as a formula is left alone: the status bar says to change
+  it in the properties.
+
 The copies are named after their sources with a suffix, such as `A_r1`.
 Copied points are drawn as diamonds rather than dots. Hover over or select a
 copy to see a faint dashed line to its source, which lights up; selecting the
 transform shows this for all its points. Double-click a copy, or choose Tools →
 Transform → Go to Source, to select its source and bring it into view; with
-the transform selected, Go to Source selects everything it copies. Copies
-cannot be dragged, since the transform places them, but they can be used by
-any other operation, and a copied edge can be given another role. To make a
+the transform selected, Go to Source selects everything it copies. Dragging a
+copy changes its transform, as above, rather than the copy alone. Copies can
+be used by any other operation, and a copied edge can be given another role. To make a
 piece from copied edges, click inside them with the Piece tool. Deleting the
 transform deletes its copies; a copy cannot be deleted on its own.
 
