@@ -29,7 +29,13 @@ unit Sloper.Editor.Tour;
 interface
 
 uses
-  SysUtils, Classes, fpjson, Sloper.Core.Tour, Sloper.Core.Pattern, Sloper.Document.PatternDocument;
+  SysUtils, Classes, fpjson, Sloper.Core.Geometry, Sloper.Core.Tour, Sloper.Core.Pattern, Sloper.Editor.Snap,
+  Sloper.Document.PatternDocument;
+
+const
+  // How far a tour's click snaps, in mm, whatever the zoom: the same for the
+  // reference, the desktop and the web
+  TOUR_SNAP_RADIUS = 1;
 
 type
   // Makes one of a tour's calls on a document, refusing methods a tour may
@@ -48,6 +54,22 @@ type
     Tab: string;
     // The selected objects' keys
     Selection: TStringArray;
+    // The role chosen in the Draw as box, as EDGE_ROLE_NAMES names it; '' for outline
+    DrawAs: string;
+  end;
+
+  // Does a tour's items on one document, keeping what the window would: its
+  // state, and where the Line or Curve tool's last edge ended
+  TTourActor = class
+  public
+    UI: TTourUIState;
+    HasStart: boolean;
+    Start: TSnap;
+    StartAt: TVec2;
+    // The curve a Shift+click carries on
+    Curve: string;
+    // As Escape or another tool does: the next click starts afresh
+    procedure StopTool;
   end;
 
   TTourStatus = (
@@ -66,10 +88,16 @@ type
     FTour: TTour;
     FCaller: TTourCaller;
     FStepIndex: integer;
-    // The tour's own pattern before the step and after it
+    // The tour's own pattern before the step and after it, each with its actor
     FBefore, FAfter: TPatternDocument;
+    FBeforeActor, FAfterActor: TTourActor;
+    // The actor for the user's pattern: the window as Show me and Replay leave it
+    FActor: TTourActor;
     function NewReference: TPatternDocument;
-    function RunStep(Document: TPatternDocument; Index: integer; out ErrorMessage: string): boolean;
+    function RunStep(Document: TPatternDocument; Actor: TTourActor; Index: integer; out ErrorMessage: string): boolean;
+    function DoItem(Document: TPatternDocument; Actor: TTourActor; const Action: TTourAction; out ErrorMessage: string): boolean;
+    function DoSet(Document: TPatternDocument; Actor: TTourActor; const Action: TTourAction; out ErrorMessage: string): boolean;
+    function ReplayWith(Document: TPatternDocument; Actor: TTourActor; Index: integer; out ErrorMessage: string): boolean;
     function CheckObjects(Pattern: TPattern; const Wait: TTourWait; out Check: TTourCheck): boolean;
     function CheckVariables(Pattern: TPattern; const Wait: TTourWait; out Check: TTourCheck): boolean;
     function CheckMaterials(Pattern: TPattern; const Wait: TTourWait; out Check: TTourCheck): boolean;
@@ -90,11 +118,22 @@ type
     // Whether the user's pattern has what the step needs: every object,
     // variable and material the tour has made before it, of the same kind
     function MatchesBefore(Document: TPatternDocument; out ErrorMessage: string): boolean;
-    // Show me: the step's calls on the user's pattern
-    function ShowMe(Document: TPatternDocument; out ErrorMessage: string): boolean;
-    // The calls of every step before Index, on a new pattern in Document, for
-    // Back and Start from step
+    // Show me, all at once: the step's items on the user's pattern, starting
+    // from the window as UI says it is
+    function ShowMe(Document: TPatternDocument; const UI: TTourUIState; out ErrorMessage: string): boolean;
+    // Show me, item by item, for a window that shows each one: BeginShowMe,
+    // then for each of the step's items its place, if any, then DoAction.
+    // The window then follows ShownUI
+    procedure BeginShowMe(const UI: TTourUIState);
+    function ActionPlace(Document: TPatternDocument; Index: integer; out At: TVec2): boolean;
+    function DoAction(Document: TPatternDocument; Index: integer; out ErrorMessage: string): boolean;
+    // Ends Show me's items: the Line or Curve tool stops
+    procedure EndShowMe;
+    // The items of every step before Index, on a new pattern in Document, for
+    // Back and Start from step; ShownUI is the window as they leave it
     function Replay(Document: TPatternDocument; Index: integer; out ErrorMessage: string): boolean;
+    // The window as the last Show me or Replay left it
+    function ShownUI: TTourUIState;
     property Tour: TTour read FTour;
     property StepIndex: integer read FStepIndex;
     property Step: TTourStep read GetStep;
@@ -112,8 +151,22 @@ const
 // tour's own calls by then. Rows of the Properties tab depend on the object,
 // so the front end checks them when it shows the step
 function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;
+// Where a place is, in mm, from the pattern's names; False, saying why, when
+// what it names is not there
+function TourPlaceAt(Pattern: TPattern; const Place: TTourPlace; out At: TVec2; out ErrorMessage: string): boolean;
 
 resourcestring
+  rsTourChangePrefix = 'Tour: ';
+  rsTourNoPoint = 'There is no point %s';
+  rsTourNoEdge = 'There is no edge %s';
+  rsTourNoObject = 'There is no %s to select';
+  rsTourNotClickTool = 'The %s tool does not click';
+  rsTourDragTool = 'Only the Point tool drags a point to place it';
+  rsTourClickNothing = 'The click made nothing';
+  rsTourOneSelected = 'Typing into a row needs one object selected';
+  rsTourNoRow = '%s has no row %s that can be typed into';
+  rsTourNoChoice = '%s is not one of the row''s choices';
+  rsTourUnknownRole = 'Step "%s" names a role there is not: %s';
   rsTourCallFailed = 'Step "%s" could not be done: %s';
   rsTourNoStep = 'The tour has no step %d';
   rsTourDiffType = '%s should be: %s (it is: %s)';
@@ -125,14 +178,15 @@ resourcestring
   rsTourUnknownTab = 'Step "%s" names a tab there is not: %s';
   rsTourUnknownCommand = 'Step "%s" names a command there is not: %s';
   rsTourNotMade = 'Step "%s" waits for %s, which the tour''s calls do not make';
-  rsTourWaitsForNext = 'Step "%s" has no wait but its calls change the pattern, so Next would skip them';
+  rsTourWaitsForNext = 'Step "%s" has no wait but changes the pattern, so Next would skip it';
 
 implementation
 
 uses
   Sloper.Core.Units, Sloper.Core.JSON, Sloper.Core.Names, Sloper.Core.Evaluator, Sloper.Core.Draft,
   Sloper.Core.Variables, Sloper.Core.Materials, Sloper.Core.PatternFile, Sloper.Core.OperationInfo, Sloper.Editor.Tools,
-  Sloper.Core.Transform, Sloper.Editor.SelectionEdits, Sloper.Editor.TransformPlace, Sloper.Editor.PieceView;
+  Sloper.Core.Transform, Sloper.Editor.SelectionEdits, Sloper.Editor.TransformPlace, Sloper.Editor.PieceView,
+  Sloper.Editor.ToolEdits, Sloper.Editor.PropertyRows;
 
 const
   // The commands besides the selection's, transforms and piece views
@@ -385,18 +439,29 @@ end;
 
 { TTourRunner }
 
+procedure TTourActor.StopTool;
+begin
+  HasStart := False;
+  Start := Default(TSnap);
+  Curve := '';
+end;
+
 constructor TTourRunner.Create(ATour: TTour; ACaller: TTourCaller);
 begin
   inherited Create;
   FTour := ATour;
   FCaller := ACaller;
   FStepIndex := -1;
+  FActor := TTourActor.Create;
 end;
 
 destructor TTourRunner.Destroy;
 begin
   FreeAndNil(FBefore);
   FreeAndNil(FAfter);
+  FreeAndNil(FBeforeActor);
+  FreeAndNil(FAfterActor);
+  FreeAndNil(FActor);
   inherited Destroy;
 end;
 
@@ -406,43 +471,340 @@ begin
   Result.NewPattern(FTour.Units);
 end;
 
-function TTourRunner.RunStep(Document: TPatternDocument; Index: integer; out ErrorMessage: string): boolean;
+function TourPlaceAt(Pattern: TPattern; const Place: TTourPlace; out At: TVec2; out ErrorMessage: string): boolean;
 var
-  Call: TTourCall;
-  Params: TJSONObject;
-  Reason: string;
+  Found: TDraftObject;
+  Edge: TEdgeObject;
+  Scale: double;
 begin
+  At := Vec2(0, 0);
   ErrorMessage := '';
-  for Call in FTour.Steps[Index].Calls do
+  Scale := MILLIMETRES_PER_UNIT[Pattern.Units];
+  if Place.Kind = tpAt then
   begin
-    if Assigned(Call.Params) then
-      Params := Call.Params
-    else
-      Params := TJSONObject.Create;
-    try
-      if not FCaller.Call(Document, Call.Method, Params, Reason) then
-      begin
-        ErrorMessage := Format(rsTourCallFailed, [FTour.Steps[Index].Id, Reason]);
-        Exit(False);
-      end;
-    finally
-      if Params <> Call.Params then
-        FreeAndNil(Params);
-    end;
+    At := Vec2(Place.DX * Scale, Place.DY * Scale);
+    Exit(True);
   end;
+  Found := Pattern.FindObject(Place.Name);
+  if Place.Kind = tpAlong then
+  begin
+    if not (Found is TEdgeObject) then
+    begin
+      ErrorMessage := Format(rsTourNoEdge, [Place.Name]);
+      Exit(False);
+    end;
+    Edge := TEdgeObject(Found);
+    At := Edge.PointAtLength(Place.At * Edge.Length);
+    Exit(True);
+  end;
+  if not (Found is TPointObject) then
+  begin
+    ErrorMessage := Format(rsTourNoPoint, [Place.Name]);
+    Exit(False);
+  end;
+  At := TPointObject(Found).Position;
+  if Place.Kind = tpFrom then
+    At := Vec2(At.X + Place.DX * Scale, At.Y + Place.DY * Scale);
   Result := True;
 end;
 
-function TTourRunner.Replay(Document: TPatternDocument; Index: integer; out ErrorMessage: string): boolean;
+function RoleNamed(const Name: string): TEdgeRole;
+var
+  Role: TEdgeRole;
+begin
+  for Role := Low(TEdgeRole) to High(TEdgeRole) do
+    if EDGE_ROLE_NAMES[Role] = Name then
+      Exit(Role);
+  Result := erOutline;
+end;
+
+function CommandNamed(const Name: string; out Command: TSelectionCommand): boolean;
+var
+  Candidate: TSelectionCommand;
+begin
+  for Candidate := Low(TSelectionCommand) to High(TSelectionCommand) do
+    if SELECTION_COMMAND_NAMES[Candidate] = Name then
+    begin
+      Command := Candidate;
+      Exit(True);
+    end;
+  Command := Low(TSelectionCommand);
+  Result := False;
+end;
+
+// The window follows an edit: what it selects is selected
+procedure FollowEdit(Actor: TTourActor; const Edit: TSelectionEdit);
+begin
+  if Edit.Done and Edit.Reselect then
+    Actor.UI.Selection := Copy(Edit.Selection);
+end;
+
+function TTourRunner.DoSet(Document: TPatternDocument; Actor: TTourActor; const Action: TTourAction;
+  out ErrorMessage: string): boolean;
+var
+  Node: TEvalNode;
+  Row: TPropertyRow;
+  Found: boolean;
+  Index, ErrorPos: integer;
+  Number: double;
+begin
+  ErrorMessage := '';
+  if Length(Actor.UI.Selection) <> 1 then
+  begin
+    ErrorMessage := rsTourOneSelected;
+    Exit(False);
+  end;
+  Node := Document.Pattern.FindNode(Actor.UI.Selection[0]);
+  if not Assigned(Node) then
+  begin
+    ErrorMessage := rsTourOneSelected;
+    Exit(False);
+  end;
+  Found := False;
+  Row := Default(TPropertyRow);
+  for Row in PropertyRows(Document.Pattern, Node) do
+    if (Row.Id = Action.Name) and Row.Enabled then
+    begin
+      Found := True;
+      Break;
+    end;
+  // Only rows the user types into or chooses from: never a button, text to
+  // read or a problem
+  if not Found or not (Row.Kind in [prkName, prkFormula, prkChoice, prkCheck, prkNumber, prkLongText, prkFont, prkColor]) then
+  begin
+    ErrorMessage := Format(rsTourNoRow, [Node.DisplayName, Action.Name]);
+    Exit(False);
+  end;
+  case Row.Kind of
+    prkName: Result := CommitPropertyField(Document, Node, '', Action.Value, ErrorMessage, ErrorPos);
+    prkFormula: Result := CommitPropertyField(Document, Node, Row.Field, Action.Value, ErrorMessage, ErrorPos);
+    prkChoice:
+    begin
+      Index := High(Row.Choices);
+      while (Index >= 0) and not SameText(Row.Choices[Index], Action.Value) do
+        Dec(Index);
+      if Index < 0 then
+      begin
+        ErrorMessage := Format(rsTourNoChoice, [Action.Value]);
+        Exit(False);
+      end;
+      Result := CommitPropertyRow(Document, Node, Row.Id, Index, ErrorMessage);
+    end;
+    prkCheck: Result := CommitPropertyRow(Document, Node, Row.Id, Ord(SameText(Action.Value, 'true')), ErrorMessage);
+    prkNumber:
+    begin
+      if not TextToFiniteFloat(Action.Value, Number) then
+      begin
+        ErrorMessage := Format(rsTourNoChoice, [Action.Value]);
+        Exit(False);
+      end;
+      Result := CommitPropertyNumber(Document, Node, Row.Id, Number, ErrorMessage);
+    end;
+    else
+      Result := CommitPropertyText(Document, Node, Row.Id, Action.Value, ErrorMessage);
+  end;
+end;
+
+function TTourRunner.DoItem(Document: TPatternDocument; Actor: TTourActor; const Action: TTourAction;
+  out ErrorMessage: string): boolean;
+var
+  Params: TJSONObject;
+  At: TVec2;
+  Click: TToolClick;
+  Edit: TSelectionEdit;
+  EndKey, Name: string;
+  Found: TDraftObject;
+  Command: TSelectionCommand;
+begin
+  ErrorMessage := '';
+  Result := True;
+  case Action.Kind of
+    taCall:
+    begin
+      if Assigned(Action.Params) then
+        Params := Action.Params
+      else
+        Params := TJSONObject.Create;
+      try
+        Result := FCaller.Call(Document, Action.Method, Params, ErrorMessage);
+      finally
+        if Params <> Action.Params then
+          FreeAndNil(Params);
+      end;
+      Exit;
+    end;
+    taChoose:
+    begin
+      Actor.UI.Tool := Action.Name;
+      Actor.StopTool;
+      Exit;
+    end;
+    taOpen:
+    begin
+      Actor.UI.Tab := Action.Name;
+      Exit;
+    end;
+    taDrawAs:
+    begin
+      Actor.UI.DrawAs := Action.Name;
+      Exit;
+    end;
+    taSelect:
+    begin
+      Actor.UI.Selection := nil;
+      for Name in Action.Names do
+      begin
+        Found := Document.Pattern.FindObject(Name);
+        if not Assigned(Found) then
+        begin
+          ErrorMessage := Format(rsTourNoObject, [Name]);
+          Exit(False);
+        end;
+        Insert(Found.Key, Actor.UI.Selection, Length(Actor.UI.Selection));
+      end;
+      Exit;
+    end;
+    // Below, changing the pattern
+    taClick, taDrag, taCommand, taSet: ;
+  end;
+  // What follows changes the pattern, labelled as the tour's
+  Document.ChangePrefix := rsTourChangePrefix;
+  try
+    case Action.Kind of
+      taClick:
+      begin
+        if not TourPlaceAt(Document.Pattern, Action.Place, At, ErrorMessage) then
+          Exit(False);
+        if not InNames(Actor.UI.Tool, CLICK_TOOL_NAMES) then
+        begin
+          ErrorMessage := Format(rsTourNotClickTool, [Actor.UI.Tool]);
+          Exit(False);
+        end;
+        Click := Default(TToolClick);
+        Click.Tool := Actor.UI.Tool;
+        Click.Role := RoleNamed(Actor.UI.DrawAs);
+        Click.At := At;
+        Click.Radius := TOUR_SNAP_RADIUS;
+        // A two-click tool's first click only starts it
+        if IsTwoClickTool(Click.Tool) and not Actor.HasStart then
+        begin
+          Actor.HasStart := True;
+          Actor.Start := FindSnap(Document.Pattern, At, TOUR_SNAP_RADIUS);
+          Actor.StartAt := At;
+          Exit;
+        end;
+        Click.HasStart := Actor.HasStart;
+        Click.Start := Actor.Start;
+        Click.StartAt := Actor.StartAt;
+        if Action.Shift and (Click.Tool = 'curve') then
+          Click.ExtendCurve := Actor.Curve;
+        Edit := ToolClickStep(Document, Click, EndKey);
+        if not Edit.Done then
+        begin
+          ErrorMessage := Edit.Message;
+          if ErrorMessage = '' then
+            ErrorMessage := rsTourClickNothing;
+          Exit(False);
+        end;
+        FollowEdit(Actor, Edit);
+        // The Line and Curve tools carry on from where the edge ended
+        if (EndKey <> '') and Assigned(Document.Pattern.FindNode(EndKey)) then
+        begin
+          Actor.StartAt := TPointObject(Document.Pattern.FindNode(EndKey)).Position;
+          Actor.Start := FindSnap(Document.Pattern, Actor.StartAt, TOUR_SNAP_RADIUS);
+          if Click.Tool = 'curve' then
+            Actor.Curve := Edit.Selection[0];
+        end
+        else
+          Actor.StopTool;
+      end;
+      taDrag:
+      begin
+        if Actor.UI.Tool <> 'point' then
+        begin
+          ErrorMessage := rsTourDragTool;
+          Exit(False);
+        end;
+        Found := Document.Pattern.FindObject(Action.Name);
+        if not (Found is TPointObject) then
+        begin
+          ErrorMessage := Format(rsTourNoPoint, [Action.Name]);
+          Exit(False);
+        end;
+        if not TourPlaceAt(Document.Pattern, Action.Place, At, ErrorMessage) then
+          Exit(False);
+        Edit := RebasePointStep(Document, Found.Key, FindSnap(Document.Pattern, At, TOUR_SNAP_RADIUS, Found.Key));
+        if not Edit.Done then
+        begin
+          ErrorMessage := Edit.Message;
+          Exit(False);
+        end;
+        FollowEdit(Actor, Edit);
+      end;
+      taCommand:
+      begin
+        if not CommandNamed(Action.Name, Command) then
+        begin
+          ErrorMessage := Format(rsTourUnknownCommand, ['', Action.Name]);
+          Exit(False);
+        end;
+        Edit := RunSelectionCommand(Document, Actor.UI.Selection, Command, RoleNamed(Actor.UI.DrawAs));
+        if not Edit.Done then
+        begin
+          ErrorMessage := Edit.Message;
+          Exit(False);
+        end;
+        FollowEdit(Actor, Edit);
+      end;
+      taSet: Result := DoSet(Document, Actor, Action, ErrorMessage);
+      // Done above, changing only the window
+      taCall, taChoose, taOpen, taSelect, taDrawAs: ;
+    end;
+  finally
+    Document.ChangePrefix := '';
+  end;
+end;
+
+function TTourRunner.RunStep(Document: TPatternDocument; Actor: TTourActor; Index: integer; out ErrorMessage: string): boolean;
+var
+  Action: TTourAction;
+  Reason: string;
+begin
+  ErrorMessage := '';
+  for Action in FTour.Steps[Index].Actions do
+    if not DoItem(Document, Actor, Action, Reason) then
+    begin
+      ErrorMessage := Format(rsTourCallFailed, [FTour.Steps[Index].Id, Reason]);
+      Actor.StopTool;
+      Exit(False);
+    end;
+  // The step's end stops the Line or Curve tool
+  Actor.StopTool;
+  Result := True;
+end;
+
+function TTourRunner.ReplayWith(Document: TPatternDocument; Actor: TTourActor; Index: integer; out ErrorMessage: string): boolean;
 var
   Earlier: integer;
 begin
   ErrorMessage := '';
   Document.NewPattern(FTour.Units);
+  Actor.UI := Default(TTourUIState);
+  Actor.StopTool;
   for Earlier := 0 to Index - 1 do
-    if not RunStep(Document, Earlier, ErrorMessage) then
+    if not RunStep(Document, Actor, Earlier, ErrorMessage) then
       Exit(False);
   Result := True;
+end;
+
+function TTourRunner.Replay(Document: TPatternDocument; Index: integer; out ErrorMessage: string): boolean;
+begin
+  Result := ReplayWith(Document, FActor, Index, ErrorMessage);
+end;
+
+function TTourRunner.ShownUI: TTourUIState;
+begin
+  Result := FActor.UI;
 end;
 
 function TTourRunner.GoToStep(Index: integer; out ErrorMessage: string): boolean;
@@ -454,10 +816,15 @@ begin
   end;
   FreeAndNil(FBefore);
   FreeAndNil(FAfter);
+  FreeAndNil(FBeforeActor);
+  FreeAndNil(FAfterActor);
   FStepIndex := -1;
   FBefore := NewReference;
   FAfter := NewReference;
-  Result := Replay(FBefore, Index, ErrorMessage) and Replay(FAfter, Index, ErrorMessage) and RunStep(FAfter, Index, ErrorMessage);
+  FBeforeActor := TTourActor.Create;
+  FAfterActor := TTourActor.Create;
+  Result := ReplayWith(FBefore, FBeforeActor, Index, ErrorMessage) and ReplayWith(FAfter, FAfterActor, Index, ErrorMessage) and
+    RunStep(FAfter, FAfterActor, Index, ErrorMessage);
   if Result then
     FStepIndex := Index;
 end;
@@ -468,7 +835,7 @@ begin
   if (FStepIndex < 0) or IsLastStep then
     Exit(GoToStep(FStepIndex + 1, ErrorMessage));
   // Each reference takes one step more
-  Result := RunStep(FBefore, FStepIndex, ErrorMessage) and RunStep(FAfter, FStepIndex + 1, ErrorMessage);
+  Result := RunStep(FBefore, FBeforeActor, FStepIndex, ErrorMessage) and RunStep(FAfter, FAfterActor, FStepIndex + 1, ErrorMessage);
   if Result then
     Inc(FStepIndex)
   else
@@ -639,12 +1006,54 @@ begin
   Result := True;
 end;
 
-function TTourRunner.ShowMe(Document: TPatternDocument; out ErrorMessage: string): boolean;
+function TTourRunner.ShowMe(Document: TPatternDocument; const UI: TTourUIState; out ErrorMessage: string): boolean;
 begin
   ErrorMessage := '';
   if FStepIndex < 0 then
     Exit(False);
-  Result := RunStep(Document, FStepIndex, ErrorMessage);
+  BeginShowMe(UI);
+  Result := RunStep(Document, FActor, FStepIndex, ErrorMessage);
+end;
+
+procedure TTourRunner.BeginShowMe(const UI: TTourUIState);
+begin
+  FActor.UI := UI;
+  FActor.StopTool;
+end;
+
+function TTourRunner.ActionPlace(Document: TPatternDocument; Index: integer; out At: TVec2): boolean;
+var
+  Action: TTourAction;
+  Err: string;
+begin
+  At := Vec2(0, 0);
+  if (FStepIndex < 0) or (Index < 0) or (Index > High(Step.Actions)) then
+    Exit(False);
+  Action := Step.Actions[Index];
+  Result := (Action.Kind in [taClick, taDrag]) and TourPlaceAt(Document.Pattern, Action.Place, At, Err);
+end;
+
+function TTourRunner.DoAction(Document: TPatternDocument; Index: integer; out ErrorMessage: string): boolean;
+var
+  Reason: string;
+begin
+  ErrorMessage := '';
+  if (FStepIndex < 0) or (Index < 0) or (Index > High(Step.Actions)) then
+  begin
+    ErrorMessage := Format(rsTourNoStep, [Index + 1]);
+    Exit(False);
+  end;
+  Result := DoItem(Document, FActor, Step.Actions[Index], Reason);
+  if not Result then
+  begin
+    ErrorMessage := Format(rsTourCallFailed, [Step.Id, Reason]);
+    FActor.StopTool;
+  end;
+end;
+
+procedure TTourRunner.EndShowMe;
+begin
+  FActor.StopTool;
 end;
 
 function IsCommandName(const Name: string): boolean;
@@ -665,11 +1074,24 @@ begin
   Result := InNames(Name, OTHER_COMMANDS);
 end;
 
+// Whether any of the step's items changes the pattern
+function ChangesPattern(const Step: TTourStep): boolean;
+var
+  Action: TTourAction;
+begin
+  for Action in Step.Actions do
+    if Action.Kind in [taCall, taClick, taDrag, taCommand, taSet] then
+      Exit(True);
+  Result := False;
+end;
+
 function CheckTourNames(ATour: TTour; Caller: TTourCaller; out ErrorMessage: string): boolean;
 var
   Runner: TTourRunner;
   Index: integer;
   Step: TTourStep;
+  Action: TTourAction;
+  Command: TSelectionCommand;
   Name: string;
   Made: boolean;
 begin
@@ -697,11 +1119,29 @@ begin
         if not InNames(Step.Wait.Name, TOUR_TAB_NAMES) then
           ErrorMessage := Format(rsTourUnknownTab, [Step.Id, Step.Wait.Name]);
       twNext:
-        if Length(Step.Calls) > 0 then
+        if ChangesPattern(Step) then
           ErrorMessage := Format(rsTourWaitsForNext, [Step.Id]);
       // Checked below, against what the tour's calls make
       twSelect, twObjects, twVariables, twMaterials: ;
     end;
+    for Action in Step.Actions do
+      case Action.Kind of
+        taChoose:
+          if not InNames(Action.Name, CANVAS_TOOL_NAMES) then
+            ErrorMessage := Format(rsTourUnknownTool, [Step.Id, Action.Name]);
+        taOpen:
+          if not InNames(Action.Name, TOUR_TAB_NAMES) then
+            ErrorMessage := Format(rsTourUnknownTab, [Step.Id, Action.Name]);
+        // Only the selection's commands: never File, Edit or View
+        taCommand:
+          if not CommandNamed(Action.Name, Command) then
+            ErrorMessage := Format(rsTourUnknownCommand, [Step.Id, Action.Name]);
+        taDrawAs:
+          if not InNames(Action.Name, EDGE_ROLE_NAMES) then
+            ErrorMessage := Format(rsTourUnknownRole, [Step.Id, Action.Name]);
+        // Done on the reference below, which checks their names
+        taCall, taSelect, taClick, taDrag, taSet: ;
+      end;
     if ErrorMessage <> '' then
       Exit(False);
   end;

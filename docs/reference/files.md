@@ -481,9 +481,36 @@ Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/to
 | `steps[].wait.variables[]` | list, each text |  | Those variables are in the pattern as the tour's own calls make them |
 | `steps[].wait.materials[]` | list, each text |  | Those materials are in the pattern as the tour's own calls make them |
 | `steps[].wait.match` | one of: `all`, `kind` |  | all, the default, compares everything; kind only the type and what an object is placed from, for objects made by clicking |
-| `steps[].do` | list |  | The Automation API calls Show me makes, in order |
-| `steps[].do[].method` | text | yes | The method, such as add_point |
+| `steps[].do` | list |  | What Show me does, in order: each an Automation API call (method and params) or one of the actions the user would take (choose, open, select, click, drag, command, set or drawAs) |
+| `steps[].do[].method` | text |  | An Automation API call's method, such as add_point |
 | `steps[].do[].params` | object |  | Its parameters, as the Automation API page lists them |
+| `steps[].do[].choose` | text |  | Chooses a canvas tool, such as line |
+| `steps[].do[].open` | text |  | Shows a tab of the side panel, such as variables |
+| `steps[].do[].select[]` | list, each text |  | Selects these objects, and no others; an empty list selects nothing |
+| `steps[].do[].click` | group |  | Clicks with the chosen tool at a place: on a point, from a point, along an edge, or at x and y |
+| `steps[].do[].click.on` | text |  | On this point |
+| `steps[].do[].click.from` | text |  | From this point, dx across and dy down |
+| `steps[].do[].click.dx` | number |  | How far across from the point, in the pattern's unit, right positive |
+| `steps[].do[].click.dy` | number |  | How far down from the point, in the pattern's unit, down positive |
+| `steps[].do[].click.along` | text |  | On this edge, at along it |
+| `steps[].do[].click.at` | number |  | How far along the edge from its start, from 0 to 1 |
+| `steps[].do[].click.x` | number |  | In open space: how far across in the pattern, in its unit, with y |
+| `steps[].do[].click.y` | number |  | In open space: how far down in the pattern, in its unit, with x |
+| `steps[].do[].shift` | true or false |  | Whether Shift is held for the click |
+| `steps[].do[].drag` | text |  | Drags this point with the chosen tool, dropping it at to: the Point tool's re-pointing |
+| `steps[].do[].to` | group |  | Where the dragged point is dropped, as a click's place |
+| `steps[].do[].to.on` | text |  | On this point |
+| `steps[].do[].to.from` | text |  | From this point, dx across and dy down |
+| `steps[].do[].to.dx` | number |  | How far across from the point, in the pattern's unit, right positive |
+| `steps[].do[].to.dy` | number |  | How far down from the point, in the pattern's unit, down positive |
+| `steps[].do[].to.along` | text |  | On this edge, at along it |
+| `steps[].do[].to.at` | number |  | How far along the edge from its start, from 0 to 1 |
+| `steps[].do[].to.x` | number |  | In open space: how far across in the pattern, in its unit, with y |
+| `steps[].do[].to.y` | number |  | In open space: how far down in the pattern, in its unit, with x |
+| `steps[].do[].command` | text |  | Runs a command on the selection, such as roundCorner |
+| `steps[].do[].set` | text |  | Types value into this row of the Properties tab for the one selected object, such as length |
+| `steps[].do[].value` | text |  | What is typed: a formula, a name, text, a choice as shown, a number, or true or false for a box |
+| `steps[].do[].drawAs` | one of: `construction`, `outline`, `placement`, `stitch`, `fold`, `cut`, `skive`, `edgeFinish` |  | Chooses this role in the Draw as box |
 
 ### Example
 

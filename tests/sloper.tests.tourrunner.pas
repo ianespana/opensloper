@@ -56,12 +56,17 @@ type
     procedure TestReplayAndMatchesBefore;
     procedure TestCallerRefusesFilesAndReading;
     procedure TestTourNames;
+    procedure TestClicksMakeTheReference;
+    procedure TestShowMeItemByItem;
+    procedure TestActionNamesChecked;
+    procedure TestActionsRefused;
+    procedure TestPlaces;
   end;
 
 implementation
 
 uses
-  SysUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile;
+  SysUtils, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Draft, Sloper.Core.Geometry;
 
 const
   TOUR =
@@ -81,6 +86,29 @@ const
     ' "do": [{"method": "add_material", "params": {"name": "Lining", "color": "#C9A66B", "fill": "hatch"}}]},' +
     '{"id": "select", "say": "Select", "wait": {"select": ["Line_A_B"]}},' +
     '{"id": "done", "say": "Done"}]}';
+
+const
+  // Drawn as the user would, with the canvas's tools
+  CLICK_TOUR =
+    '{"format": "tour", "version": 1, "units": "cm", "title": "Clicks", "steps": [' +
+    '{"id": "outline", "say": "Outline", "wait": {"objects": ["A", "B", "C", "Line_A_B", "Line_B_C", "Line_C_A"], "match": "kind"},' +
+    ' "do": [{"choose": "line"}, {"click": {"x": 0, "y": 0}}, {"click": {"x": 40, "y": 0}},' +
+    ' {"click": {"from": "B", "dx": 0, "dy": 30}}, {"click": {"on": "A"}}]},' +
+    '{"id": "length", "say": "Length", "wait": {"objects": ["B"]},' +
+    ' "do": [{"choose": "select"}, {"select": ["B"]}, {"set": "dx", "value": "30 + 10"}]},' +
+    '{"id": "placement", "say": "Placement", "wait": {"objects": ["Line_A_D"], "match": "kind"},' +
+    ' "do": [{"drawAs": "placement"}, {"choose": "line"}, {"click": {"on": "A"}}, {"click": {"along": "Line_B_C", "at": 0.5}}]},' +
+    '{"id": "corner", "say": "Corner", "wait": {"select": ["Corner_A"]},' +
+    ' "do": [{"drawAs": "outline"}, {"select": ["Line_C_A", "Line_A_B"]}, {"command": "roundCorner"}]},' +
+    '{"id": "repoint", "say": "Re-point", "wait": {"objects": ["C"], "match": "kind"},' +
+    ' "do": [{"choose": "point"}, {"drag": "C", "to": {"on": "A"}}]}]}';
+
+// A tour of one step doing Actions, waiting for nothing it could not make
+function OneStep(const Actions: string): string;
+begin
+  Result := '{"format": "tour", "version": 1, "units": "cm", "title": "T", "steps": [{"id": "s", "say": "S", ' +
+    '"wait": {"tool": "select"}, "do": [' + Actions + ']}]}';
+end;
 
 procedure TTestTourRunner.SetUp;
 var
@@ -290,12 +318,12 @@ var
   UI: TTourUIState;
 begin
   AtStep('b');
-  AssertTrue(Err, FRunner.ShowMe(FDocument, Err));
+  AssertTrue(Err, FRunner.ShowMe(FDocument, Default(TTourUIState), Err));
   AssertTrue(CheckNow.Status = tsDone);
   AssertTrue(FDocument.UndoDescription, FDocument.UndoDescription.StartsWith(rsTourChangePrefix));
   // A step with only a wait does nothing
   AtStep('tool');
-  AssertTrue(Err, FRunner.ShowMe(FDocument, Err));
+  AssertTrue(Err, FRunner.ShowMe(FDocument, Default(TTourUIState), Err));
   UI := Default(TTourUIState);
   AssertTrue(CheckWith(UI).Status = tsWaiting);
 end;
@@ -309,7 +337,7 @@ begin
   Call('delete', '{"name": "B", "inUse": "delete"}');
   AssertFalse(FRunner.MatchesBefore(FDocument, Err));
   AssertTrue(Err, Pos('B is not in the pattern', Err) = 1);
-  AssertFalse('Show me would fail', FRunner.ShowMe(FDocument, Err));
+  AssertFalse('Show me would fail', FRunner.ShowMe(FDocument, Default(TTourUIState), Err));
   AssertTrue(Err, Pos('Step "line"', Err) = 1);
   // Starting the step again puts it right
   AssertTrue(Err, FRunner.Replay(FDocument, FRunner.StepIndex, Err));
@@ -376,6 +404,157 @@ begin
   finally
     FreeAndNil(Other);
   end;
+end;
+
+// Loads Text as the tour the runner runs, in place of the usual one
+procedure UseTour(Tour: TTour; const Text: string);
+var
+  Err: string;
+begin
+  if not Tour.LoadFromText(Text, Err) then
+    raise Exception.Create(Err);
+end;
+
+procedure TTestTourRunner.TestClicksMakeTheReference;
+var
+  Err: string;
+  B, C: TDraftObject;
+begin
+  UseTour(FTour, CLICK_TOUR);
+  AssertTrue(Err, CheckTourNames(FTour, FCaller, Err));
+  AssertTrue(Err, FRunner.GoToStep(High(FTour.Steps), Err));
+  AssertTrue('A in open space', FRunner.Reference.FindObject('A') is TFreePoint);
+  B := FRunner.Reference.FindObject('B');
+  AssertTrue('B level with A', B is TOffsetPoint);
+  AssertEquals('placed from A', FRunner.Reference.FindObject('A').Key, TOffsetPoint(B).Base);
+  AssertEquals('as typed', '30 + 10', FRunner.Reference.FormulaText(B, 'dx'));
+  AssertTrue('D on the edge', FRunner.Reference.FindObject('D') is TAlongEdgePoint);
+  AssertTrue('a placement line', TEdgeObject(FRunner.Reference.FindObject('Line_A_D')).Role = erPlacement);
+  AssertNotNull('the corner rounded', FRunner.Reference.FindObject('Corner_A'));
+  C := FRunner.Reference.FindObject('C');
+  AssertEquals('re-pointed onto A', FRunner.Reference.FindObject('A').Key, TOffsetPoint(C).Base);
+end;
+
+procedure TTestTourRunner.TestShowMeItemByItem;
+var
+  Err: string;
+  At: TVec2;
+  Index: integer;
+  UI: TTourUIState;
+begin
+  UseTour(FTour, CLICK_TOUR);
+  AtStep('placement');
+  AssertTrue(Err, FRunner.MatchesBefore(FDocument, Err));
+  UI := Default(TTourUIState);
+  UI.Tool := 'select';
+  FRunner.BeginShowMe(UI);
+  AssertFalse('choosing has no place', FRunner.ActionPlace(FDocument, 1, At));
+  AssertTrue(FRunner.ActionPlace(FDocument, 3, At));
+  AssertPointsNear('half way along B to C, in mm', Vec2(400, 150), At, 0.001);
+  for Index := 0 to High(FRunner.Step.Actions) do
+    AssertTrue(Err, FRunner.DoAction(FDocument, Index, Err));
+  FRunner.EndShowMe;
+  AssertEquals('the window follows', 'line', FRunner.ShownUI.Tool);
+  AssertEquals('placement', FRunner.ShownUI.DrawAs);
+  AssertTrue(FDocument.UndoDescription, FDocument.UndoDescription.StartsWith(rsTourChangePrefix));
+  AssertTrue(CheckNow.Message, CheckNow.Status = tsDone);
+  // Replay leaves the window as the tour would have it
+  AssertTrue(Err, FRunner.Replay(FDocument, FTour.IndexOfStep('corner'), Err));
+  AssertEquals('placement', FRunner.ShownUI.DrawAs);
+end;
+
+procedure TTestTourRunner.TestActionNamesChecked;
+const
+  BAD: array[0..4, 0..1] of string = (
+    ('{"choose": "pencil"}', 'tool there is not'),
+    ('{"open": "claude"}', 'tab there is not'),
+    ('{"command": "save"}', 'command there is not'),
+    ('{"command": "move"}', 'command there is not'),
+    ('{"drawAs": "glitter"}', 'role there is not'));
+var
+  Err: string;
+  Index: integer;
+  Other: TTour;
+begin
+  Other := TTour.Create;
+  try
+    for Index := Low(BAD) to High(BAD) do
+    begin
+      UseTour(Other, OneStep(BAD[Index, 0]));
+      AssertFalse(BAD[Index, 0], CheckTourNames(Other, FCaller, Err));
+      AssertTrue(Err, Pos(BAD[Index, 1], Err) > 0);
+    end;
+    UseTour(Other, OneStep('{"choose": "select"}, {"open": "variables"}, {"drawAs": "fold"}'));
+    AssertTrue(Err, CheckTourNames(Other, FCaller, Err));
+  finally
+    FreeAndNil(Other);
+  end;
+end;
+
+procedure TTestTourRunner.TestActionsRefused;
+const
+  // Each fails when run, saying why
+  BAD: array[0..6, 0..1] of string = (
+    ('{"choose": "line"}, {"click": {"on": "Z"}}', 'no point Z'),
+    ('{"choose": "line"}, {"click": {"along": "A", "at": 0.5}}', 'no edge A'),
+    ('{"choose": "select"}, {"click": {"x": 0, "y": 0}}', 'select tool does not click'),
+    ('{"choose": "line"}, {"drag": "A", "to": {"x": 5, "y": 5}}', 'Only the Point tool'),
+    ('{"set": "x", "value": "1"}', 'one object selected'),
+    ('{"select": ["A"]}, {"set": "type", "value": "Line"}', 'no row type'),
+    ('{"select": ["Nobody"]}', 'no Nobody to select'));
+var
+  Err: string;
+  Index: integer;
+  Other: TTour;
+  Runner: TTourRunner;
+begin
+  Other := TTour.Create;
+  try
+    for Index := Low(BAD) to High(BAD) do
+    begin
+      UseTour(Other, '{"format": "tour", "version": 1, "units": "cm", "title": "T", "steps": [' +
+        '{"id": "a", "say": "A", "wait": {"objects": ["A"]}, "do": [{"method": "add_point", "params": {"type": "freePoint", ' +
+        '"x": "0", "y": "0"}}]},' + '{"id": "s", "say": "S", "wait": {"tool": "select"}, "do": [' + BAD[Index, 0] + ']}]}');
+      Runner := TTourRunner.Create(Other, FCaller);
+      try
+        AssertFalse(BAD[Index, 0], Runner.GoToStep(1, Err));
+        AssertTrue(BAD[Index, 0] + ': ' + Err, Pos(BAD[Index, 1], Err) > 0);
+      finally
+        FreeAndNil(Runner);
+      end;
+    end;
+  finally
+    FreeAndNil(Other);
+  end;
+end;
+
+procedure TTestTourRunner.TestPlaces;
+var
+  Place: TTourPlace;
+  At: TVec2;
+  Err: string;
+begin
+  AtStep('select');
+  Place := Default(TTourPlace);
+  Place.Kind := tpFrom;
+  Place.Name := 'B';
+  Place.DX := 1;
+  Place.DY := -2;
+  AssertTrue(Err, TourPlaceAt(FDocument.Pattern, Place, At, Err));
+  AssertPointsNear('cm, y down', Vec2(210, -20), At);
+  Place.Kind := tpAlong;
+  Place.Name := 'Line_A_B';
+  Place.At := 0.25;
+  AssertTrue(Err, TourPlaceAt(FDocument.Pattern, Place, At, Err));
+  AssertPointsNear('a quarter along', Vec2(50, 0), At);
+  Place.Kind := tpAt;
+  Place.DX := 3;
+  Place.DY := 4;
+  AssertTrue(Err, TourPlaceAt(FDocument.Pattern, Place, At, Err));
+  AssertPointsNear('open space', Vec2(30, 40), At);
+  Place.Kind := tpOn;
+  Place.Name := 'Line_A_B';
+  AssertFalse('not a point', TourPlaceAt(FDocument.Pattern, Place, At, Err));
 end;
 
 initialization

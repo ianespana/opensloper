@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner and the engine's methods. UI actions in `do` (under Show me), the bubbles and the tours themselves are planned; until UI actions are built, `do` holds API calls only and the engine has `editor_tour_show_me`.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner with UI actions, and the engine's methods. The bubbles and the tours themselves are planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -96,8 +96,8 @@ A step ends when the user has done what it asks, checked after each change and e
 | `{"select": ["Top", "L"]}` | Selects those objects, and no others |
 | `{"click": PLACE}` | Clicks with the chosen tool at a place; `"shift": true` for Shift+click |
 | `{"drag": "R", "to": PLACE}` | Drags from a point with the chosen tool and drops it at a place: the Point tool's re-pointing |
-| `{"command": "roundCorner"}` | Runs a command on the selection, named as `point.command` names it |
-| `{"set": "length", "value": "#width / 2"}` | Types into a row of the Properties tab for the one selected object, by the row's id |
+| `{"command": "roundCorner"}` | Runs a selection command on the selection, as `SELECTION_COMMAND_NAMES` names it: never a File, Edit or View command |
+| `{"set": "length", "value": "#width / 2"}` | Types into a row of the Properties tab for the one selected object, by the row's id: a name, formula, choice (as shown), box (`true` or `false`), number, long text, font or colour. Never a button |
 | `{"drawAs": "placement"}` | Chooses a role in the *Draw as* box |
 
 **Places** are worked out from names, never screen positions:
@@ -107,17 +107,21 @@ A step ends when the user has done what it asks, checked after each change and e
 | `{"on": "A"}` | On the point A |
 | `{"from": "A", "dx": 40, "dy": 0}` | Across and down from the point A, in the pattern's unit, y down: *level with A, 40 cm to its right* |
 | `{"along": "Top", "at": 0.3}` | On the edge Top, that far along it from its start (0 to 1) |
+| `{"x": 0, "y": 40}` | In open space, in the pattern's unit, y down |
+
+- Offsets and places are at most `TOUR_MAX_OFFSET` (10000) units from where they are measured from.
+- A Line or Curve tool's first click in open space only starts the line: its point is made with the edge, at the second click, as for the user. So the second click cannot be placed from it, and is given in open space too. The point it makes is then across and down from the first, not level with it.
 
 - A click snaps as the user's would, with a fixed radius in mm (`TOUR_SNAP_RADIUS`), the same in the reference, on the desktop and on the web, whatever the zoom. So a click level with A makes an offset from A, as the tutorial says.
 - The Line and Curve tools carry on from click to click within a step, as they do for the user. Choosing a tool, or the step's end, stops them.
 - `select`, `choose`, `open` and `drawAs` change only the window, not the pattern. Without a window, as for the reference and the tests, the runner keeps them as its own state, so a `command` or `set` after a `select` works there too.
-- Each UI action that changes the pattern is one undo step, labelled `Tour: <description>`, as an API call is.
+- Each UI action that changes the pattern is one undo step, labelled `Tour: <description>` through the document's `ChangePrefix`, as an API call is through the server's.
 
 **Who does what.** The runner does every item, so the reference, the desktop and the web give the same pattern.
 
 - The click's dispatch, from tool and snap to the edit (`ToolClick`), moves from the engine's `editor_tool_click` into `Sloper.Editor.ToolEdits`, which both use. Commands are `RunSelectionCommand`, and rows `PropertyRows`' commits, as the editors already use.
-- Show me goes item by item, so the window can show each one. `TTourRunner.Actions` lists the step's items with their places worked out in mm, and `DoAction` does one. The window moves a pointer to the place, or lights up the tool, tab, command or row, then asks the runner to do it. It then follows the tool, tab, selection and *Draw as* role the runner reports.
-- The engine offers the same as `editor_tour_actions` and `editor_tour_act`, which replace `editor_tour_show_me`.
+- Show me goes item by item, so the window can show each one. `TTourRunner` starts it with `BeginShowMe` from the window's state; `ActionPlace` gives an item's place in mm, `DoAction` does it, and `ShownUI` is the window after it. The window moves a pointer to the place, or lights up the tool, tab, command or row, then asks the runner to do it. It then follows the tool, tab, selection and *Draw as* role the runner reports.
+- The engine offers the same as `editor_tour_actions`, which checks `MatchesBefore` and starts from the window's state, and `editor_tour_act`. With `look`, `editor_tour_act` only gives the place, so the window can move the pointer there first; otherwise it does the item and gives the window's state after it (`tool`, `tab`, `selection`, `drawAs`).
 
 **Checks.** `CheckTourNames` also checks the actions' tools, tabs, commands, rows' kinds and roles, and that each place's names exist when the item runs. A click that makes nothing, or makes something other than what the step waits for, fails the tour's test, as a failing API call does.
 
@@ -176,6 +180,7 @@ The web editor runs a tour through these, with the tour file's text; the desktop
 A tour can do no more than edit the pattern, and Undo reverses that.
 
 - `do` runs only allowlisted methods (above), so a tour cannot read or write files, start programs or reach the network.
+- UI actions are a closed list: no keys, menus or dialogs. Commands are the selection's only, tabs leave out the Claude tab, and rows leave out buttons. The window never fakes a click or a key: it lights up the target and the runner makes the change, so a tour cannot reach a dialog, a file chooser or another app.
 - Text is plain text. The web bubble sets it with `textContent`, never as HTML. The desktop bubble shows it in a label with no markup. The only link is the tutorial's, which the app makes from `tutorial` and the documentation's address, never from the file.
 - The assistant's API key and the automation token are not reachable through the API, so not from a tour.
 - Only the bundled tours are offered. If tours can be loaded later, they are marked untrusted, say so before starting, and keep the same allowlist.

@@ -38,6 +38,9 @@ type
     function ErrorCode: integer;
     function ErrorMessage: string;
     procedure Start(const Step: string = '');
+    // Show me as the web editor does it, item by item; leaves the step's
+    // state, or the refusal, as the reply
+    procedure ShowMe;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -47,6 +50,7 @@ type
     procedure TestStartRefusesABadTour;
     procedure TestNextWaitsUntilDone;
     procedure TestShowMeAndUndo;
+    procedure TestActLooksFirst;
     procedure TestGoToMakesThePatternAgain;
     procedure TestShowMeRefusedWhenSomethingIsMissing;
     procedure TestDiffersSaysHow;
@@ -57,7 +61,7 @@ type
 implementation
 
 uses
-  SysUtils, Sloper.Core.JSON, Sloper.API.Rpc, Sloper.API.MCP, Sloper.API.TourCaller, Sloper.Core.Units;
+  SysUtils, Sloper.Core.JSON, Sloper.API.Rpc, Sloper.API.MCP, Sloper.Editor.Tour, Sloper.Core.Units, Sloper.Core.Draft;
 
 const
   TOUR =
@@ -71,6 +75,8 @@ const
     ' "do": [{"method": "add_point", "params": {"type": "offsetPoint", "base": "A", "mode": "polar", "length": "30", "angle": "0"}}]},' +
     '{"id": "line", "say": "Line", "wait": {"objects": ["Line_A_B"], "match": "kind"},' +
     ' "do": [{"method": "add_edge", "params": {"type": "line", "start": "A", "end": "B"}}]},' +
+    '{"id": "half", "say": "Half way", "wait": {"objects": ["C"], "match": "kind"},' +
+    ' "do": [{"choose": "point"}, {"click": {"along": "Line_A_B", "at": 0.5}}]},' +
     '{"id": "select", "say": "Select", "wait": {"select": ["Line_A_B"]}}]}';
 
 procedure TTestTourSession.SetUp;
@@ -133,6 +139,33 @@ begin
   Answer;
 end;
 
+procedure TTestTourSession.ShowMe;
+var
+  Count, Index: integer;
+  UI: TJSONObject;
+begin
+  Call('editor_tour_actions');
+  if Assigned(FReply.Find('error')) then
+    Exit;
+  Count := Answer.Arrays['actions'].Count;
+  UI := nil;
+  for Index := 0 to Count - 1 do
+  begin
+    Call('editor_tour_act', TJSONObject.Create(['index', Index]));
+    if Assigned(FReply.Find('error')) then
+    begin
+      FreeAndNil(UI);
+      Exit;
+    end;
+    FreeAndNil(UI);
+    UI := TJSONObject(Answer.Objects['ui'].Clone);
+  end;
+  if Assigned(UI) then
+    Call('editor_tour_state', UI)
+  else
+    Call('editor_tour_state');
+end;
+
 procedure TTestTourSession.TestList;
 var
   Tours: TJSONArray;
@@ -145,7 +178,7 @@ begin
   AssertEquals('A test.', Tours.Objects[0].Strings['description']);
   AssertEquals('cm', Tours.Objects[0].Strings['units']);
   AssertEquals('tutorials/tote-bag.md', Tours.Objects[0].Strings['tutorial']);
-  AssertEquals(6, Tours.Objects[0].Integers['steps']);
+  AssertEquals(7, Tours.Objects[0].Integers['steps']);
   AssertTrue('not a tour', Tours.Objects[1].Strings['error'] <> '');
   AssertTrue('no such tool', Pos('pencil', Tours.Objects[2].Strings['error']) > 0);
 end;
@@ -155,7 +188,7 @@ begin
   Call('add_variable', TJSONObject.Create(['name', 'old', 'formula', '1']));
   Start;
   AssertEquals(0, Answer.Integers['index']);
-  AssertEquals(6, Answer.Integers['count']);
+  AssertEquals(7, Answer.Integers['count']);
   AssertEquals('intro', Answer.Strings['id']);
   AssertEquals('Hello', Answer.Strings['say']);
   AssertTrue('no point', Answer.Nulls['point']);
@@ -201,16 +234,42 @@ end;
 procedure TTestTourSession.TestShowMeAndUndo;
 begin
   Start('a');
-  Call('editor_tour_show_me');
+  ShowMe;
   AssertEquals('done', Answer.Strings['status']);
   AssertNotNull(FServer.Document.Pattern.FindObject('A'));
   AssertTrue(FServer.Document.UndoDescription.StartsWith(rsTourChangePrefix));
   Call('undo');
   Call('editor_tour_state');
   AssertEquals('waiting', Answer.Strings['status']);
-  Call('editor_tour_show_me');
+  ShowMe;
   Call('editor_tour_next');
   AssertEquals('b', Answer.Strings['id']);
+end;
+
+procedure TTestTourSession.TestActLooksFirst;
+var
+  Undos: string;
+begin
+  Start('half');
+  Call('editor_tour_actions', TJSONObject.Create(['tool', 'select']));
+  AssertEquals(2, Answer.Arrays['actions'].Count);
+  AssertEquals('point', Answer.Arrays['actions'].Objects[0].Strings['choose']);
+  Call('editor_tour_act', TJSONObject.Create(['index', 1, 'look', True]));
+  AssertNear('half way along A to B, in mm', 150, Answer.Objects['place'].Floats['x'], 0.001);
+  AssertNull('only looked', FServer.Document.Pattern.FindObject('C'));
+  Call('editor_tour_act', TJSONObject.Create(['index', 0]));
+  AssertTrue('choosing has no place', Answer.Nulls['place']);
+  AssertEquals('the window follows', 'point', Answer.Objects['ui'].Strings['tool']);
+  Call('editor_tour_act', TJSONObject.Create(['index', 1]));
+  AssertNotNull('clicked', FServer.Document.Pattern.FindObject('C'));
+  AssertTrue('on the edge', FServer.Document.Pattern.FindObject('C') is TAlongEdgePoint);
+  AssertTrue('labelled', FServer.Document.UndoDescription.StartsWith(rsTourChangePrefix));
+  Undos := FServer.Document.UndoDescription;
+  AssertEquals('selected', 1, Answer.Objects['ui'].Arrays['selection'].Count);
+  Call('editor_tour_state');
+  AssertEquals(Undos, 'done', Answer.Strings['status']);
+  Call('editor_tour_act', TJSONObject.Create(['index', 2]));
+  AssertEquals('no such item', RPC_INVALID_PARAMS, ErrorCode);
 end;
 
 procedure TTestTourSession.TestGoToMakesThePatternAgain;
@@ -218,7 +277,7 @@ begin
   Start('select');
   Call('delete', TJSONObject.Create(['name', 'Line_A_B']));
   Call('editor_tour_goto', TJSONObject.Create(['step', 'select']));
-  AssertEquals(5, Answer.Integers['index']);
+  AssertEquals(6, Answer.Integers['index']);
   AssertNotNull('made again', FServer.Document.Pattern.FindObject('Line_A_B'));
   Call('editor_tour_state', TJSONObject.Create(['selection', TJSONArray.Create([FServer.Document.Pattern.FindObject('Line_A_B').Key])]));
   AssertEquals('done', Answer.Strings['status']);
@@ -235,7 +294,7 @@ procedure TTestTourSession.TestShowMeRefusedWhenSomethingIsMissing;
 begin
   Start('line');
   Call('delete', TJSONObject.Create(['name', 'B']));
-  Call('editor_tour_show_me');
+  ShowMe;
   AssertTrue(ErrorMessage, Pos('B is not in the pattern', ErrorMessage) = 1);
   AssertNull('nothing made', FServer.Document.Pattern.FindObject('Line_A_B'));
 end;
@@ -257,7 +316,7 @@ begin
   Call('editor_tour_end');
   AssertTrue(Answer.Booleans['ended']);
   AssertNotNull('the pattern stays', FServer.Document.Pattern.FindObject('A'));
-  Call('editor_tour_show_me');
+  ShowMe;
   AssertEquals(RPC_REFUSED, ErrorCode);
 end;
 

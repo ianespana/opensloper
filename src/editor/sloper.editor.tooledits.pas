@@ -102,6 +102,39 @@ function MoveCalloutTip(Document: TPatternDocument; Note: TNoteObject; const Tip
 function AddStampStep(Document: TPatternDocument; const Drawing: TStampDrawing; const AText: string; const Selected: TStringArray;
   const Centre: TVec2): TSelectionEdit;
 
+type
+  // A canvas tool's click, as the editors and a tour's Show me make it
+  TToolClick = record
+    // As CLICK_TOOL_NAMES names it
+    Tool: string;
+    // The role new edges get, from the Draw as box
+    Role: TEdgeRole;
+    // Where the click is, and how far it snaps, in mm
+    At: TVec2;
+    Radius: double;
+    // A two-click tool's first click, already snapped, and where it was;
+    // for the Line and Curve tools, where the last edge ended
+    HasStart: boolean;
+    Start: TSnap;
+    StartAt: TVec2;
+    // The curve a Shift+click with the Curve tool carries on, or ''
+    ExtendCurve: string;
+  end;
+
+const
+  // The tools whose click the canvas hands to ToolClickStep
+  CLICK_TOOL_NAMES: array[0..8] of string = ('point', 'line', 'curve', 'circle', 'rectangle', 'piece', 'notch', 'text', 'callout');
+
+// Whether the tool's first click only starts it, changing nothing until the second
+function IsTwoClickTool(const Tool: string): boolean;
+// The point a Line or Curve's start snapped to, which its end may be level with
+function StartAnchor(const Start: TSnap): string;
+// What a click with a tool makes, the snap worked out here as the canvas
+// works it out: a point, a line or curve (EndKey is the point it ends at), a
+// circle, rectangle, piece, notch, note or callout. A two-click tool's click
+// needs its start.
+function ToolClickStep(Document: TPatternDocument; const Click: TToolClick; out EndKey: string): TSelectionEdit;
+
 resourcestring
   rsToolAddLine = 'Add line';
   rsToolAddCurve = 'Add curve';
@@ -139,6 +172,43 @@ implementation
 uses
   Sloper.Core.Evaluator, Sloper.Core.Units, Sloper.Core.Drag, Sloper.Core.Piece, Sloper.Core.PieceDetect,
   Sloper.Editor.Scene, Sloper.Editor.Tools;
+
+function IsTwoClickTool(const Tool: string): boolean;
+begin
+  Result := (Tool <> 'point') and (Tool <> 'piece') and (Tool <> 'notch') and (Tool <> 'text');
+end;
+
+function StartAnchor(const Start: TSnap): string;
+begin
+  Result := '';
+  if Start.Kind = snPoint then
+    Result := Start.PointKey;
+end;
+
+function ToolClickStep(Document: TPatternDocument; const Click: TToolClick; out EndKey: string): TSelectionEdit;
+var
+  Snap: TSnap;
+begin
+  EndKey := '';
+  Result := Default(TSelectionEdit);
+  case Click.Tool of
+    'point': Result := AddPointFromSnap(Document, FindSnap(Document.Pattern, Click.At, Click.Radius));
+    'line', 'curve':
+    begin
+      Snap := FindSnap(Document.Pattern, Click.At, Click.Radius, StartAnchor(Click.Start));
+      if (Click.Tool = 'curve') and (Click.ExtendCurve <> '') then
+        Result := ExtendCurveToSnap(Document, Click.ExtendCurve, Click.Start, Snap, Click.Role, EndKey)
+      else
+        Result := AddEdgeFromSnaps(Document, Click.Start, Snap, Click.Tool = 'curve', Click.Role, EndKey);
+    end;
+    'circle', 'rectangle': Result := AddShapeFromSnap(Document, Click.Start, FindSnap(Document.Pattern, Click.At,
+        Click.Radius).Position, Click.Tool = 'circle', Click.Role);
+    'piece': Result := AddPieceAt(Document, Click.At);
+    'notch': Result := ToggleNotchAt(Document, Click.At, Click.Radius);
+    'text': Result := AddNoteFromSnap(Document, FindSnap(Document.Pattern, Click.At, Click.Radius), Click.At);
+    'callout': Result := AddCalloutFromSnap(Document, Click.Start, Click.StartAt, Click.At);
+  end;
+end;
 
 const
   // Curve handles start this fraction of the way along the chord

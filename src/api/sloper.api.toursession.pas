@@ -50,7 +50,8 @@ type
     function DoStart(Params: TJSONObject): TJSONData;
     function DoNext(Params: TJSONObject): TJSONData;
     function DoGoTo(Params: TJSONObject): TJSONData;
-    function DoShowMe(Params: TJSONObject): TJSONData;
+    function DoActions(Params: TJSONObject): TJSONData;
+    function DoAct(Params: TJSONObject): TJSONData;
   public
     constructor Create(ADocument: TPatternDocument);
     destructor Destroy; override;
@@ -81,8 +82,17 @@ resourcestring
   rsTourGoTo = 'Goes to a step, making the pattern again as the tour leaves it before the step: a new pattern and the ' +
     'tour''s calls. For Back and Start from step; ask first when the user has changed the pattern';
   rsTourGoToStep = 'The step, by its id';
-  rsTourShowMe = 'Show me: the step''s calls made on the pattern, each one undo step labelled Tour. Refused, saying why, ' +
-    'when the pattern lacks what the step needs; editor_tour_goto to the same step puts it right';
+  rsTourActions = 'Show me, item by item: the step''s items, as the tour file has them, starting from the window as given. ' +
+    'Refused, saying why, when the pattern lacks what the step needs; editor_tour_goto to the same step puts it right';
+  rsTourActionsReturns = '`actions`, each as the tour file writes it: an Automation API call (method and params) or what the ' +
+    'user would do (choose, open, select, click, drag, command, set or drawAs)';
+  rsTourAct = 'Does one of the step''s items, after editor_tour_actions, as the user would or through the API; each change ' +
+    'is one undo step labelled Tour. With look, only says where a click or drop goes, to show it first';
+  rsTourActIndex = 'The item, from 0';
+  rsTourActLook = 'Only say where it goes; do nothing';
+  rsTourActReturns = '`place`, x and y in mm for a click or drop, else null; unless look, `ui`, the window as the item leaves ' +
+    'it: `tool`, `tab`, `selection` and `drawAs`, for the window to follow';
+  rsTourDrawAs = 'The role chosen in the Draw as box';
   rsTourEnd = 'Ends the tour; the pattern stays as it is';
   rsTourEndReturns = '`ended`, true';
   rsTourNotRunning = 'No tour is running';
@@ -94,7 +104,7 @@ resourcestring
 implementation
 
 uses
-  SysUtils, Sloper.Core.Units, Sloper.API.Server, Sloper.API.Rpc;
+  SysUtils, Sloper.Core.Units, Sloper.Core.Geometry, Sloper.Core.PatternCheck, Sloper.API.Server, Sloper.API.Rpc;
 
 const
   STATUS_NAMES: array[TTourStatus] of string = ('waiting', 'done', 'differs');
@@ -106,6 +116,7 @@ procedure AddTourMethods(var Methods: TApiMethodArray);
     AddApiParam(Methods, 'tool', apText, False, rsTourTool);
     AddApiParam(Methods, 'tab', apText, False, rsTourTab);
     AddApiParam(Methods, 'selection', apReferences, False, rsTourSelection);
+    AddApiParam(Methods, 'drawAs', apText, False, rsTourDrawAs);
   end;
 
 begin
@@ -122,8 +133,11 @@ begin
   AddApiMethod(Methods, 'editor_tour_goto', rsTourGoTo, rsTourStateReturns);
   AddApiParam(Methods, 'step', apText, True, rsTourGoToStep);
   AddUIParams;
-  AddApiMethod(Methods, 'editor_tour_show_me', rsTourShowMe, rsTourStateReturns);
+  AddApiMethod(Methods, 'editor_tour_actions', rsTourActions, rsTourActionsReturns);
   AddUIParams;
+  AddApiMethod(Methods, 'editor_tour_act', rsTourAct, rsTourActReturns);
+  AddApiParam(Methods, 'index', apWhole, True, rsTourActIndex);
+  AddApiParam(Methods, 'look', apFlag, False, rsTourActLook);
   AddApiMethod(Methods, 'editor_tour_end', rsTourEnd, rsTourEndReturns);
 end;
 
@@ -200,6 +214,7 @@ begin
   Result := Default(TTourUIState);
   Result.Tool := OptionalString(Params, 'tool');
   Result.Tab := OptionalString(Params, 'tab');
+  Result.DrawAs := OptionalString(Params, 'drawAs');
   List := Params.Find('selection');
   if not Assigned(List) or (List.JSONType = jtNull) then
     Exit;
@@ -219,7 +234,7 @@ begin
   Check := FRunner.Check(FDocument, UIParam(Params));
   Result := TJSONObject.Create(['title', FTour.Title, 'tutorial', FTour.Tutorial, 'index', FRunner.StepIndex, 'count',
     Length(FTour.Steps), 'id', Step.Id, 'say', Step.Say, 'point', OrNull(TourTargetToJSON(Step.Point)), 'wait', OrNull(TourWaitToJSON(Step.Wait)),
-    'showMe', Length(Step.Calls) > 0, 'last', FRunner.IsLastStep, 'status', STATUS_NAMES[Check.Status], 'message',
+    'showMe', Length(Step.Actions) > 0, 'last', FRunner.IsLastStep, 'status', STATUS_NAMES[Check.Status], 'message',
     Check.Message]);
 end;
 
@@ -304,15 +319,88 @@ begin
   Result := StateToJSON(Params);
 end;
 
-function TTourSession.DoShowMe(Params: TJSONObject): TJSONData;
+// An object's ID as the API gives it: a number, or the key of a repeat's
+// point that has no ID yet
+function KeyToJSON(const Key: string): TJSONData;
+var
+  Id: integer;
+begin
+  if TryStrToInt(Key, Id) then
+    Result := TJSONIntegerNumber.Create(Id)
+  else
+    Result := TJSONString.Create(Key);
+end;
+
+function IndexParam(Params: TJSONObject): integer;
+var
+  Data: TJSONData;
+  Value: double;
+begin
+  Data := Params.Find('index');
+  if not Assigned(Data) or (Data.JSONType <> jtNumber) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['index']), 'index');
+  Value := Data.AsFloat;
+  if (Frac(Value) <> 0) or (Value < 0) or (Value > MaxInt) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['index']), 'index');
+  Result := Trunc(Value);
+end;
+
+function UIToJSON(const UI: TTourUIState): TJSONObject;
+var
+  Keys: TJSONArray;
+  Key: string;
+begin
+  Keys := TJSONArray.Create;
+  for Key in UI.Selection do
+    Keys.Add(KeyToJSON(Key));
+  Result := TJSONObject.Create(['tool', UI.Tool, 'tab', UI.Tab, 'selection', Keys, 'drawAs', UI.DrawAs]);
+end;
+
+function TTourSession.DoActions(Params: TJSONObject): TJSONData;
 var
   Err: string;
+  Items: TJSONArray;
+  Action: TTourAction;
 begin
   RequireTour;
   RequireNoChange;
-  if not FRunner.MatchesBefore(FDocument, Err) or not FRunner.ShowMe(FDocument, Err) then
+  if not FRunner.MatchesBefore(FDocument, Err) then
     raise EApiError.Create(RPC_REFUSED, Err);
-  Result := StateToJSON(Params);
+  FRunner.BeginShowMe(UIParam(Params));
+  Items := TJSONArray.Create;
+  for Action in FRunner.Step.Actions do
+    Items.Add(TourActionToJSON(Action));
+  Result := TJSONObject.Create(['actions', Items]);
+end;
+
+function TTourSession.DoAct(Params: TJSONObject): TJSONData;
+var
+  Index: integer;
+  At: TVec2;
+  Place: TJSONData;
+  Err: string;
+begin
+  RequireTour;
+  Index := IndexParam(Params);
+  if (Index > High(FRunner.Step.Actions)) then
+    raise EApiError.Create(RPC_INVALID_PARAMS, Format(rsApiMissingParam, ['index']), 'index');
+  if FRunner.ActionPlace(FDocument, Index, At) then
+    Place := TJSONObject.Create(['x', ReportFloat(At.X), 'y', ReportFloat(At.Y)])
+  else
+    Place := TJSONNull.Create;
+  if BooleanParam(Params, 'look') then
+    Exit(TJSONObject.Create(['place', Place]));
+  try
+    RequireNoChange;
+    if not FRunner.DoAction(FDocument, Index, Err) then
+      raise EApiError.Create(RPC_REFUSED, Err);
+    if Index = High(FRunner.Step.Actions) then
+      FRunner.EndShowMe;
+  except
+    FreeAndNil(Place);
+    raise;
+  end;
+  Result := TJSONObject.Create(['place', Place, 'ui', UIToJSON(FRunner.ShownUI)]);
 end;
 
 function TTourSession.Handle(const Method: string; Params: TJSONObject): TJSONData;
@@ -327,7 +415,8 @@ begin
     end;
     'editor_tour_next': Result := DoNext(Params);
     'editor_tour_goto': Result := DoGoTo(Params);
-    'editor_tour_show_me': Result := DoShowMe(Params);
+    'editor_tour_actions': Result := DoActions(Params);
+    'editor_tour_act': Result := DoAct(Params);
     'editor_tour_end':
     begin
       Stop;

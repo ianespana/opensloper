@@ -117,7 +117,7 @@ What needs the evaluated pattern goes behind the API: snapping, completion, the 
 
 | Method | Does |
 | --- | --- |
-| `editor_tour_list`, `editor_tour_start`, `editor_tour_state`, `editor_tour_next`, `editor_tour_goto`, `editor_tour_show_me`, `editor_tour_end` | A guided tour, from the tour file's text (`Sloper.API.TourSession`, on the runner in `Sloper.Editor.Tour`). See [Tours](tours.md) |
+| `editor_tour_list`, `editor_tour_start`, `editor_tour_state`, `editor_tour_next`, `editor_tour_goto`, `editor_tour_actions`, `editor_tour_act`, `editor_tour_end` | A guided tour, from the tour file's text (`Sloper.API.TourSession`, on the runner in `Sloper.Editor.Tour`). See [Tours](tours.md) |
 
 **The document**
 

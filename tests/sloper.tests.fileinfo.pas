@@ -92,7 +92,12 @@ const
     ' {"id": "b", "say": "Command", "point": {"command": "roundCorner"}, "wait": {"tab": "variables"}},' +
     ' {"id": "c", "say": "Tab", "point": {"tab": "variables"}, "wait": {"select": ["A"]}},' +
     ' {"id": "d", "say": "Row", "point": {"property": "length"}, "wait": {"objects": ["A"], "match": "kind"},' +
-    ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}]},' +
+    ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}, {"choose": "line"},' +
+    ' {"open": "variables"}, {"select": ["A"]}, {"click": {"on": "A"}}, {"click": {"from": "A", "dx": 40, "dy": -2.5}, "shift": true},' +
+    ' {"click": {"along": "Top", "at": 0.5}}, {"drag": "B", "to": {"on": "A"}}, {"drag": "C", "to": {"from": "A", "dx": 1, "dy": 2}},' +
+    ' {"drag": "D", "to": {"along": "Top", "at": 0.25}}, {"click": {"x": 0, "y": 12.5}}, {"drag": "E", "to": {"x": 1, "y": 2}}, {"command": "roundCorner"}, {"set": "length", "value": "#width"},'
+    +
+    ' {"drawAs": "placement"}]},' +
     ' {"id": "e", "say": "Draw as", "point": {"drawAs": true}, "wait": {"variables": ["width"]}},' +
     ' {"id": "f", "say": "Object", "point": {"object": "A"}, "wait": {"materials": ["Lining"]}}]}';
 
