@@ -19,7 +19,7 @@ Printer calibration is neither: it is a preference.
 
 ## Finding an open window
 
-Each publish window listens on the apps' link (`Sloper.API.AppLink`), and Publish… asks every window listening, newest first, to `show` the pattern's layout by its full path. The one showing that file comes to the front; when none does, a new publish app starts. A window showing another layout is never reused, since that would replace the user's work: one window per layout. Drape… in the design app works the same with drape windows.
+Each publish window listens on the apps' link (`Sloper.API.AppLink`). Every app starts listening once its window is up, not while the window is being made. Publish… asks every window listening, newest first, to `show` the pattern's layout by its full path. The one showing that file comes to the front; when none does, a new publish app starts. A window showing another layout is never reused, since that would replace the user's work: one window per layout. Drape… in the design app works the same with drape windows.
 
 - **The link is the automation socket's plumbing** under another kind of endpoint (`publish-<pid>`, `measurements-<pid>`, `design-<pid>`, `drape-<pid>`): the same private run folder, token and listener thread. Messages are JSON-RPC: `show`, answered `{"done": true}` or `false`, and the `preferences` notification every app listens for.
 - A file left by a crash is removed when nothing answers; each window has 3 s to answer.
