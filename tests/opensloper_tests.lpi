@@ -396,6 +396,11 @@
         <UnitName Value="Sloper.Tests.Tour"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.tourrunner.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.TourRunner"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.apptools.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.AppTools"/>
