@@ -1,0 +1,119 @@
+# Tours
+
+Part of the [OpenSloper design](../opensloper-design-document.md). The planned guided tours of the Design app, desktop and web (#292). Nothing here is built yet.
+
+A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
+
+The bubble is not a pattern **callout** (a note with a leader, see Annotations in the [Design app](design-app.md)). The two never share code or names.
+
+## The tour file
+
+A tour is data, not code: a JSON file, `format` `opensloper-tour`, `version` 1, written and read through `Sloper.Core.JSON` like the other files.
+
+| Member | Meaning |
+| --- | --- |
+| `title` | The tour's name in the Help menu's list, plain text |
+| `description` | One sentence for the list, plain text |
+| `units` | The unit of the new pattern the tour starts with: `mm`, `cm` or `in` |
+| `tutorial` | The tutorial page it follows, a path under `docs/` (`tutorials/tote-bag.md`), for the link at the end |
+| `steps` | The steps, in order |
+
+Each step:
+
+| Member | Meaning |
+| --- | --- |
+| `id` | A name for the step, unique in the tour, for tests and for picking up where the user left off |
+| `say` | The bubble's text, plain text. A blank line starts a paragraph |
+| `point` | What the bubble points at (below); none puts it in the corner of the canvas |
+| `wait` | What ends the step (below); none gives a **Next** button |
+| `do` | The API calls **Show me** makes, in order |
+
+- A schema, `tour.schema.json`, is written from a code table like the other files' schemas, and `check-schemas.py` checks the bundled tours against it.
+- A tour that fails to load or check is not offered; the tests load every bundled tour.
+
+## What a bubble points at
+
+A bubble points at something named, never at a place on the screen. The desktop and web layouts differ, and a window can be any size.
+
+| `point` | Points at |
+| --- | --- |
+| `{"tool": "line"}` | A canvas tool's button, named as `CANVAS_TOOL_NAMES` names it |
+| `{"command": "roundCorner"}` | A command, named as `editor_tables`' `selectionCommands`, `transforms` and commands name it |
+| `{"tab": "variables"}` | A side panel tab |
+| `{"property": "length"}` | A row of the Properties tab, by its id in `PropertyRows` |
+| `{"drawAs": true}` | The *Draw as* box |
+| `{"object": "B"}` | A pattern object by name, on the canvas; the view scrolls to show it |
+
+- Each front end keeps a table from these names to its own widgets: `Sloper.UI.TourAnchors` on the desktop, `data-tour` attributes on the web.
+- A command can sit in a menu on the desktop and in the *Tools…* box on the web. So `say` never gives a menu path. The front end adds the way to reach the command on its own platform, such as *Tools → Edge → Round Corner*, from its command tables.
+- A target that is not shown (a folded panel, a closed menu) is pointed at by what opens it.
+- Shortcut keys are added the same way, from `Sloper.Core.Shortcuts`, so a changed key never makes a tour wrong.
+
+## What ends a step
+
+A step ends when the user has done what it asks, checked after each change and each tool, tab or selection change.
+
+| `wait` | Ends when |
+| --- | --- |
+| none | The user clicks **Next** |
+| `{"tool": "line"}` | That tool is chosen |
+| `{"tab": "materials"}` | That tab is shown |
+| `{"select": ["Top"]}` | Those objects, and no others, are selected |
+| `{"objects": ["B", "C"], "match": "kind"}` | Those objects exist and match the reference (below) |
+| `{"variables": ["width"]}` | Those variables exist and match the reference |
+| `{"materials": ["Lining"]}` | Those materials exist and match the reference |
+
+**The reference.** The runner builds the pattern the tour expects by running every step's `do`, up to and including the current one, on a fresh pattern of the tour's unit. It is never shown. The user's objects are compared with the reference's by name, so a tour writes what it expects only once, in `do`.
+
+- `match` `kind` compares the type and the inputs, by name: B is an offset from A. A click's numbers never match exactly, so steps that make points by clicking use it.
+- `match` `all`, the default, also compares every formula. Formulas are compared as text in name form, after parsing and printing, so `#width` matches `# width ` and `8` matches `8.0`.
+- Inputs and formulas are compared by name, not ID: a user who made and deleted a point has different IDs from the reference.
+- When the user's object exists but does not match, the bubble says what differs, such as *B should be level with A*, and offers Undo and **Show me**.
+
+## Show me
+
+**Show me** runs the step's `do` calls on the user's pattern, through the Automation API.
+
+- Only document edits are allowed: the methods that go through undo commands. The allowlist is a flag in the methods table (`TourAllowed`), off by default, so a new method is never allowed by accident.
+- Never allowed: `open`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, anything with a file path, and the read-only methods, which a tour has no need of.
+- A test checks that no allowed method has a path parameter or writes a file.
+- Each call is one undo step, labelled `Tour: <description>`, as the assistant's are.
+- A call that fails stops the step and shows the API's message. The tour stays at the step, so the user can undo and try again.
+- Before running, the runner checks the user's pattern matches the reference before the step. If not, it offers to rebuild the pattern from the start of this step.
+
+## Moving through a tour
+
+- **Start**: Help → Tours… lists the bundled tours. Starting one is like File → New: the window asks to save unsaved work, then makes an empty pattern in the tour's unit, with no file.
+- **Back** and **Start from step…** rebuild the pattern: a fresh pattern, then every earlier step's `do`. This always gives the state the step expects, whatever the user did. They ask first when the user has changed the pattern since the tour's last step.
+- **Leave**: the bubble's close button. The pattern stays, so the user can carry on alone or save it.
+- **Picking up again**: the step's `id` is kept in the preferences (on the web, in the browser's storage), and the tour offers to start from it.
+- At the end the bubble links to the tutorial page and offers File → Save.
+- While a tour runs, the Claude tab and the automation socket still work, and edit the same pattern; the tour checks what it finds.
+
+## Where the code goes
+
+| Part | Where |
+| --- | --- |
+| The tour file: loading, checking and the schema's table | `Sloper.Core.Tour`, no LCL |
+| The runner: step, reference, waits, matching, Show me | `Sloper.Editor.Tour`, no LCL. It takes the UI state (tool, tab, selection) from the front end on each check, and runs `do` through a `TApiServer` |
+| The engine's methods | `editor_tour_list`, `editor_tour_start`, `editor_tour_state`, `editor_tour_show_me`, `editor_tour_goto` in `Sloper.API.EditorServer`; not MCP tools |
+| The desktop's bubble and anchors | `Sloper.UI.TourBubble`, `Sloper.UI.TourAnchors` |
+| The web's bubble | `web/src/ui/tourBubble.ts`, with `data-tour` attributes on the widgets |
+| Bundled tours | `data/tours/*.json`, read through `TAppPaths`; the web build copies them into the app and passes the text to the engine |
+
+## Security
+
+A tour can do no more than edit the pattern, and Undo reverses that.
+
+- `do` runs only allowlisted methods (above), so a tour cannot read or write files, start programs or reach the network.
+- Text is plain text. The web bubble sets it with `textContent`, never as HTML. The desktop bubble shows it in a label with no markup. The only link is the tutorial's, which the app makes from `tutorial` and the documentation's address, never from the file.
+- The assistant's API key and the automation token are not reachable through the API, so not from a tour.
+- Only the bundled tours are offered. If tours can be loaded later, they are marked untrusted, say so before starting, and keep the same allowlist.
+- The loader limits the file as the others do (nesting, numbers), and also the number of steps and the length of each text.
+
+## Tours and the tutorials
+
+- The tote bag tour comes first. Its example pattern was built through the API in the tutorial's click order, so the tour's `do` calls are those calls and its points get the tutorial's names. Then the card wallet.
+- A test replays every bundled tour and compares the result with its example pattern, `docs/examples/<name>/<name>.sloper`, object by object, so a tour that drifts from its tutorial fails.
+- Later, the tutorial page and the tour could be written from one source, as the reference pages are.
+- Tours are in English, as the user guide is. When the apps are translated, a tour's texts are translated with them, a file per language beside the English one (`tote-bag.de.json`, its `say` only).
