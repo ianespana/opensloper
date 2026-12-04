@@ -11,6 +11,8 @@ The layout follows [Keep a Changelog](https://keepachangelog.com): Added,
 Changed, Fixed and Removed under each version.
 
 
+## Unreleased
+
 ## 0.11.1 — 2026-12-04
 
 ### Fixed
