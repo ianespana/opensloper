@@ -15,8 +15,6 @@ Agreed, but not built.
 **General**
 
 - **Translation**, for the community release (see Translation in the overview).
-- **Release signing** (#17): macOS notarisation, Intel macOS builds and signed Windows programs.
-- **Help in the apps** (#32): F1 and the Help menu open the page for the current tool or dialog through a table of help IDs. Translated and versioned documentation wait for the community release.
 
 **Web Measurements app**
 
@@ -28,7 +26,6 @@ Agreed, but not built.
   - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
     - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.
     - `TPattern.ReplaceInPath`, which the Dart feature uses, does most of it.
-  - **Choosing the key** that makes a drag keep formulas (#220 has it as Ctrl, or Cmd), in Preferences: the desktop first, the web when it has preferences.
 - **How CAD items are built.**
   - The logic goes in the shared Pascal (`src/editor`, behind `editor_` methods), so the desktop and the web get it from one change.
   - Each CAD item ships in both apps in the same PR, or the PR says what the web still lacks.
