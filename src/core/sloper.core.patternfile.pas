@@ -59,6 +59,8 @@ function LoadPatternFromFile(Pattern: TPattern; const FileName: string; out Erro
 // A variable or object as a pattern file writes it
 function PatternVariableToJSON(Variable: TVariable): TJSONObject;
 function PatternObjectToJSON(DraftObject: TDraftObject): TJSONObject;
+// A material as a pattern file writes it
+function PatternMaterialToJSON(Material: TPatternMaterial): TJSONObject;
 // The object's definition as the file writes it, apart from whether it is
 // locked and the points of a repeat that others use, which change without
 // the object being edited; for telling whether a locked object was changed
@@ -770,36 +772,32 @@ begin
   end;
 end;
 
+function PatternMaterialToJSON(Material: TPatternMaterial): TJSONObject;
+begin
+  Result := TJSONObject.Create;
+  Result.Add('id', JSONId(Material.Key));
+  Result.Add('name', Material.Name);
+  Result.Add('color', Material.Color);
+  Result.Add('fill', MATERIAL_FILL_NAMES[Ord(Material.Fill)]);
+  if Material.HasAllowance then
+    Result.Add('allowance', JSONFloat(Material.Allowance));
+  if Material.Width > 0 then
+    Result.Add('width', JSONFloat(Material.Width));
+  if Material.Length > 0 then
+    Result.Add('length', JSONFloat(Material.Length));
+  if Material.AllowTurns then
+    Result.Add('allowTurns', True);
+  if Material.Fabric <> fbNone then
+    Result.Add('fabric', FABRIC_NAMES[Ord(Material.Fabric)]);
+end;
+
 function SaveMaterials(Pattern: TPattern): TJSONArray;
 var
   Index: integer;
-  Item: TJSONObject;
 begin
   Result := TJSONArray.Create;
-  try
-    for Index := 0 to Pattern.MaterialCount - 1 do
-    begin
-      Item := TJSONObject.Create;
-      Result.Add(Item);
-      Item.Add('id', JSONId(Pattern.Materials[Index].Key));
-      Item.Add('name', Pattern.Materials[Index].Name);
-      Item.Add('color', Pattern.Materials[Index].Color);
-      Item.Add('fill', MATERIAL_FILL_NAMES[Ord(Pattern.Materials[Index].Fill)]);
-      if Pattern.Materials[Index].HasAllowance then
-        Item.Add('allowance', JSONFloat(Pattern.Materials[Index].Allowance));
-      if Pattern.Materials[Index].Width > 0 then
-        Item.Add('width', JSONFloat(Pattern.Materials[Index].Width));
-      if Pattern.Materials[Index].Length > 0 then
-        Item.Add('length', JSONFloat(Pattern.Materials[Index].Length));
-      if Pattern.Materials[Index].AllowTurns then
-        Item.Add('allowTurns', True);
-      if Pattern.Materials[Index].Fabric <> fbNone then
-        Item.Add('fabric', FABRIC_NAMES[Ord(Pattern.Materials[Index].Fabric)]);
-    end;
-  except
-    FreeAndNil(Result);
-    raise;
-  end;
+  for Index := 0 to Pattern.MaterialCount - 1 do
+    Result.Add(PatternMaterialToJSON(Pattern.Materials[Index]));
 end;
 
 // The IDs of those keys that are still pieces, or nil for none

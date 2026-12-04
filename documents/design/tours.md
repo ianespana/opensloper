@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file and the methods Show me may call. The rest is planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call and the runner. The rest is planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -36,7 +36,7 @@ Each step:
   - Text is plain: no control characters but line ends in `say`. Step ids, tool, tab, command and row names are letters, digits, `-` and `_`; object names are pattern names.
   - `tutorial` is a relative path of the guide ending in `.md`, with no `..`, so a tour cannot link elsewhere.
   - Limits: 500 steps, 200 calls a step, 200 names a wait, 2000 characters a `say`, 200 a title or name (`TOUR_MAX_*`).
-- Loading checks only the file's shape. The runner checks that tools, tabs, commands and rows exist, and the API checks the methods.
+- Loading checks only the file's shape. `CheckTourNames` checks that tools, tabs and commands exist (`CANVAS_TOOL_NAMES`, `TOUR_TAB_NAMES`, the selection commands, transforms, piece views and `suggestSeams`, `convertUnits`, `newPattern`), and the caller checks the methods. A Properties row depends on the object, so the front end checks it when it shows the step.
 - A tour that fails to load or check is not offered; the tests load every bundled tour.
 
 ## What a bubble points at
@@ -63,7 +63,7 @@ A step ends when the user has done what it asks, checked after each change and e
 
 | `wait` | Ends when |
 | --- | --- |
-| none | The user clicks **Next** |
+| none | The user clicks **Next**. A step with `do` must have a wait, or Next would skip its calls |
 | `{"tool": "line"}` | That tool is chosen |
 | `{"tab": "materials"}` | That tab is shown |
 | `{"select": ["Top"]}` | Those objects, and no others, are selected |
@@ -71,12 +71,16 @@ A step ends when the user has done what it asks, checked after each change and e
 | `{"variables": ["width"]}` | Those variables exist and match the reference |
 | `{"materials": ["Lining"]}` | Those materials exist and match the reference |
 
-**The reference.** The runner builds the pattern the tour expects by running every step's `do`, up to and including the current one, on a fresh pattern of the tour's unit. It is never shown. The user's objects are compared with the reference's by name, so a tour writes what it expects only once, in `do`.
+**The reference.** The runner keeps two hidden patterns of the tour's unit: the tour's own calls up to the step, and through it. They are never shown. The user's objects are compared with the second by name, so a tour writes what it expects only once, in `do`.
 
-- `match` `kind` compares the type and the inputs, by name: B is an offset from A. A click's numbers never match exactly, so steps that make points by clicking use it.
-- `match` `all`, the default, also compares every formula. Formulas are compared as text in name form, after parsing and printing, so `#width` matches `# width ` and `8` matches `8.0`.
-- Inputs and formulas are compared by name, not ID: a user who made and deleted a point has different IDs from the reference.
-- When the user's object exists but does not match, the bubble says what differs, such as *B should be level with A*, and offers Undo and **Show me**.
+- **Next** carries both on by one step's calls; going to any other step makes them again.
+- An object is compared as the pattern file writes it, its ID, name and lock left out. The operations table (`Sloper.Core.OperationInfo`) gives each member's kind.
+- `match` `kind` compares the type, what the object is placed from (its points, edges, pieces and materials, by name) and its choices and flags, such as an offset's mode or an edge's role. A click's numbers never match exactly, so steps that make points by clicking use it.
+- `match` `all`, the default, also compares formulas and numbers. Formulas are compared in name form with spaces left out, and a plain number by value, so `#width / 2` matches `#width/2` and `8` matches `8.0`.
+- Variables are compared by formula. Materials by everything the file writes but the name, so colour, fill, fabric and sizes; a colour in any case.
+- Everything is compared by name, not ID: a user who made and deleted a point has different IDs from the reference.
+- When the user's object exists but differs, the check says how, for the bubble: *B should be: Offset point (it is: Free point)*, *B's length should be #width/2, not 30*. The bubble offers Undo and **Show me**.
+- A wait for objects, variables or materials the tour's calls do not make by then is an error in the tour (`CheckTourNames`).
 
 ## Show me
 
@@ -85,9 +89,10 @@ A step ends when the user has done what it asks, checked after each change and e
 - Only document edits are allowed: the methods that go through undo commands. The allowlist is a flag in the methods table (`TourAllowed`, set by `ForTours` in `Sloper.API.Methods`), off by default, so a new method is never allowed by accident.
 - Never allowed: `open`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, `undo`, `redo`, anything with a file path, and the read-only methods, which a tour has no need of.
 - `TTestTour` checks that no allowed method only reads, is one of those, or has a file parameter.
-- Each call is one undo step, labelled `Tour: <description>`, as the assistant's are.
-- A call that fails stops the step and shows the API's message. The tour stays at the step, so the user can undo and try again.
-- Before running, the runner checks the user's pattern matches the reference before the step. If not, it offers to rebuild the pattern from the start of this step.
+- The calls are made by `TApiTourCaller` (`Sloper.API.TourCaller`), which refuses any other method before the server sees it. The runner gets the caller from the API layer, as `src/editor` may not use `src/api`.
+- Each call is one undo step, labelled `Tour: <description>`, through the server's `ChangePrefix`, as the assistant's are.
+- A call that fails stops the step and shows the API's message, after `Step "<id>" could not be done:`. The tour stays at the step, so the user can undo and try again.
+- Before running, the front end asks the runner whether the user's pattern has what the step needs (`MatchesBefore`): every variable, material and object the tour made before the step, of the same kind. If not, it offers to rebuild the pattern from the start of this step.
 
 ## Moving through a tour
 
@@ -103,7 +108,8 @@ A step ends when the user has done what it asks, checked after each change and e
 | Part | Where |
 | --- | --- |
 | The tour file: loading, checking and the schema's table | `Sloper.Core.Tour`, no LCL |
-| The runner: step, reference, waits, matching, Show me | `Sloper.Editor.Tour`, no LCL. It takes the UI state (tool, tab, selection) from the front end on each check, and runs `do` through a `TApiServer` |
+| The runner: step, references, waits, matching, Show me, and the names a tour may use | `TTourRunner` and `CheckTourNames` in `Sloper.Editor.Tour`, no LCL. It takes the UI state (tool, tab, selection keys) from the front end on each check, and makes the calls through a `TTourCaller` |
+| The calls | `TApiTourCaller` in `Sloper.API.TourCaller`, which keeps to `TourAllowed` |
 | The engine's methods | `editor_tour_list`, `editor_tour_start`, `editor_tour_state`, `editor_tour_show_me`, `editor_tour_goto` in `Sloper.API.EditorServer`; not MCP tools |
 | The desktop's bubble and anchors | `Sloper.UI.TourBubble`, `Sloper.UI.TourAnchors` |
 | The web's bubble | `web/src/ui/tourBubble.ts`, with `data-tour` attributes on the widgets |
