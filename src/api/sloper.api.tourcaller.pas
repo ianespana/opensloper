@@ -36,7 +36,6 @@ type
   end;
 
 resourcestring
-  rsTourChangePrefix = 'Tour: ';
   rsTourMethodRefused = 'A tour may not call %s';
 
 implementation

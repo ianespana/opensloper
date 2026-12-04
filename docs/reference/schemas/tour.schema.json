@@ -132,23 +132,146 @@
             "additionalProperties": false
           },
           "do": {
-            "description": "The Automation API calls Show me makes, in order",
+            "description": "What Show me does, in order: each an Automation API call (method and params) or one of the actions the user would take (choose, open, select, click, drag, command, set or drawAs)",
             "type": "array",
             "items": {
               "type": "object",
               "properties": {
                 "method": {
-                  "description": "The method, such as add_point",
+                  "description": "An Automation API call's method, such as add_point",
                   "type": "string"
                 },
                 "params": {
                   "description": "Its parameters, as the Automation API page lists them",
                   "type": "object"
+                },
+                "choose": {
+                  "description": "Chooses a canvas tool, such as line",
+                  "type": "string"
+                },
+                "open": {
+                  "description": "Shows a tab of the side panel, such as variables",
+                  "type": "string"
+                },
+                "select": {
+                  "description": "Selects these objects, and no others; an empty list selects nothing",
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "click": {
+                  "description": "Clicks with the chosen tool at a place: on a point, from a point, along an edge, or at x and y",
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "description": "On this point",
+                      "type": "string"
+                    },
+                    "from": {
+                      "description": "From this point, dx across and dy down",
+                      "type": "string"
+                    },
+                    "dx": {
+                      "description": "How far across from the point, in the pattern's unit, right positive",
+                      "type": "number"
+                    },
+                    "dy": {
+                      "description": "How far down from the point, in the pattern's unit, down positive",
+                      "type": "number"
+                    },
+                    "along": {
+                      "description": "On this edge, at along it",
+                      "type": "string"
+                    },
+                    "at": {
+                      "description": "How far along the edge from its start, from 0 to 1",
+                      "type": "number"
+                    },
+                    "x": {
+                      "description": "In open space: how far across in the pattern, in its unit, with y",
+                      "type": "number"
+                    },
+                    "y": {
+                      "description": "In open space: how far down in the pattern, in its unit, with x",
+                      "type": "number"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "shift": {
+                  "description": "Whether Shift is held for the click",
+                  "type": "boolean"
+                },
+                "drag": {
+                  "description": "Drags this point with the chosen tool, dropping it at to: the Point tool's re-pointing",
+                  "type": "string"
+                },
+                "to": {
+                  "description": "Where the dragged point is dropped, as a click's place",
+                  "type": "object",
+                  "properties": {
+                    "on": {
+                      "description": "On this point",
+                      "type": "string"
+                    },
+                    "from": {
+                      "description": "From this point, dx across and dy down",
+                      "type": "string"
+                    },
+                    "dx": {
+                      "description": "How far across from the point, in the pattern's unit, right positive",
+                      "type": "number"
+                    },
+                    "dy": {
+                      "description": "How far down from the point, in the pattern's unit, down positive",
+                      "type": "number"
+                    },
+                    "along": {
+                      "description": "On this edge, at along it",
+                      "type": "string"
+                    },
+                    "at": {
+                      "description": "How far along the edge from its start, from 0 to 1",
+                      "type": "number"
+                    },
+                    "x": {
+                      "description": "In open space: how far across in the pattern, in its unit, with y",
+                      "type": "number"
+                    },
+                    "y": {
+                      "description": "In open space: how far down in the pattern, in its unit, with x",
+                      "type": "number"
+                    }
+                  },
+                  "additionalProperties": false
+                },
+                "command": {
+                  "description": "Runs a command on the selection, such as roundCorner",
+                  "type": "string"
+                },
+                "set": {
+                  "description": "Types value into this row of the Properties tab for the one selected object, such as length",
+                  "type": "string"
+                },
+                "value": {
+                  "description": "What is typed: a formula, a name, text, a choice as shown, a number, or true or false for a box",
+                  "type": "string"
+                },
+                "drawAs": {
+                  "description": "Chooses this role in the Draw as box",
+                  "enum": [
+                    "construction",
+                    "outline",
+                    "placement",
+                    "stitch",
+                    "fold",
+                    "cut",
+                    "skive",
+                    "edgeFinish"
+                  ]
                 }
               },
-              "required": [
-                "method"
-              ],
               "additionalProperties": false
             }
           }

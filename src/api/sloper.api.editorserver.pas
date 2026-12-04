@@ -731,7 +731,6 @@ const
   MIN_TOLERANCE = 0.001;
   // The tools whose clicks snap, and every tool editor_tool_click takes
   SNAP_TOOL_NAMES: array[0..6] of string = ('point', 'line', 'curve', 'circle', 'rectangle', 'text', 'callout');
-  CLICK_TOOL_NAMES: array[0..8] of string = ('point', 'line', 'curve', 'circle', 'rectangle', 'piece', 'notch', 'text', 'callout');
   CLICK_KIND_NAMES: array[TClickKind] of string = ('first', 'again', 'all');
   SNAP_KIND_NAMES: array[TSnapKind] of string = ('free', 'point', 'crossing', 'edge', 'horizontal', 'vertical', 'offset');
   // The Variables tab's columns that can be edited, as TVariableColumn without the value
@@ -1795,13 +1794,6 @@ begin
 end;
 
 // A line or curve lines up with its start once that is a point
-function StartAnchor(const Start: TSnap): string;
-begin
-  Result := '';
-  if Start.Kind = snPoint then
-    Result := Start.PointKey;
-end;
-
 function TEditorApiServer.DoToolSnap(Params: TJSONObject): TJSONData;
 var
   ToolName: string;
@@ -1905,7 +1897,8 @@ function TEditorApiServer.DoToolClick(Params: TJSONObject): TJSONData;
 var
   ToolName, EndKey, CurveKey: string;
   Group: TJSONObject;
-  Start, Snap: TSnap;
+  Start: TSnap;
+  Click: TToolClick;
   Role: TEdgeRole;
   Edit: TSelectionEdit;
   Answer: TJSONObject;
@@ -1923,7 +1916,7 @@ begin
     Start := SnapOf(Group, '');
   EndKey := '';
   // The first click of a two-click tool is kept by the editor; nothing changes yet
-  if not Assigned(Group) and (ToolName <> 'point') and (ToolName <> 'piece') and (ToolName <> 'notch') and (ToolName <> 'text') then
+  if not Assigned(Group) and IsTwoClickTool(ToolName) then
   begin
     Answer := EditToJSON(Default(TSelectionEdit));
     // A callout's tip must be on something
@@ -1942,23 +1935,20 @@ begin
       Answer.Strings['message'] := rsToolRectangleCorner;
     Exit(Answer);
   end;
-  case ToolName of
-    'point': Edit := AddPointFromSnap(Document, SnapOf(Params, ''));
-    'line', 'curve':
-    begin
-      Snap := SnapOf(Params, StartAnchor(Start));
-      if (ToolName = 'curve') and Assigned(Params.Find('extend')) then
-        Edit := ExtendCurveToSnap(Document, Reference(Params, 'extend', False), Start, Snap, Role, EndKey)
-      else
-        Edit := AddEdgeFromSnaps(Document, Start, Snap, ToolName = 'curve', Role, EndKey);
-    end;
-    'circle', 'rectangle': Edit := AddShapeFromSnap(Document, Start, SnapOf(Params, '').Position, ToolName = 'circle', Role);
-    'piece': Edit := AddPieceAt(Document, Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y')));
-    'notch': Edit := ToggleNotchAt(Document, Vec2(RequireNumber(Params, 'x'), RequireNumber(Params, 'y')),
-        RequireNumber(Params, 'radius'));
-    'text': Edit := AddNoteFromSnap(Document, SnapOf(Params, ''), PlaceOf(Params));
-    'callout': Edit := AddCalloutFromSnap(Document, Start, PlaceOf(Group), PlaceOf(Params));
-  end;
+  Click := Default(TToolClick);
+  Click.Tool := ToolName;
+  Click.Role := Role;
+  Click.At := PlaceOf(Params);
+  // A piece and a callout's text go where clicked, snapping to nothing
+  if Assigned(Params.Find('radius')) or ((ToolName <> 'piece') and (ToolName <> 'callout')) then
+    Click.Radius := RequireNumber(Params, 'radius');
+  Click.HasStart := Assigned(Group);
+  Click.Start := Start;
+  if Assigned(Group) then
+    Click.StartAt := PlaceOf(Group);
+  if (ToolName = 'curve') and Assigned(Params.Find('extend')) then
+    Click.ExtendCurve := Reference(Params, 'extend', False);
+  Edit := ToolClickStep(Document, Click, EndKey);
   Answer := EditToJSON(Edit);
   Answer.Add('started', False);
   if Edit.Done and (EndKey <> '') then

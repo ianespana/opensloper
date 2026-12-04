@@ -105,6 +105,7 @@ type
     FSavedCount: integer;
     FChangeOpen: boolean;
     FChangeDescription: string;
+    FChangePrefix: string;
     FChangeBefore: string;
     FCheckLocks: boolean;
     FLockedBefore: array of TLockedDefinition;
@@ -229,6 +230,9 @@ type
     procedure RemoveListener(Listener: TDocumentListener);
 
     property Pattern: TPattern read FPattern;
+    // Put before every change's description while set, as "Tour: " while a
+    // tour's Show me does what the user would
+    property ChangePrefix: string read FChangePrefix write FChangePrefix;
     // nil when there is none
     property Measurements: TMeasurementSet read FMeasurements;
     // Full path of the measurement file; kept when loading it failed. For a
@@ -824,7 +828,7 @@ procedure TPatternDocument.BeginChange(const Description: string; CheckLocks: bo
 begin
   RequireNoChange;
   FChangeBefore := SavePatternToText(FPattern, False);
-  FChangeDescription := Description;
+  FChangeDescription := FChangePrefix + Description;
   FCheckLocks := CheckLocks;
   FChangeRefused := False;
   RecordLocked;
@@ -941,7 +945,7 @@ procedure TPatternDocument.RenameChange(const Description: string);
 begin
   if not FChangeOpen then
     raise EDocumentError.Create(rsDocumentNoChange);
-  FChangeDescription := Description;
+  FChangeDescription := FChangePrefix + Description;
 end;
 
 function TPatternDocument.Commit(Success: boolean; const MergeKey: string): boolean;

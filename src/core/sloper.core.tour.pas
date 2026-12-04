@@ -40,6 +40,9 @@ const
   // app slow or its bubble unreadable
   TOUR_MAX_STEPS = 500;
   TOUR_MAX_CALLS = 200;
+  // The furthest a place may be from the point it is given from, in the
+  // pattern's unit
+  TOUR_MAX_OFFSET = 10000;
   TOUR_MAX_NAMES = 200;
   TOUR_MAX_TEXT = 2000;
   TOUR_MAX_LINE = 200;
@@ -68,20 +71,51 @@ type
     Match: TTourMatch;
   end;
 
-  // One Automation API call Show me makes
-  TTourCall = record
+  // What one item of a step's do does: an Automation API call, or what the
+  // user would do in the window
+  TTourActionKind = (
+    taCall,      // an API call: Method and Params
+    taChoose,    // chooses the canvas tool Name
+    taOpen,      // shows the side panel's tab Name
+    taSelect,    // selects Names, and no others
+    taClick,     // clicks at Place with the chosen tool, Shift held when Shift
+    taDrag,      // drags the point Name with the chosen tool and drops it at Place
+    taCommand,   // runs the selection command Name
+    taSet,       // types Value into the row Name of the one selected object
+    taDrawAs);   // chooses the role Name in the Draw as box
+
+  // Where a click or a drop goes, from the names of the pattern
+  TTourPlaceKind = (
+    tpOn,      // on the point Name
+    tpFrom,    // DX across and DY down from the point Name, in the pattern's unit
+    tpAlong,   // on the edge Name, At of the way along from its start
+    tpAt);     // at DX across and DY down in the pattern, in its unit: open space
+
+  TTourPlace = record
+    Kind: TTourPlaceKind;
+    Name: string;
+    DX, DY, At: double;
+  end;
+
+  TTourAction = record
+    Kind: TTourActionKind;
     Method: string;
     // Owned by the tour; nil for a call with no parameters
     Params: TJSONObject;
+    Name: string;
+    Names: TStringArray;
+    Place: TTourPlace;
+    Shift: boolean;
+    Value: string;
   end;
-  TTourCallArray = array of TTourCall;
+  TTourActionArray = array of TTourAction;
 
   TTourStep = record
     Id: string;
     Say: string;
     Point: TTourTarget;
     Wait: TTourWait;
-    Calls: TTourCallArray;
+    Actions: TTourActionArray;
   end;
   TTourStepArray = array of TTourStep;
 
@@ -108,7 +142,14 @@ const
   TOUR_TARGET_NAMES: array[TTourTargetKind] of string = ('', 'tool', 'command', 'tab', 'property', 'drawAs', 'object');
   TOUR_WAIT_NAMES: array[TTourWaitKind] of string = ('', 'tool', 'tab', 'select', 'objects', 'variables', 'materials');
   TOUR_MATCH_NAMES: array[TTourMatch] of string = ('all', 'kind');
+  // The member that says what an action is; a call has method instead
+  TOUR_ACTION_NAMES: array[TTourActionKind] of string = ('method', 'choose', 'open', 'select', 'click', 'drag', 'command',
+    'set', 'drawAs');
+  TOUR_PLACE_NAMES: array[TTourPlaceKind] of string = ('on', 'from', 'along', 'x');
 
+// An action and a place as the file writes them
+function TourActionToJSON(const Action: TTourAction): TJSONObject;
+function TourPlaceToJSON(const Place: TTourPlace): TJSONObject;
 // A step's point and wait as the file writes them; nil for none
 function TourTargetToJSON(const Target: TTourTarget): TJSONObject;
 function TourWaitToJSON(const Wait: TTourWait): TJSONObject;
@@ -128,9 +169,9 @@ resourcestring
   rsTourStepBad = 'Step %d''s "%s" is not valid';
   rsTourStepRepeatedId = 'Step %d has the same id as an earlier step: "%s"';
   rsTourStepOneTarget = 'Step %d''s "%s" must have exactly one member';
-  rsTourStepCall = 'Step %d''s call %d is not valid';
+  rsTourStepCall = 'Step %d''s action %d is not valid';
   rsTourStepsWord = 'steps';
-  rsTourCallsWord = 'calls in a step';
+  rsTourCallsWord = 'actions in a step';
   rsTourNamesWord = 'names in a wait';
 
 implementation
@@ -141,7 +182,10 @@ uses
 const
   TOUR_MEMBERS: array[0..6] of string = ('format', 'version', 'units', 'title', 'description', 'tutorial', 'steps');
   STEP_MEMBERS: array[0..4] of string = ('id', 'say', 'point', 'wait', 'do');
-  CALL_MEMBERS: array[0..1] of string = ('method', 'params');
+  // The members each kind of action has, its own name first
+  ACTION_MEMBERS: array[TTourActionKind] of string = ('method params', 'choose', 'open', 'select', 'click shift', 'drag to',
+    'command', 'set value', 'drawAs');
+  PLACE_MEMBERS: array[TTourPlaceKind] of string = ('on', 'from dx dy', 'along at', 'x y');
 
 function IsMember(const Name: string; const Members: array of string): boolean;
 var
@@ -222,8 +266,8 @@ var
   Step, Call: integer;
 begin
   for Step := 0 to High(Steps) do
-    for Call := 0 to High(Steps[Step].Calls) do
-      FreeAndNil(Steps[Step].Calls[Call].Params);
+    for Call := 0 to High(Steps[Step].Actions) do
+      FreeAndNil(Steps[Step].Actions[Call].Params);
 end;
 
 procedure TTour.Clear;
@@ -255,7 +299,7 @@ var
   function Fail(const Msg: string): boolean;
   begin
     ErrorMessage := Msg;
-    Step.Calls := nil;
+    Step.Actions := nil;
     Clear;
     Result := False;
   end;
@@ -395,37 +439,129 @@ var
     Result := True;
   end;
 
-  function ReadCalls(Number: integer; Data: TJSONData; out Calls: TTourCallArray): boolean;
+  // A place: one of its kinds' members, and theirs only
+  function ReadPlace(Data: TJSONData; out Place: TTourPlace): boolean;
   var
-    Item, Member: integer;
     Obj: TJSONObject;
-    Call: TTourCall;
-    Params: TJSONData;
+    Kind: TTourPlaceKind;
+    Members: TStringArray;
+    Member: integer;
   begin
-    Calls := nil;
+    Place := Default(TTourPlace);
+    if Data.JSONType <> jtObject then
+      Exit(False);
+    Obj := TJSONObject(Data);
+    for Kind := Low(TTourPlaceKind) to High(TTourPlaceKind) do
+      if Assigned(Obj.Find(TOUR_PLACE_NAMES[Kind])) then
+      begin
+        Members := PLACE_MEMBERS[Kind].Split([' ']);
+        for Member := 0 to Obj.Count - 1 do
+          if not IsMember(Obj.Names[Member], Members) then
+            Exit(False);
+        Place.Kind := Kind;
+        if Kind = tpAt then
+          Exit(GetJSONNumber(Obj, 'x', Place.DX) and GetJSONNumber(Obj, 'y', Place.DY) and (Abs(Place.DX) <= TOUR_MAX_OFFSET) and
+            (Abs(Place.DY) <= TOUR_MAX_OFFSET));
+        if not GetJSONString(Obj, TOUR_PLACE_NAMES[Kind], Place.Name) or not IsValidName(Place.Name) then
+          Exit(False);
+        case Kind of
+          tpOn, tpAt: ;
+          tpFrom:
+            Exit(GetJSONNumber(Obj, 'dx', Place.DX) and GetJSONNumber(Obj, 'dy', Place.DY) and
+              (Abs(Place.DX) <= TOUR_MAX_OFFSET) and (Abs(Place.DY) <= TOUR_MAX_OFFSET));
+          tpAlong:
+            Exit(GetJSONNumber(Obj, 'at', Place.At) and (Place.At >= 0) and (Place.At <= 1));
+        end;
+        Exit(True);
+      end;
+    Result := False;
+  end;
+
+  // An action: the members of one kind of action, and theirs only
+  function ReadAction(Obj: TJSONObject; out Action: TTourAction): boolean;
+  var
+    Kind: TTourActionKind;
+    Members, Names: TStringArray;
+    Member: integer;
+    Data: TJSONData;
+    Error: string;
+  begin
+    Action := Default(TTourAction);
+    for Kind := Low(TTourActionKind) to High(TTourActionKind) do
+      if Assigned(Obj.Find(TOUR_ACTION_NAMES[Kind])) then
+      begin
+        Members := ACTION_MEMBERS[Kind].Split([' ']);
+        for Member := 0 to Obj.Count - 1 do
+          if not IsMember(Obj.Names[Member], Members) then
+            Exit(False);
+        Action.Kind := Kind;
+        Data := Obj.Find(TOUR_ACTION_NAMES[Kind]);
+        case Kind of
+          taCall:
+          begin
+            if not GetJSONString(Obj, 'method', Action.Method) or not IsMethodName(Action.Method) then
+              Exit(False);
+            Data := Obj.Find('params');
+            if Assigned(Data) then
+            begin
+              if Data.JSONType <> jtObject then
+                Exit(False);
+              Action.Params := TJSONObject(Data.Clone);
+            end;
+          end;
+          taChoose, taOpen, taCommand, taDrawAs:
+            if not GetJSONString(Obj, TOUR_ACTION_NAMES[Kind], Action.Name) or not IsStepId(Action.Name) then
+              Exit(False);
+          taSelect:
+          begin
+            // An empty list selects nothing
+            if (Data.JSONType = jtArray) and (Data.Count = 0) then
+              Exit(True);
+            if not ReadNames(Data, False, Names, Error) then
+              Exit(False);
+            Action.Names := Names;
+          end;
+          taClick:
+          begin
+            if not ReadPlace(Data, Action.Place) then
+              Exit(False);
+            if Assigned(Obj.Find('shift')) and not GetJSONBoolean(Obj, 'shift', Action.Shift) then
+              Exit(False);
+          end;
+          taDrag:
+            if not GetJSONString(Obj, 'drag', Action.Name) or not IsValidName(Action.Name) or not Assigned(Obj.Find('to')) or
+              not ReadPlace(Obj.Find('to'), Action.Place) then
+              Exit(False);
+          taSet:
+            if not GetJSONString(Obj, 'set', Action.Name) or not IsStepId(Action.Name) or not GetJSONString(Obj, 'value',
+              Action.Value) or (Length(UTF8Decode(Action.Value)) > TOUR_MAX_TEXT) or ((Action.Value <> '') and not
+              IsPlainText(Action.Value, TOUR_MAX_TEXT, True)) then
+              Exit(False);
+        end;
+        Exit(True);
+      end;
+    Result := False;
+  end;
+
+  function ReadActions(Number: integer; Data: TJSONData; out Actions: TTourActionArray): boolean;
+  var
+    Item: integer;
+    Action: TTourAction;
+  begin
+    Actions := nil;
     if (Data.JSONType <> jtArray) or (Data.Count = 0) then
       Exit(Fail(Format(rsTourStepBad, [Number, 'do'])));
     if Data.Count > TOUR_MAX_CALLS then
       Exit(Fail(Format(rsTourTooMany, [TOUR_MAX_CALLS, rsTourCallsWord])));
     for Item := 0 to Data.Count - 1 do
     begin
-      if Data.Items[Item].JSONType <> jtObject then
-        Exit(Fail(Format(rsTourStepCall, [Number, Item + 1])));
-      Obj := TJSONObject(Data.Items[Item]);
-      for Member := 0 to Obj.Count - 1 do
-        if not IsMember(Obj.Names[Member], CALL_MEMBERS) then
-          Exit(Fail(Format(rsTourStepCall, [Number, Item + 1])));
-      Call := Default(TTourCall);
-      if not GetJSONString(Obj, 'method', Call.Method) or not IsMethodName(Call.Method) then
-        Exit(Fail(Format(rsTourStepCall, [Number, Item + 1])));
-      Params := Obj.Find('params');
-      if Assigned(Params) then
+      Action := Default(TTourAction);
+      if (Data.Items[Item].JSONType <> jtObject) or not ReadAction(TJSONObject(Data.Items[Item]), Action) then
       begin
-        if Params.JSONType <> jtObject then
-          Exit(Fail(Format(rsTourStepCall, [Number, Item + 1])));
-        Call.Params := TJSONObject(Params.Clone);
+        FreeAndNil(Action.Params);
+        Exit(Fail(Format(rsTourStepCall, [Number, Item + 1])));
       end;
-      Insert(Call, Calls, Length(Calls));
+      Insert(Action, Actions, Length(Actions));
     end;
     Result := True;
   end;
@@ -436,7 +572,7 @@ var
     Obj: TJSONObject;
     Member: integer;
     Item: TJSONData;
-    Calls: TTourCallArray;
+    Actions: TTourActionArray;
   begin
     Step := Default(TTourStep);
     if Data.JSONType <> jtObject then
@@ -461,13 +597,13 @@ var
     if Assigned(Item) then
     begin
       // The step is not in Steps yet, so its calls are freed here on failure
-      if not ReadCalls(Number, Item, Calls) then
+      if not ReadActions(Number, Item, Actions) then
       begin
-        for Member := 0 to High(Calls) do
-          FreeAndNil(Calls[Member].Params);
+        for Member := 0 to High(Actions) do
+          FreeAndNil(Actions[Member].Params);
         Exit(False);
       end;
-      Step.Calls := Calls;
+      Step.Actions := Actions;
     end;
     Insert(Step, Steps, Length(Steps));
     Result := True;
@@ -551,12 +687,59 @@ begin
   end;
 end;
 
+function TourPlaceToJSON(const Place: TTourPlace): TJSONObject;
+begin
+  if Place.Kind = tpAt then
+    Exit(TJSONObject.Create(['x', JSONFloat(Place.DX), 'y', JSONFloat(Place.DY)]));
+  Result := TJSONObject.Create([TOUR_PLACE_NAMES[Place.Kind], Place.Name]);
+  case Place.Kind of
+    tpOn, tpAt: ;
+    tpFrom:
+    begin
+      Result.Add('dx', JSONFloat(Place.DX));
+      Result.Add('dy', JSONFloat(Place.DY));
+    end;
+    tpAlong: Result.Add('at', JSONFloat(Place.At));
+  end;
+end;
+
+function TourActionToJSON(const Action: TTourAction): TJSONObject;
+var
+  Names: TJSONArray;
+  Name: string;
+begin
+  case Action.Kind of
+    taCall:
+    begin
+      Result := TJSONObject.Create(['method', Action.Method]);
+      if Assigned(Action.Params) then
+        Result.Add('params', Action.Params.Clone);
+    end;
+    taChoose, taOpen, taCommand, taDrawAs: Result := TJSONObject.Create([TOUR_ACTION_NAMES[Action.Kind], Action.Name]);
+    taSelect:
+    begin
+      Names := TJSONArray.Create;
+      for Name in Action.Names do
+        Names.Add(Name);
+      Result := TJSONObject.Create(['select', Names]);
+    end;
+    taClick:
+    begin
+      Result := TJSONObject.Create(['click', TourPlaceToJSON(Action.Place)]);
+      if Action.Shift then
+        Result.Add('shift', True);
+    end;
+    taDrag: Result := TJSONObject.Create(['drag', Action.Name, 'to', TourPlaceToJSON(Action.Place)]);
+    taSet: Result := TJSONObject.Create(['set', Action.Name, 'value', Action.Value]);
+  end;
+end;
+
 function TTour.SaveToText: string;
 var
-  Root, StepObj, Item: TJSONObject;
+  Root, StepObj: TJSONObject;
   StepList, CallList: TJSONArray;
   Step: TTourStep;
-  Call: TTourCall;
+  Action: TTourAction;
 begin
   Root := TJSONObject.Create;
   try
@@ -578,17 +761,12 @@ begin
         StepObj.Add('point', TourTargetToJSON(Step.Point));
       if Step.Wait.Kind <> twNext then
         StepObj.Add('wait', TourWaitToJSON(Step.Wait));
-      if Length(Step.Calls) > 0 then
+      if Length(Step.Actions) > 0 then
       begin
         CallList := TJSONArray.Create;
         StepObj.Add('do', CallList);
-        for Call in Step.Calls do
-        begin
-          Item := TJSONObject.Create(['method', Call.Method]);
-          if Assigned(Call.Params) then
-            Item.Add('params', Call.Params.Clone);
-          CallList.Add(Item);
-        end;
+        for Action in Step.Actions do
+          CallList.Add(TourActionToJSON(Action));
       end;
     end;
     Result := JSONToText(Root);

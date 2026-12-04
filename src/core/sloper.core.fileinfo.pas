@@ -242,9 +242,29 @@ resourcestring
   rsFileTourWaitMaterials = 'Those materials are in the pattern as the tour''s own calls make them';
   rsFileTourWaitMatch = 'all, the default, compares everything; kind only the type and what an object is placed from, ' +
     'for objects made by clicking';
-  rsFileTourStepDo = 'The Automation API calls Show me makes, in order';
-  rsFileTourCallMethod = 'The method, such as add_point';
+  rsFileTourStepDo = 'What Show me does, in order: each an Automation API call (method and params) or one of the ' +
+    'actions the user would take (choose, open, select, click, drag, command, set or drawAs)';
+  rsFileTourCallMethod = 'An Automation API call''s method, such as add_point';
   rsFileTourCallParams = 'Its parameters, as the Automation API page lists them';
+  rsFileTourActionChoose = 'Chooses a canvas tool, such as line';
+  rsFileTourActionOpen = 'Shows a tab of the side panel, such as variables';
+  rsFileTourActionSelect = 'Selects these objects, and no others; an empty list selects nothing';
+  rsFileTourActionClick = 'Clicks with the chosen tool at a place: on a point, from a point, along an edge, or at x and y';
+  rsFileTourActionShift = 'Whether Shift is held for the click';
+  rsFileTourActionDrag = 'Drags this point with the chosen tool, dropping it at to: the Point tool''s re-pointing';
+  rsFileTourActionTo = 'Where the dragged point is dropped, as a click''s place';
+  rsFileTourPlaceOn = 'On this point';
+  rsFileTourPlaceFrom = 'From this point, dx across and dy down';
+  rsFileTourPlaceDX = 'How far across from the point, in the pattern''s unit, right positive';
+  rsFileTourPlaceDY = 'How far down from the point, in the pattern''s unit, down positive';
+  rsFileTourPlaceAlong = 'On this edge, at along it';
+  rsFileTourPlaceAt = 'How far along the edge from its start, from 0 to 1';
+  rsFileTourPlaceX = 'In open space: how far across in the pattern, in its unit, with y';
+  rsFileTourPlaceY = 'In open space: how far down in the pattern, in its unit, with x';
+  rsFileTourActionCommand = 'Runs a command on the selection, such as roundCorner';
+  rsFileTourActionSet = 'Types value into this row of the Properties tab for the one selected object, such as length';
+  rsFileTourActionValue = 'What is typed: a formula, a name, text, a choice as shown, a number, or true or false for a box';
+  rsFileTourActionDrawAs = 'Chooses this role in the Draw as box';
 
 implementation
 
@@ -775,8 +795,35 @@ begin
   M('steps[].wait.materials[]', mkText, rsFileTourWaitMaterials);
   M('steps[].wait.match', mkChoice, rsFileTourWaitMatch, Joined(TOUR_MATCH_NAMES));
   M('steps[].do', mkList, rsFileTourStepDo);
-  R('steps[].do[].method', mkText, rsFileTourCallMethod);
+  M('steps[].do[].method', mkText, rsFileTourCallMethod);
   M('steps[].do[].params', mkAnyObject, rsFileTourCallParams);
+  M('steps[].do[].choose', mkText, rsFileTourActionChoose);
+  M('steps[].do[].open', mkText, rsFileTourActionOpen);
+  M('steps[].do[].select[]', mkText, rsFileTourActionSelect);
+  M('steps[].do[].click', mkGroup, rsFileTourActionClick);
+  M('steps[].do[].click.on', mkText, rsFileTourPlaceOn);
+  M('steps[].do[].click.from', mkText, rsFileTourPlaceFrom);
+  M('steps[].do[].click.dx', mkSize, rsFileTourPlaceDX);
+  M('steps[].do[].click.dy', mkSize, rsFileTourPlaceDY);
+  M('steps[].do[].click.along', mkText, rsFileTourPlaceAlong);
+  M('steps[].do[].click.at', mkSize, rsFileTourPlaceAt);
+  M('steps[].do[].click.x', mkSize, rsFileTourPlaceX);
+  M('steps[].do[].click.y', mkSize, rsFileTourPlaceY);
+  M('steps[].do[].shift', mkFlag, rsFileTourActionShift);
+  M('steps[].do[].drag', mkText, rsFileTourActionDrag);
+  M('steps[].do[].to', mkGroup, rsFileTourActionTo);
+  M('steps[].do[].to.on', mkText, rsFileTourPlaceOn);
+  M('steps[].do[].to.from', mkText, rsFileTourPlaceFrom);
+  M('steps[].do[].to.dx', mkSize, rsFileTourPlaceDX);
+  M('steps[].do[].to.dy', mkSize, rsFileTourPlaceDY);
+  M('steps[].do[].to.along', mkText, rsFileTourPlaceAlong);
+  M('steps[].do[].to.at', mkSize, rsFileTourPlaceAt);
+  M('steps[].do[].to.x', mkSize, rsFileTourPlaceX);
+  M('steps[].do[].to.y', mkSize, rsFileTourPlaceY);
+  M('steps[].do[].command', mkText, rsFileTourActionCommand);
+  M('steps[].do[].set', mkText, rsFileTourActionSet);
+  M('steps[].do[].value', mkText, rsFileTourActionValue);
+  M('steps[].do[].drawAs', mkChoice, rsFileTourActionDrawAs, RoleChoices);
 end;
 
 function FileFormatInfos: TFileFormatInfoArray;

@@ -78,10 +78,10 @@ begin
     AssertTrue(Tour.Steps[1].Wait.Match = tmKind);
     AssertEquals(2, Length(Tour.Steps[1].Wait.Names));
     AssertEquals('B', Tour.Steps[1].Wait.Names[1]);
-    AssertEquals(2, Length(Tour.Steps[1].Calls));
-    AssertEquals('add_point', Tour.Steps[1].Calls[0].Method);
-    AssertEquals('freePoint', Tour.Steps[1].Calls[0].Params.Strings['type']);
-    AssertNull(Tour.Steps[1].Calls[1].Params);
+    AssertEquals(2, Length(Tour.Steps[1].Actions));
+    AssertEquals('add_point', Tour.Steps[1].Actions[0].Method);
+    AssertEquals('freePoint', Tour.Steps[1].Actions[0].Params.Strings['type']);
+    AssertNull(Tour.Steps[1].Actions[1].Params);
     AssertTrue(Tour.Steps[2].Point.Kind = ttNone);
     AssertTrue(Tour.Steps[2].Wait.Kind = twNext);
     AssertEquals(2, Tour.IndexOfStep('next'));
@@ -94,7 +94,7 @@ end;
 procedure TTestTour.TestRefusedFiles;
 const
   // Each is refused with the words given in its message
-  CASES: array[0..27, 0..1] of string = (
+  CASES: array[0..36, 0..1] of string = (
     ('{"format": "pattern", "version": 1, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
     ('{"format": "tour", "version": 2, "units": "cm", "title": "T", ' + ONE_STEP, 'version 2'),
     ('{"format": "tour", "version": 0, "units": "cm", "title": "T", ' + ONE_STEP, 'not a tour'),
@@ -120,9 +120,18 @@ const
     ('"wait": {"tool": "line", "match": "kind"}', '"wait"'),
     ('"wait": {"objects": []}', '"wait"'),
     ('"wait": {"objects": ["A"], "match": "most"}', '"wait"'),
-    ('"do": [{"method": "add_point", "params": [1]}]', 'call 1'),
-    ('"do": [{"method": "Add Point"}]', 'call 1'),
-    ('"do": [{"method": "add_point", "shell": "rm"}]', 'call 1'));
+    ('"do": [{"method": "add_point", "params": [1]}]', 'action 1'),
+    ('"do": [{"method": "Add Point"}]', 'action 1'),
+    ('"do": [{"method": "add_point", "shell": "rm"}]', 'action 1'),
+    ('"do": [{"choose": "line", "open": "variables"}]', 'action 1'),
+    ('"do": [{"key": "ctrl+s"}]', 'action 1'),
+    ('"do": [{"click": {"on": "A", "dx": 1}}]', 'action 1'),
+    ('"do": [{"click": {"from": "A", "dx": 1e6, "dy": 0}}]', 'action 1'),
+    ('"do": [{"click": {"along": "Top", "at": 1.5}}]', 'action 1'),
+    ('"do": [{"click": {"x": 1}}]', 'action 1'),
+    ('"do": [{"set": "length"}]', 'action 1'),
+    ('"do": [{"drag": "R"}]', 'action 1'),
+    ('"do": [{"select": ["1A"]}]', 'action 1'));
 var
   Tour: TTour;
   Err, Text: string;
