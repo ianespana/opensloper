@@ -78,7 +78,7 @@ Nine point operations and the edge types cover bodice, skirt and trouser blocks;
 
 One operation that makes parametric copies of points and edges, so rotated, mirrored or moved copies follow measurement changes: dart rotation, slash and spread, mirroring a half, moving a section aside to develop it. Rotate turns about a pivot by a formula angle; Mirror reflects in a straight edge, two points, or a point and an angle; Move shifts and can turn.
 
-- **Copies are real objects**, with IDs and names made once (`A_r1`), recording source and transform. Their geometry is computed, so they cannot be dragged, but they can be inputs to anything. A copy transforms its source's segments exactly. Pieces are not copied: clicking inside a copied outline makes a new piece.
+- **Copies are real objects**, with IDs and names made once (`A_r1`), recording source and transform. Their geometry is computed, so dragging one changes its transform instead (below), and they can be inputs to anything. A copy transforms its source's segments exactly. Pieces are not copied: clicking inside a copied outline makes a new piece.
 - **In the graph** the transform works out one `TAffine2`, and each copy depends on the transform and its own source, so a failing source blocks only its copy.
 - **Behaviour.** One undo step. A source cannot be deleted while copied; deleting a transform takes its copies unless something else uses them. Cut on fold is a piece property applied at output; Mirror is for geometry the draft needs.
 - **Placing on the canvas** (#49, `Sloper.Editor.TransformPlace`). Tools → Transform has Rotate Copy, Mirror Copy and Move Copy, placed by clicks with a dashed ghost of the copies following the pointer. Nothing changes until the last click.
@@ -87,6 +87,12 @@ One operation that makes parametric copies of points and edges, so rotated, mirr
   - Move: a base (`FindSnap`), then the target. Point onto point writes `dx` and `dy` as formulas of both (`C.x - B.x`), names allowing; otherwise rounded numbers. The base clicked again puts the copies beside the sources (`MoveAsideText`).
   - Mirror: a straight edge, or two points; the ghost follows the pointer after the first point.
   - Ctrl (Cmd on macOS) turns snapping off. The undo step is named after the command.
+- **Changing one by dragging a copy** (#287, `TTransformDrag` in the same unit). Pressing a copy, a point or an edge, and dragging changes its transform, with the same ghost and snapping. Nothing changes until the drop, one undo step ("Change Rotate_1"); Escape cancels.
+  - Rotate: the angle turns by as much as the pointer turns about the pivot, snapping as when placing. What follows the transform, its own copies among them, is left out of the snapping.
+  - Move: the offset follows the pointer, the copy snapping with `FindSnap`, but not to what follows the transform. A point copy dropped onto a point writes formulas of both, as when placing, unless the move is polar or turns. A polar move gets its length and angle.
+  - Mirror: only one in a line through a point at an angle. The line turns half as far as the pointer, in whole degrees or 15. One in an edge or two points is refused: its axis places it.
+  - Refused while a field it sets holds a formula, or the copy or transform is locked; the status bar says why. Ctrl does not keep formulas here: it turns snapping off.
+  - The web calls `editor_drag_begin` with `transform`, `x` and `y` (the press), then `editor_drag_to` with `noSnap` and `coarse`, answering as `editor_transform_aim`.
 - **Separating front and back**: draft them overlapping, Move Copy the back's outline aside, make the back-only originals construction and click inside each outline. A measurement change moves both, and the overlapped draft stays the master.
 
 Code: `Sloper.Core.Transform` (`TTransformObject`, `TPointCopy`, `TEdgeCopy`).

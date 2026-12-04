@@ -198,6 +198,8 @@ type
     procedure TestCornerRows;
     // Placing Rotate and Move Copy with a ghost (#49)
     procedure TestTransformPlace;
+    // Dragging a copy changes its transform (#287)
+    procedure TestTransformDrag;
     // A piece's rows: cut, fold, own allowance, grainline, material and fill
     procedure TestPiecePropertyEdits;
     // A note's rows: text, size, printing, look, font and making it free
@@ -3132,6 +3134,38 @@ begin
   AssertEquals('made', Answer.Strings['result']);
   Call('get_object', '{"id": ' + IntToStr(Answer.Arrays['select'].Integers[0]) + '}');
   AssertEquals('C.x - B.x', Answer.Objects['formulas'].Strings['dx']);
+end;
+
+procedure TTestEditorServer.TestTransformDrag;
+var
+  Gesture, Transform: string;
+begin
+  AddSquare;
+  Gesture := '"kind": "rotate", "sources": ["Line_A_B"], "radius": 3, "point": ' + IntToStr(IdOf('A'));
+  Call('editor_transform_click', '{' + Gesture + ', "x": 2, "y": 98}');
+  AssertEquals('made', Answer.Strings['result']);
+  Transform := IntToStr(Answer.Arrays['select'].Integers[0]);
+  Call('editor_drag_begin', '{"name": "A"}');
+  Call('editor_drag_cancel');
+  Call('editor_drag_begin', '{"name": "B", "transform": true, "x": 100, "y": 0}');
+  AssertEquals('only a copy', RPC_REFUSED, ErrorCode);
+  // B's copy, on D, turns onto the line from A to C
+  Call('editor_drag_begin', '{"name": "B_r1", "transform": true, "x": 0, "y": 100}');
+  Call('editor_drag_to', '{"x": 72, "y": 70, "radius": 3}');
+  AssertTrue(Answer.Booleans['ready']);
+  AssertEquals(100, Answer.Objects['mark'].Floats['x'], 0.001);
+  Call('get_object', '{"id": ' + Transform + '}');
+  AssertEquals('nothing changed yet', '-90', Answer.Objects['formulas'].Strings['angle']);
+  Call('editor_drag_end');
+  AssertTrue(Answer.Booleans['changed']);
+  Call('get_object', '{"id": ' + Transform + '}');
+  AssertEquals('-45', Answer.Objects['formulas'].Strings['angle']);
+  Call('editor_drag_begin', '{"name": "B_r1", "transform": true, "x": 70, "y": 70}');
+  Call('editor_drag_to', '{"x": 0, "y": 100, "radius": 3}');
+  Call('editor_drag_cancel');
+  AssertFalse(Answer.Booleans['changed']);
+  Call('get_object', '{"id": ' + Transform + '}');
+  AssertEquals('cancelled', '-45', Answer.Objects['formulas'].Strings['angle']);
 end;
 
 procedure TTestEditorServer.TestCornerRows;

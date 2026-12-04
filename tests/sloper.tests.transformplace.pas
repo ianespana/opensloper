@@ -16,7 +16,8 @@
   along with this program.  If not, see <https://www.gnu.org/licenses/>.
 }
 
-// Placing Rotate, Mirror and Move Copy with a ghost of the copies (#49).
+// Placing Rotate, Mirror and Move Copy with a ghost of the copies (#49), and
+// changing one by dragging its copies (#287).
 unit Sloper.Tests.TransformPlace;
 
 {$mode ObjFPC}{$H+}
@@ -39,6 +40,11 @@ type
     // Where the copy of the point with Key is
     function CopyOf(const Key: string): TVec2;
     procedure AssertGhostHas(const Ghost: TTransformAim; const Point: TVec2);
+    // A transform of the line A-B
+    function AddTransformOf(Kind: TTransformKind; const Pivot, Angle, DX, DY: string): TTransformObject;
+    // The copy of the point with Key, and the transform's drag from it
+    function CopyKeyOf(const Key: string): string;
+    function StartDragAt(const Key: string): TTransformDrag;
   protected
     procedure SetUp; override;
     procedure TearDown; override;
@@ -56,6 +62,13 @@ type
     procedure TestMirrorInEdge;
     procedure TestMirrorInTwoPoints;
     procedure TestMirrorMissed;
+    procedure TestDragRotateSnaps;
+    procedure TestDragRotateOneStep;
+    procedure TestDragMoveOntoPoint;
+    procedure TestDragMoveSkipsItsCopies;
+    procedure TestDragMovePolar;
+    procedure TestDragMirrorAngle;
+    procedure TestDragRefused;
   end;
 
 implementation
@@ -334,6 +347,195 @@ begin
   AssertTrue(Click(Place, 0, -100, Edit) = tcPicked);
   AssertTrue('the same point again', Click(Place, 0, -100, Edit) = tcMissed);
   AssertFalse(FDocument.CanUndo);
+end;
+
+function TTestTransformPlace.AddTransformOf(Kind: TTransformKind; const Pivot, Angle, DX, DY: string): TTransformObject;
+var
+  Spec: TTransformSpec;
+begin
+  Spec := Default(TTransformSpec);
+  Spec.Kind := Kind;
+  Spec.Sources := [FLine];
+  Spec.Angle := Angle;
+  if Kind = tkMirror then
+    Spec.AxisA := Pivot
+  else
+    Spec.Pivot := Pivot;
+  Spec.DX := DX;
+  Spec.DY := DY;
+  Result := Pattern.AddTransform(Spec);
+  AssertNotNull(Pattern.LastError, Result);
+  Pattern.Evaluate;
+end;
+
+function TTestTransformPlace.CopyKeyOf(const Key: string): string;
+var
+  Index: integer;
+begin
+  for Index := 0 to Pattern.ObjectCount - 1 do
+    if (Pattern.Objects[Index] is TPointCopy) and (TPointCopy(Pattern.Objects[Index]).Source = Key) then
+      Exit(Pattern.Objects[Index].Key);
+  Fail('no copy of ' + Key);
+end;
+
+function TTestTransformPlace.StartDragAt(const Key: string): TTransformDrag;
+var
+  Message: string;
+begin
+  AssertTrue('drags', StartTransformDrag(Pattern, CopyKeyOf(Key), CopyOf(Key), Result, Message));
+  AssertEquals('', Message);
+end;
+
+// The copy of B, at 30 degrees, turns on to the line from A to C
+procedure TTestTransformPlace.TestDragRotateSnaps;
+var
+  Transform: TTransformObject;
+  Drag: TTransformDrag;
+  Ghost: TTransformAim;
+begin
+  Transform := AddTransformOf(tkRotate, FA, '30', '', '');
+  Drag := StartDragAt(FB);
+  Ghost := TransformDragAim(Pattern, Drag, Vec2(100 * Cos(DegToRad(88.6)), -100 * Sin(DegToRad(88.6))), RADIUS, False, False);
+  AssertTrue(Ghost.Ready);
+  AssertEquals('90', Ghost.Spec.Angle);
+  AssertEquals(Format(rsDragTurnOnto, [Transform.DisplayName, '90', 'B', 'C']), Ghost.Message);
+  AssertGhostHas(Ghost, Vec2(0, -100));
+  Ghost := TransformDragAim(Pattern, Drag, Vec2(100 * Cos(DegToRad(52.4)), -100 * Sin(DegToRad(52.4))), RADIUS, False, False);
+  AssertEquals('whole degrees', '52', Ghost.Spec.Angle);
+  Ghost := TransformDragAim(Pattern, Drag, Vec2(100 * Cos(DegToRad(52.4)), -100 * Sin(DegToRad(52.4))), RADIUS, False, True);
+  AssertEquals('steps of 15', '45', Ghost.Spec.Angle);
+  Ghost := TransformDragAim(Pattern, Drag, Vec2(100 * Cos(DegToRad(88.6)), -100 * Sin(DegToRad(88.6))), RADIUS, True, False);
+  AssertEquals('free of snapping', '88.6', Ghost.Spec.Angle);
+  AssertFalse('nothing changed', FDocument.CanUndo);
+end;
+
+procedure TTestTransformPlace.TestDragRotateOneStep;
+var
+  Transform: TTransformObject;
+  Drag: TTransformDrag;
+  Edit: TSelectionEdit;
+begin
+  Transform := AddTransformOf(tkRotate, FA, '30', '', '');
+  Drag := StartDragAt(FB);
+  Edit := TransformDragDrop(FDocument, Drag, Vec2(1, -100), RADIUS, False, False);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertFalse('no change left open', FDocument.ChangeOpen);
+  AssertEquals('90', Pattern.FormulaText(Transform, 'angle'));
+  AssertPointsNear('B on the line to C', Vec2(0, -100), CopyOf(FB));
+  AssertEquals('its step', Format(rsDragTransformStep, [Transform.DisplayName]), FDocument.UndoDescription);
+  AssertTrue(FDocument.Undo);
+  AssertEquals('30', Pattern.FormulaText(Transform, 'angle'));
+  AssertFalse('one step', FDocument.CanUndo);
+end;
+
+procedure TTestTransformPlace.TestDragMoveOntoPoint;
+var
+  Transform: TTransformObject;
+  Drag: TTransformDrag;
+  Ghost: TTransformAim;
+  Edit: TSelectionEdit;
+  Message: string;
+begin
+  Transform := AddTransformOf(tkMove, '', '', '10', '0');
+  // The copy of B is at (110, 0); the pointer starts a little off it
+  AssertTrue(StartTransformDrag(Pattern, CopyKeyOf(FB), Vec2(111, 1), Drag, Message));
+  Ghost := TransformDragAim(Pattern, Drag, Vec2(2, -98), RADIUS, False, False);
+  AssertEquals('C.x - B.x', Ghost.Spec.DX);
+  AssertEquals('C.y - B.y', Ghost.Spec.DY);
+  AssertGhostHas(Ghost, Vec2(0, -100));
+  Ghost := TransformDragAim(Pattern, Drag, Vec2(41, 21), RADIUS, True, False);
+  AssertEquals('-60', Ghost.Spec.DX);
+  AssertEquals('20', Ghost.Spec.DY);
+  Edit := TransformDragDrop(FDocument, Drag, Vec2(2, -98), RADIUS, False, False);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertEquals('C.x - B.x', Pattern.FormulaText(Transform, 'dx'));
+  AssertPointsNear('on C', Vec2(0, -100), CopyOf(FB));
+end;
+
+// At first the dragged copy lies on itself, which is no place to snap to
+procedure TTestTransformPlace.TestDragMoveSkipsItsCopies;
+var
+  Drag: TTransformDrag;
+  Ghost: TTransformAim;
+begin
+  AddTransformOf(tkMove, '', '', '10', '0');
+  Drag := StartDragAt(FB);
+  Ghost := TransformDragAim(Pattern, Drag, Vec2(110.5, 0.5), RADIUS, False, False);
+  AssertEquals('10.5', Ghost.Spec.DX);
+  AssertEquals('0.5', Ghost.Spec.DY);
+  AssertFalse('not marked', Ghost.HasMark);
+end;
+
+procedure TTestTransformPlace.TestDragMovePolar;
+var
+  Spec: TTransformSpec;
+  Transform: TTransformObject;
+  Drag: TTransformDrag;
+  Edit: TSelectionEdit;
+begin
+  Spec := Default(TTransformSpec);
+  Spec.Kind := tkMove;
+  Spec.Sources := [FLine];
+  Spec.Polar := True;
+  Spec.Length := '10';
+  Spec.Angle := '0';
+  Transform := Pattern.AddTransform(Spec);
+  AssertNotNull(Pattern.LastError, Transform);
+  Pattern.Evaluate;
+  Drag := StartDragAt(FB);
+  Edit := TransformDragDrop(FDocument, Drag, Vec2(100, -30), RADIUS, True, False);
+  AssertTrue(Edit.Message, Edit.Done);
+  AssertEquals('30', Pattern.FormulaText(Transform, 'length'));
+  AssertEquals('90', Pattern.FormulaText(Transform, 'angle'));
+  AssertPointsNear('straight up', Vec2(100, -30), CopyOf(FB));
+end;
+
+// Mirrored in the line up through A, B's copy is at (-100, 0); the pointer
+// turns 40 degrees about A, so the line turns 20
+procedure TTestTransformPlace.TestDragMirrorAngle;
+var
+  Transform: TTransformObject;
+  Drag: TTransformDrag;
+  Ghost: TTransformAim;
+begin
+  Transform := AddTransformOf(tkMirror, FA, '90', '', '');
+  AssertPointsNear('mirrored', Vec2(-100, 0), CopyOf(FB));
+  Drag := StartDragAt(FB);
+  Ghost := TransformDragAim(Pattern, Drag, Vec2(100 * Cos(DegToRad(140)), -100 * Sin(DegToRad(140))), RADIUS, False, False);
+  AssertEquals('70', Ghost.Spec.Angle);
+  AssertEquals(Format(rsDragMirror, [Transform.DisplayName, '70']), Ghost.Message);
+  AssertGhostHas(Ghost, Vec2(100 * Cos(DegToRad(140)), -100 * Sin(DegToRad(140))));
+end;
+
+procedure TTestTransformPlace.TestDragRefused;
+var
+  Spec: TTransformSpec;
+  Transform: TTransformObject;
+  Drag: TTransformDrag;
+  Message, Mirrored: string;
+  Index: integer;
+begin
+  AssertFalse('not a copy', StartTransformDrag(Pattern, FB, Vec2(100, 0), Drag, Message));
+  Transform := AddTransformOf(tkRotate, FA, 'B.x / 4', '', '');
+  AssertFalse('a formula', StartTransformDrag(Pattern, CopyKeyOf(FB), Vec2(0, 0), Drag, Message));
+  AssertEquals(Format(rsDragTransformField, ['angle', Transform.DisplayName]), Message);
+  AssertTrue(Pattern.SetFormula(Transform, 'angle', '30'));
+  Pattern.Evaluate;
+  AssertTrue(Pattern.SetLocked(Transform, True));
+  AssertFalse('locked', StartTransformDrag(Pattern, CopyKeyOf(FB), Vec2(0, 0), Drag, Message));
+  Spec := Default(TTransformSpec);
+  Spec.Kind := tkMirror;
+  Spec.Sources := [FB];
+  Spec.AxisEdge := FAxis;
+  Transform := Pattern.AddTransform(Spec);
+  AssertNotNull(Pattern.LastError, Transform);
+  Pattern.Evaluate;
+  Mirrored := '';
+  for Index := 0 to Pattern.ObjectCount - 1 do
+    if CopyTransformKey(Pattern.Objects[Index]) = Transform.Key then
+      Mirrored := Pattern.Objects[Index].Key;
+  AssertFalse('mirrored in an edge', StartTransformDrag(Pattern, Mirrored, Vec2(0, 0), Drag, Message));
+  AssertEquals(Format(rsDragMirrorAxis, [Transform.DisplayName]), Message);
 end;
 
 initialization

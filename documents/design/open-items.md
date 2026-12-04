@@ -27,7 +27,6 @@ Agreed, but not built.
 
 **Design app**
 
-- **Changing a transform by dragging**: select a transform and drag its copies to change its angle or offset, with the same ghost and snapping as placing it.
 - **Editing as in professional CAD.** Editing a drawn draft should be as direct as in a CAD program.
   - **Editing a piece's outline.** Swap an edge of a piece for a redrawn one, or a run of them, keeping the piece's allowances, notches, grainline, markings, cut, material and seams.
     - Now an outline changes only when an edge is split, a corner is rounded or a dart is added. Otherwise the piece is deleted and made again, losing its settings and seams.

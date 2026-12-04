@@ -18,6 +18,9 @@ Changed, Fixed and Removed under each version.
 - Right-clicking an object in the Design app, desktop and web, offers the commands that fit
   what is selected, with Select Here and Connected submenus to pick the
   objects under the pointer or those linked to the one clicked (#283).
+- Dragging a copy made by Rotate, Mirror or Move Copy changes its transform,
+  with the same ghost and snapping as placing it, in the desktop and web
+  Design apps (#287).
 
 ## 0.11.1 — 2026-12-04
 

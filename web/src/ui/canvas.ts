@@ -25,6 +25,7 @@ import {
   parseNote,
   parseScene,
   sceneBounds,
+  linesField,
   type CurveHandle,
   type HandleRef,
   type Scene,
@@ -242,6 +243,12 @@ export class PatternCanvas implements CanvasToolHost {
   private dragId = '';
   // A callout's tip is being dragged: it snaps, and changes nothing until dropped
   private dragTip = false;
+  // A transform's copy is being dragged to change the transform (#287): a
+  // ghost of the copies follows, and nothing changes until dropped
+  private dragTransform = false;
+  // The keys held at the last move: the modifier turns snapping off, Shift
+  // turns in steps of 15 degrees
+  private dragKeys = { shift: false, modifier: false };
   private draggedTip: DraggedTip | undefined;
   // The selected edge's ends that can go to another point; the one pressed,
   // the one being dragged, and the edge as it would be
@@ -1210,6 +1217,7 @@ export class PatternCanvas implements CanvasToolHost {
         this.tools.get(this.tool)?.dragMove(at);
         break;
       case 'dragging':
+        this.dragKeys = { shift: event.shiftKey, modifier: isMac() ? event.metaKey : event.ctrlKey };
         this.drags.push(at);
         break;
       case 'boxing':
@@ -1229,6 +1237,9 @@ export class PatternCanvas implements CanvasToolHost {
     this.pointerId = undefined;
     const at = this.screenAt(event);
     this.lastAt = at;
+    if (this.mode === 'dragging') {
+      this.dragKeys = { shift: event.shiftKey, modifier: isMac() ? event.metaKey : event.ctrlKey };
+    }
     switch (this.mode) {
       case 'panning':
       case 'refused':
@@ -1377,6 +1388,12 @@ export class PatternCanvas implements CanvasToolHost {
       return;
     }
     const id = hits.ids[0];
+    if (id !== undefined && this.isCopy(id)) {
+      const pressed = this.view.toModel(this.pressAt);
+      this.dragTransform = true;
+      await this.beginDrag(id, { id: Number(id), transform: true, x: pressed.x, y: pressed.y }, pressed);
+      return;
+    }
     const note = this.scene.notes.find((each) => each.id === id);
     // A note is dragged by its text's top left
     const point =
@@ -1426,6 +1443,7 @@ export class PatternCanvas implements CanvasToolHost {
         this.mode = 'refused';
       }
       this.dragTip = false;
+      this.dragTransform = false;
       this.draggedEnd = undefined;
       throw error;
     }
@@ -1452,6 +1470,10 @@ export class PatternCanvas implements CanvasToolHost {
     }
     if (this.draggedEnd !== undefined) {
       await this.endTo(model);
+      return;
+    }
+    if (this.dragTransform) {
+      await this.transformTo(model);
       return;
     }
     const answer = await this.document.call('editor_drag_to', {
@@ -1497,6 +1519,29 @@ export class PatternCanvas implements CanvasToolHost {
     this.events.message(stringField(answer, 'message') ?? '');
   }
 
+  // Shows the copies as the transform would leave them, and says how
+  private async transformTo(model: Vec2): Promise<void> {
+    const answer = await this.document.read('editor_drag_to', {
+      x: model.x,
+      y: model.y,
+      radius: this.view.pixelsToMM(SNAP_RADIUS),
+      noSnap: this.dragKeys.modifier,
+      coarse: this.dragKeys.shift,
+    });
+    if (!this.dragTransform) {
+      return;
+    }
+    this.showTransformGhost(linesField(answer, 'lines'), numbersField(answer, 'points') ?? []);
+    const mark = isRecord(answer.mark) ? answer.mark : undefined;
+    this.showSnap(
+      mark === undefined
+        ? undefined
+        : { kind: 'point', at: { x: numberField(mark, 'x') ?? 0, y: numberField(mark, 'y') ?? 0 } },
+    );
+    this.showToolObjects(idsField(answer, 'objects'));
+    this.events.message(stringField(answer, 'message') ?? '');
+  }
+
   // Ends the drag once its last move has run; a cancel drops moves still waiting
   private async endDrag(cancel: boolean): Promise<void> {
     if (cancel) {
@@ -1509,6 +1554,8 @@ export class PatternCanvas implements CanvasToolHost {
     this.dragTip = false;
     const end = this.draggedEnd;
     this.draggedEnd = undefined;
+    const transform = this.dragTransform;
+    this.dragTransform = false;
     this.fieldGuide = undefined;
     if (id === '') {
       return;
@@ -1522,6 +1569,12 @@ export class PatternCanvas implements CanvasToolHost {
       if (end !== undefined) {
         this.reconnect = [];
         this.showSnap(undefined);
+      }
+      if (transform) {
+        this.showTransformGhost([], []);
+        this.showSnap(undefined);
+        this.showToolObjects([]);
+        this.events.message('');
       }
       // The scene shows the tip where it was dropped, or where it was
       if (tip) {
