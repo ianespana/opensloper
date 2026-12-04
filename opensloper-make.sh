@@ -610,7 +610,7 @@ cmd_docs() {
     docs/reference/opensloper.py
 
   # The examples and regression files against the file format schemas
-  ./venv/bin/python -I check-schemas.py docs tests
+  ./venv/bin/python -I check-schemas.py docs tests data
 
   if [ "$serve" -eq 1 ]; then
     ./venv/bin/zensical serve

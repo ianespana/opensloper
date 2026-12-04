@@ -43,7 +43,7 @@ implementation
 uses
   SysUtils, Classes, fpjson, Sloper.Core.JSON, Sloper.Core.Pattern, Sloper.Core.PatternFile, Sloper.Core.Measurements,
   Sloper.Core.OperationInfo, Sloper.Core.FileInfo, Sloper.Output.Layout, Sloper.Core.DrapeFile, Sloper.Docs.Schema,
-  Sloper.Output.DrapeExport, Sloper.Core.Mesher, Sloper.Core.Materials;
+  Sloper.Output.DrapeExport, Sloper.Core.Mesher, Sloper.Core.Materials, Sloper.Core.Tour;
 
 const
   // Every member outside the objects, with values that make the writer write it
@@ -85,6 +85,17 @@ const
     ' "placements": [{"source": 1, "piece": 42, "copy": 2, "position": [10, -170, 900], "rotation": [0, 90, 0],' +
     ' "attached": [7]}]}';
 
+  // Every member of a tour, with a step for each kind of point and wait
+  FULL_TOUR =
+    '{"format": "tour", "version": 1, "units": "cm", "title": "Tote", "description": "A bag", "tutorial": "tutorials/tote-bag.md",' +
+    ' "steps": [{"id": "a", "say": "Tool", "point": {"tool": "line"}, "wait": {"tool": "line"}},' +
+    ' {"id": "b", "say": "Command", "point": {"command": "roundCorner"}, "wait": {"tab": "variables"}},' +
+    ' {"id": "c", "say": "Tab", "point": {"tab": "variables"}, "wait": {"select": ["A"]}},' +
+    ' {"id": "d", "say": "Row", "point": {"property": "length"}, "wait": {"objects": ["A"], "match": "kind"},' +
+    ' "do": [{"method": "add_point", "params": {"type": "freePoint", "x": "0", "y": "0"}}]},' +
+    ' {"id": "e", "say": "Draw as", "point": {"drawAs": true}, "wait": {"variables": ["width"]}},' +
+    ' {"id": "f", "say": "Object", "point": {"object": "A"}, "wait": {"materials": ["Lining"]}}]}';
+
 // The Blender scene of the bodice block example, placed by guesses, an edge
 // attached and its material denim, with every member the export writes
 function FullBlenderScene: string;
@@ -115,6 +126,7 @@ var
   MeasurementSet: TMeasurementSet;
   Layout: TLayout;
   Drape: TDrape;
+  Tour: TTour;
   Err: string;
   Root: TJSONObject;
 begin
@@ -149,6 +161,16 @@ begin
       FreeAndNil(MeasurementSet);
     end;
   end
+  else if FormatName = TOUR_FORMAT then
+  begin
+    Tour := TTour.Create;
+    try
+      if Tour.LoadFromText(Text, Err) then
+        Result := Tour.SaveToText;
+    finally
+      FreeAndNil(Tour);
+    end;
+  end
   else if FormatName = DRAPE_FORMAT then
   begin
     Drape := TDrape.Create;
@@ -174,7 +196,8 @@ begin
 end;
 
 // The names of every member Item has, nested ones as list[].member and
-// group.member; a pattern's objects are left to the operations table's test
+// group.member; a pattern's objects are left to the operations table's test,
+// and a tour call's params, which take any members, are not looked into
 procedure CollectMembers(Item: TJSONObject; const Prefix: string; Names: TStrings; InPattern: boolean);
 var
   Index, Element: integer;
@@ -191,6 +214,8 @@ begin
       Continue;
     end;
     Names.Add(FullName);
+    if FullName.EndsWith('[].params') then
+      Continue;
     if Value.JSONType = jtObject then
       CollectMembers(TJSONObject(Value), FullName + '.', Names, InPattern)
     else if Value.JSONType = jtArray then
@@ -213,6 +238,8 @@ begin
     Texts := [FULL_MEASUREMENTS, FULL_SIZE_TABLE]
   else if FormatName = DRAPE_FORMAT then
     Texts := [FULL_DRAPE]
+  else if FormatName = TOUR_FORMAT then
+    Texts := [FULL_TOUR]
   else if FormatName = BLENDER_FORMAT then
     Texts := [FullBlenderScene]
   else

@@ -449,3 +449,84 @@ Version 1. JSON Schema, for files of this version: [blender.schema.json](schemas
 }
 ```
 
+## Tour (`.tour.json`)
+
+A guided tour of the Design app, bundled with it: each step says what to do, points at a tool, tab, field or object by name, waits until it is done and lists the Automation API calls Show me makes. Only methods that edit the pattern are allowed, and text is plain text.
+
+Version 1. JSON Schema, for files of this version: [tour.schema.json](schemas/tour.schema.json).
+
+| Member | Value | Required | Description |
+| --- | --- | --- | --- |
+| `format` | one of: `tour` | yes | What the file is; a file with another value does not load |
+| `version` | whole number | yes | The version of the format, from 1. The apps read every older version and always write the current one; they refuse a file newer than they know |
+| `units` | one of: `mm`, `cm`, `in` | yes | The unit of the new pattern the tour starts with |
+| `title` | text | yes | The tour's name in the list of tours |
+| `description` | text |  | One sentence for the list of tours |
+| `tutorial` | text |  | The page of the user guide the tour follows, relative to the guide, as tutorials/tote-bag.md |
+| `steps` | list | yes | The steps, in order |
+| `steps[].id` | text | yes | The step's name, unique in the tour: letters, digits, - and _ |
+| `steps[].say` | text | yes | What the bubble says, plain text; a blank line starts a paragraph |
+| `steps[].point` | group |  | What the bubble points at, by one member; the corner of the canvas when left out |
+| `steps[].point.tool` | text |  | A canvas tool, such as line |
+| `steps[].point.command` | text |  | A command, as the editor's tables name it, such as roundCorner |
+| `steps[].point.tab` | text |  | A tab of the side panel, such as variables |
+| `steps[].point.property` | text |  | A row of the Properties tab, such as length |
+| `steps[].point.drawAs` | true or false |  | The Draw as box; always true |
+| `steps[].point.object` | text |  | An object of the pattern, by name |
+| `steps[].wait` | group |  | What ends the step, by one member, with match for a list; a Next button when left out |
+| `steps[].wait.tool` | text |  | That tool is chosen |
+| `steps[].wait.tab` | text |  | That tab is shown |
+| `steps[].wait.select[]` | list, each text |  | Those objects, and no others, are selected |
+| `steps[].wait.objects[]` | list, each text |  | Those objects are in the pattern as the tour's own calls make them |
+| `steps[].wait.variables[]` | list, each text |  | Those variables are in the pattern as the tour's own calls make them |
+| `steps[].wait.materials[]` | list, each text |  | Those materials are in the pattern as the tour's own calls make them |
+| `steps[].wait.match` | one of: `all`, `kind` |  | all, the default, compares everything; kind only the type and what an object is placed from, for objects made by clicking |
+| `steps[].do` | list |  | The Automation API calls Show me makes, in order |
+| `steps[].do[].method` | text | yes | The method, such as add_point |
+| `steps[].do[].params` | object |  | Its parameters, as the Automation API page lists them |
+
+### Example
+
+```json
+{
+  "format": "tour",
+  "version": 1,
+  "units": "cm",
+  "title": "A tote bag",
+  "description": "Draft a lined tote bag.",
+  "tutorial": "tutorials/tote-bag.md",
+  "steps": [
+    {
+      "id": "line-tool",
+      "say": "Choose the Line tool.",
+      "point": {
+        "tool": "line"
+      },
+      "wait": {
+        "tool": "line"
+      }
+    },
+    {
+      "id": "first-point",
+      "say": "Click in open space for A.",
+      "wait": {
+        "objects": [
+          "A"
+        ],
+        "match": "kind"
+      },
+      "do": [
+        {
+          "method": "add_point",
+          "params": {
+            "type": "freePoint",
+            "x": "0",
+            "y": "0"
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+

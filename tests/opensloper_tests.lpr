@@ -128,7 +128,8 @@ uses
   Sloper.Tests.DrapeExport,
   Sloper.Tests.AppTools,
   Sloper.Tests.PieceView,
-  Sloper.Tests.Locking;
+  Sloper.Tests.Locking,
+  Sloper.Tests.Tour;
 
 var
   App: TTestRunner;

@@ -107,6 +107,8 @@ begin
     end;
     mkPatternObject:
       Into.Add('$ref', '#/$defs/' + OBJECT_DEF);
+    mkAnyObject:
+      Into.Add('type', 'object');
   end;
 end;
 

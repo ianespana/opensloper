@@ -69,6 +69,9 @@ type
     Returns: string;
     // Changes neither the pattern nor any file
     ReadOnly: boolean;
+    // A tour's Show me may call it: it only edits the pattern, through undo
+    // commands, and reads and writes no file. Off unless the table says so
+    TourAllowed: boolean;
   end;
   TApiMethodArray = array of TApiMethod;
 
@@ -557,11 +560,17 @@ begin
   Table[Building].Summary := ASummary;
   Table[Building].Returns := AReturns;
   Table[Building].ReadOnly := False;
+  Table[Building].TourAllowed := False;
 end;
 
 procedure ReadsOnly;
 begin
   Table[Building].ReadOnly := True;
+end;
+
+procedure ForTours;
+begin
+  Table[Building].TourAllowed := True;
 end;
 
 procedure P(const AName: string; AKind: TApiParamKind; ARequired: boolean; const ADescription: string;
@@ -600,6 +609,7 @@ begin
   P('path', apText, False, rsApiSavePath);
   P('text', apFlag, False, rsApiSaveText);
   Method('convert_units', agFiles, rsApiConvertUnits, rsApiConvertReturns);
+  ForTours;
   P('units', apChoice, True, rsApiConvertUnitsUnits, Joined(MEASURE_UNIT_NAMES));
   P('marks', apList, False, rsApiConvertMarks);
   P('marks[].id', apTarget, True, rsApiTarget);
@@ -629,19 +639,24 @@ begin
   ReadsOnly;
   Target;
   Method('set_formula', agObjects, rsApiSetFormula, rsApiReturnsObject);
+  ForTours;
   Target;
   P('field', apText, True, rsApiSetFormulaField);
   P('formula', apText, True, rsApiSetFormulaFormula);
   Method('rename', agObjects, rsApiRename, rsApiReturnsObject);
+  ForTours;
   Target;
   P('newName', apText, True, rsApiRenameNewName);
   Method('delete', agObjects, rsApiDelete, rsApiDeleteReturns);
+  ForTours;
   Target;
   P('inUse', apChoice, False, rsApiDeleteInUse, string.Join(', ', IN_USE_CHOICE_NAMES));
   Method('set_locked', agObjects, rsApiSetLocked, rsApiReturnsObject);
+  ForTours;
   Target;
   P('locked', apFlag, True, rsApiSetLockedLocked);
   Method('add_variable', agObjects, rsApiAddVariable, rsApiReturnsObject);
+  ForTours;
   P('name', apText, True, rsApiVariableName);
   P('formula', apFormula, True, rsApiVariableFormula);
   P('description', apText, False, rsApiVariableDescription);
@@ -650,16 +665,19 @@ begin
   P('text', apText, False, rsApiImportVariablesText);
   // Drafting
   Method('add_point', agDrafting, rsApiAddPoint, rsApiReturnsObject);
+  ForTours;
   P('type', apChoice, True, rsApiTypePoint, 'freePoint, offsetPoint, alongEdgePoint, betweenPoint, intersectPoint, ' +
     'circleEdgePoint, circleCirclePoint, projectPoint');
   P('name', apText, False, rsApiNewName);
   P('...', apMembers, True, rsApiTypeMembers);
   Method('add_edge', agDrafting, rsApiAddEdge, rsApiReturnsObject);
+  ForTours;
   P('type', apChoice, True, rsApiTypeEdge, 'line, curve, curvePath, circle, arc, offsetEdge');
   P('name', apText, False, rsApiNewName);
   P('role', apChoice, False, rsApiNewEdgeRole, RoleChoices);
   P('...', apMembers, True, rsApiEdgeTypeMembers);
   Method('add_repeat', agDrafting, rsApiAddRepeat, rsApiReturnsObject);
+  ForTours;
   P('a', apReference, False, rsApiRepeatA);
   P('b', apReference, False, rsApiRepeatB);
   P('edge', apReference, False, rsApiRepeatEdge);
@@ -667,18 +685,22 @@ begin
   P('ends', apChoice, False, rsApiRepeatEnds, 'include, exclude');
   P('name', apText, False, rsApiNewName);
   Method('split_edge', agDrafting, rsApiSplitEdge, rsApiSplitReturns);
+  ForTours;
   P('edge', apReference, True, rsApiSplitEdgeEdge);
   P('point', apReference, True, rsApiSplitEdgePoint);
   Method('add_rectangle', agDrafting, rsApiAddRectangle, rsApiRectangleReturns);
+  ForTours;
   P('corner', apReference, True, rsApiRectangleCorner);
   P('width', apFormula, True, rsApiRectangleWidth);
   P('height', apFormula, True, rsApiRectangleHeight);
   P('role', apChoice, False, rsApiNewEdgeRole, RoleChoices);
   Method('round_corner', agDrafting, rsApiRoundCorner, rsApiReturnsObject);
+  ForTours;
   P('edgeA', apReference, True, rsApiCornerEdgeA);
   P('edgeB', apReference, True, rsApiCornerEdgeB);
   P('radius', apFormula, True, rsApiCornerRadius);
   Method('feature_zip', agFeatures, rsApiInsertZip, rsApiZipReturns);
+  ForTours;
   P('edge', apReference, True, rsApiZipEdge);
   P('style', apChoice, False, rsApiZipStyle, string.Join(', ', ZIP_STYLE_NAMES));
   P('from', apChoice, False, rsApiZipFrom, 'start, end');
@@ -687,6 +709,7 @@ begin
   P('stitch', apFormula, False, rsApiZipStitch);
   P('shieldWidth', apFormula, False, rsApiZipShield);
   Method('feature_dart', agFeatures, rsApiInsertDart, rsApiDartReturns);
+  ForTours;
   P('edge', apReference, True, rsApiDartEdge);
   P('position', apFormula, False, rsApiDartPosition);
   P('from', apChoice, False, rsApiDartFrom, 'start, end');
@@ -696,6 +719,7 @@ begin
   P('holeInset', apFormula, False, rsApiDartHoleInset);
   P('fold', apChoice, False, rsApiDartFold, 'start, end');
   Method('feature_hem', agFeatures, rsApiInsertHem, rsApiHemReturns);
+  ForTours;
   P('edges', apReferences, True, rsApiHemEdges);
   P('style', apChoice, False, rsApiHemStyle, string.Join(', ', HEM_STYLE_NAMES));
   P('depth', apFormula, False, rsApiHemDepth);
@@ -703,11 +727,13 @@ begin
   P('stitchDistance', apFormula, False, rsApiHemStitch);
   P('notches', apFlag, False, rsApiHemNotches);
   Method('feature_facing', agFeatures, rsApiInsertFacing, rsApiFacingReturns);
+  ForTours;
   P('edges', apReferences, True, rsApiFacingEdges);
   P('width', apFormula, False, rsApiFacingWidth);
   P('aside', apFlag, False, rsApiFacingAside);
   P('interfacing', apText, False, rsApiFacingInterfacing);
   Method('feature_buttons', agFeatures, rsApiInsertButtons, rsApiButtonsReturns);
+  ForTours;
   P('edge', apReference, True, rsApiButtonsEdge);
   P('buttonsEdge', apReference, False, rsApiButtonsOtherEdge);
   P('size', apFormula, False, rsApiButtonsSize);
@@ -718,39 +744,49 @@ begin
   P('extension', apFormula, False, rsApiButtonsExtension);
   P('direction', apChoice, False, rsApiButtonsDirection, string.Join(', ', BUTTON_DIRECTION_NAMES));
   Method('convert_edge', agDrafting, rsApiConvertEdge, rsApiReturnsObject);
+  ForTours;
   Target;
   P('to', apChoice, True, rsApiConvertEdgeTo, 'line, curve');
   Method('convert_point', agDrafting, rsApiConvertPoint, rsApiReturnsObject);
+  ForTours;
   Target;
   P('type', apChoice, True, rsApiConvertPointType, string.Join(', ', POINT_CONVERSION_TYPES));
   P('from', apReferences, False, rsApiConvertPointFrom);
   P('mode', apChoice, False, rsApiConvertPointMode, 'polar, cartesian, length, ratio');
   P('end', apChoice, False, rsApiConvertPointEnd, 'start, end');
   Method('merge_points', agDrafting, rsApiMergePoints, rsApiMergeReturns);
+  ForTours;
   P('points', apReferences, True, rsApiArrangePoints);
   Method('insert_node', agDrafting, rsApiInsertNode, rsApiReturnsObject);
+  ForTours;
   Target;
   P('point', apReference, False, rsApiInsertNodePoint);
   P('position', apNumber, False, rsApiInsertNodePosition);
   Method('remove_node', agDrafting, rsApiRemoveNode, rsApiReturnsObject);
+  ForTours;
   Target;
   P('point', apReference, True, rsApiRemoveNodePoint);
   Method('set_corner_node', agDrafting, rsApiSetCornerNode, rsApiReturnsObject);
+  ForTours;
   Target;
   P('point', apReference, True, rsApiRemoveNodePoint);
   P('corner', apFlag, True, rsApiSetCornerNodeCorner);
   Method('reconnect_edge', agDrafting, rsApiReconnect, rsApiReturnsObject);
+  ForTours;
   Target;
   P('end', apChoice, True, rsApiReconnectEnd, 'start, end');
   P('point', apReference, True, rsApiReconnectPoint);
   Method('break_point', agDrafting, rsApiBreakPoint, rsApiBreakReturns);
+  ForTours;
   Target;
   Method('copy_objects', agDrafting, rsApiCopyObjects, rsApiCopyReturns);
   ReadsOnly;
   P('objects', apReferences, True, rsApiCopyObjectsList);
   Method('paste_objects', agDrafting, rsApiPasteObjects, rsApiPasteReturns);
+  ForTours;
   P('fragment', apText, True, rsApiPasteFragment);
   Method('arrange', agDrafting, rsApiArrange, rsApiArrangeReturns);
+  ForTours;
   P('action', apChoice, True, rsApiArrangeAction, 'alignVertical, alignHorizontal, distribute, distributeHorizontal, ' +
     'distributeVertical, distributeAlongEdge');
   P('points', apReferences, True, rsApiArrangePoints);
@@ -758,6 +794,7 @@ begin
   P('edge', apReference, False, rsApiArrangeEdge);
   P('replace', apReferences, False, rsApiArrangeReplace);
   Method('add_transform', agDrafting, rsApiAddTransform, rsApiReturnsObject);
+  ForTours;
   P('type', apChoice, True, rsApiTransformType, 'rotate, mirror, move');
   P('sources', apReferences, True, rsApiTransformSources);
   P('name', apText, False, rsApiTransformName);
@@ -773,9 +810,11 @@ begin
   P('dy', apFormula, False, rsApiTransformDy);
   P('rotate', apFormula, False, rsApiTransformRotate);
   Method('set_role', agDrafting, rsApiSetRole, rsApiSetRoleReturns);
+  ForTours;
   Target;
   P('role', apChoice, True, rsApiRole, RoleChoices);
   Method('set_marker', agDrafting, rsApiSetMarker, rsApiSetRoleReturns);
+  ForTours;
   Target;
   P('marker', apChoice, True, rsApiMarker, Joined(POINT_MARKER_NAMES));
   P('size', apFormula, False, rsApiMarkerSize);
@@ -783,29 +822,35 @@ begin
   P('offset', apFormula, False, rsApiMarkerOffset);
   // Pieces
   Method('create_piece', agPieces, rsApiCreatePiece, rsApiReturnsPiece);
+  ForTours;
   P('x', apNumber, True, rsApiPieceX);
   P('y', apNumber, True, rsApiPieceY);
   P('name', apText, False, rsApiPieceName);
   P(PIECE_ALLOWANCE_FIELD, apFormula, False, rsApiPieceAllowance);
   Method('set_edge_allowance', agPieces, rsApiSetEdgeAllowance, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('edge', apReference, True, rsApiEdgeAllowanceEdge);
   P(PIECE_ALLOWANCE_FIELD, apFormula, False, rsApiEdgeAllowance);
   Method('set_grainline', agPieces, rsApiSetGrainline, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('angle', apFormula, False, rsApiGrainAngle);
   P('start', apReference, False, rsApiGrainStart);
   P('end', apReference, False, rsApiGrainEnd);
   P('none', apFlag, False, rsApiGrainNone);
   Method('add_notch', agPieces, rsApiAddNotch, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('point', apReference, False, rsApiNotchPoint);
   P('edge', apReference, False, rsApiNotchEdge);
   P('position', apFormula, False, rsApiNotchPosition);
   Method('remove_notch', agPieces, rsApiRemoveNotch, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('notch', apWhole, True, rsApiNotchNumber);
   Method('add_marking', agPieces, rsApiAddMarking, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('kind', apChoice, True, rsApiMarkingKind, Joined(MARKING_KIND_NAMES));
   P('point', apReference, False, rsApiMarkingPoint);
@@ -813,30 +858,37 @@ begin
   P(MARKING_SPACING_FIELD, apFormula, False, rsApiMarkingSpacing);
   P(MARKING_SIZE_FIELD, apFormula, False, rsApiMarkingSize);
   Method('remove_marking', agPieces, rsApiRemoveMarking, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('marking', apWhole, True, rsApiMarkingNumber);
   Method('set_cut', agPieces, rsApiSetCut, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('count', apWhole, True, rsApiCutCount);
   P('mirrored', apFlag, False, rsApiCutMirrored);
   Method('set_fold', agPieces, rsApiSetFold, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('edge', apReference, False, rsApiFoldEdge);
   P('none', apFlag, False, rsApiFoldNone);
   Method('set_dart_cap', agPieces, rsApiSetDartCap, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('first', apReference, True, rsApiDartCapFirst);
   P('second', apReference, True, rsApiDartCapSecond);
   P('towards', apChoice, True, rsApiDartCapTowards, Joined(DART_PRESS_NAMES));
   Method('set_allowance_end', agPieces, rsApiSetAllowanceEnd, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('edge', apReference, True, rsApiAllowanceEndEdge);
   P('end', apChoice, True, rsApiAllowanceEnd, Joined(ALLOWANCE_END_NAMES));
   Method('set_piece_material', agPieces, rsApiSetPieceMaterial, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('material', apMaterial, False, rsApiPieceMaterial);
   P('none', apFlag, False, rsApiPieceMaterialNone);
   Method('set_piece_fill', agPieces, rsApiSetPieceFill, rsApiReturnsPiece);
+  ForTours;
   PieceTarget;
   P('color', apText, False, rsApiFillColor);
   P('style', apChoice, False, rsApiFillStyle, Joined(PIECE_FILL_NAMES));
@@ -844,14 +896,17 @@ begin
   Method('list_materials', agMaterials, rsApiListMaterials, rsApiListMaterialsReturns);
   ReadsOnly;
   Method('add_material', agMaterials, rsApiAddMaterial, rsApiReturnsMaterials);
+  ForTours;
   P('name', apText, False, rsApiMaterialName);
   P('color', apText, False, rsApiMaterialColor);
   P('fill', apChoice, False, rsApiMaterialFill, Joined(MATERIAL_FILL_NAMES));
   P('fabric', apChoice, False, rsApiMaterialFabric, Joined(ApiFabricNames));
   Method('rename_material', agMaterials, rsApiRenameMaterial, rsApiReturnsMaterials);
+  ForTours;
   P('material', apMaterial, True, rsApiMaterial);
   P('name', apText, True, rsApiMaterialNewName);
   Method('set_material', agMaterials, rsApiSetMaterial, rsApiReturnsMaterials);
+  ForTours;
   P('material', apMaterial, True, rsApiMaterial);
   P('color', apText, False, rsApiMaterialColor);
   P('fill', apChoice, False, rsApiMaterialFill, Joined(MATERIAL_FILL_NAMES));
@@ -862,9 +917,11 @@ begin
   P('allowTurns', apFlag, False, rsApiMaterialAllowTurns);
   P('fabric', apChoice, False, rsApiMaterialFabric, Joined(ApiFabricNames));
   Method('delete_material', agMaterials, rsApiDeleteMaterial, rsApiReturnsMaterials);
+  ForTours;
   P('material', apMaterial, True, rsApiMaterial);
   // Seams
   Method('add_seam', agSeams, rsApiAddSeam, rsApiReturnsObject);
+  ForTours;
   P('sideA', apList, True, rsApiSideA);
   P('sideA[].piece', apReference, True, rsApiSidePiece);
   P('sideA[].edge', apReference, True, rsApiSideEdge);
@@ -875,11 +932,13 @@ begin
   P(SEAM_EASE_FIELD, apFormula, False, rsApiSeamEase);
   P(SEAM_TOLERANCE_FIELD, apFormula, False, rsApiSeamTolerance);
   Method('flip_seam', agSeams, rsApiFlipSeam, rsApiReturnsObject);
+  ForTours;
   Target;
   Method('suggest_seams', agSeams, rsApiSuggestSeams, rsApiSuggestReturns);
   ReadsOnly;
   // Notes
   Method('add_note', agNotes, rsApiAddNote, rsApiReturnsObject);
+  ForTours;
   P('text', apText, False, rsApiNoteText);
   P('anchor', apGroup, False, rsApiNoteAnchor);
   P('anchor.point', apReference, False, rsApiNoteAnchorPoint);
@@ -902,6 +961,7 @@ begin
   P('svg', apText, False, rsApiNoteSvg);
   P('scale', apNumber, False, rsApiNoteScale);
   Method('set_text', agNotes, rsApiSetText, rsApiReturnsObject);
+  ForTours;
   Target;
   P('text', apText, False, rsApiNoteText);
   P('size', apNumber, False, rsApiNoteSize);

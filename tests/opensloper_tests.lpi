@@ -391,6 +391,11 @@
         <UnitName Value="Sloper.Tests.DrapeExport"/>
       </Unit>
       <Unit>
+        <Filename Value="sloper.tests.tour.pas"/>
+        <IsPartOfProject Value="True"/>
+        <UnitName Value="Sloper.Tests.Tour"/>
+      </Unit>
+      <Unit>
         <Filename Value="sloper.tests.apptools.pas"/>
         <IsPartOfProject Value="True"/>
         <UnitName Value="Sloper.Tests.AppTools"/>

@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The planned guided tours of the Design app, desktop and web (#292). Nothing here is built yet.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file and the methods Show me may call. The rest is planned.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -8,7 +8,7 @@ The bubble is not a pattern **callout** (a note with a leader, see Annotations i
 
 ## The tour file
 
-A tour is data, not code: a JSON file, `format` `opensloper-tour`, `version` 1, written and read through `Sloper.Core.JSON` like the other files.
+A tour is data, not code: a JSON file (`.tour.json`, `format` `tour`, `version` 1), read and written by `TTour` in `Sloper.Core.Tour` through `Sloper.Core.JSON`, like the other files.
 
 | Member | Meaning |
 | --- | --- |
@@ -28,7 +28,15 @@ Each step:
 | `wait` | What ends the step (below); none gives a **Next** button |
 | `do` | The API calls **Show me** makes, in order |
 
-- A schema, `tour.schema.json`, is written from a code table like the other files' schemas, and `check-schemas.py` checks the bundled tours against it.
+- It is in the file table (`Sloper.Core.FileInfo`), so the File formats page and `tour.schema.json` are written from it, and `check-schemas.py` checks the tours in `data/` against it.
+- `point` and `wait` take exactly one member each (`wait` also `match`), which the loader checks, as the schema cannot.
+- `do[].params` takes any members (`mkAnyObject`). The API checks them when the call runs.
+- Loading is strict, since a tour should never half work:
+  - Unknown members are refused, at the top, in a step and in a call, so a misspelt `wait` is never silently dropped.
+  - Text is plain: no control characters but line ends in `say`. Step ids, tool, tab, command and row names are letters, digits, `-` and `_`; object names are pattern names.
+  - `tutorial` is a relative path of the guide ending in `.md`, with no `..`, so a tour cannot link elsewhere.
+  - Limits: 500 steps, 200 calls a step, 200 names a wait, 2000 characters a `say`, 200 a title or name (`TOUR_MAX_*`).
+- Loading checks only the file's shape. The runner checks that tools, tabs, commands and rows exist, and the API checks the methods.
 - A tour that fails to load or check is not offered; the tests load every bundled tour.
 
 ## What a bubble points at
@@ -74,9 +82,9 @@ A step ends when the user has done what it asks, checked after each change and e
 
 **Show me** runs the step's `do` calls on the user's pattern, through the Automation API.
 
-- Only document edits are allowed: the methods that go through undo commands. The allowlist is a flag in the methods table (`TourAllowed`), off by default, so a new method is never allowed by accident.
-- Never allowed: `open`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, anything with a file path, and the read-only methods, which a tour has no need of.
-- A test checks that no allowed method has a path parameter or writes a file.
+- Only document edits are allowed: the methods that go through undo commands. The allowlist is a flag in the methods table (`TourAllowed`, set by `ForTours` in `Sloper.API.Methods`), off by default, so a new method is never allowed by accident.
+- Never allowed: `open`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, `undo`, `redo`, anything with a file path, and the read-only methods, which a tour has no need of.
+- `TTestTour` checks that no allowed method only reads, is one of those, or has a file parameter.
 - Each call is one undo step, labelled `Tour: <description>`, as the assistant's are.
 - A call that fails stops the step and shows the API's message. The tour stays at the step, so the user can undo and try again.
 - Before running, the runner checks the user's pattern matches the reference before the step. If not, it offers to rebuild the pattern from the start of this step.

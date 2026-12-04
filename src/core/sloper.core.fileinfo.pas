@@ -45,7 +45,7 @@ type
   TFileFormatInfoArray = array of TFileFormatInfo;
 
 // The pattern, measurement, layout and drape files, then the Blender scene the
-// drape is exported to, in that order
+// drape is exported to, then the Design app's tours, in that order
 function FileFormatInfos: TFileFormatInfoArray;
 function FindFileFormatInfo(const FormatName: string; out Info: TFileFormatInfo): boolean;
 // The member with this name, such as sources[].id, or a list of values named
@@ -215,11 +215,42 @@ resourcestring
   rsFileBlenderSecond = 'The second vertex''s object, from 0';
   rsFileBlenderSecondVertex = 'The second vertex, from 0';
 
+  rsFileTourTitle = 'Tour';
+  rsFileTourSummary = 'A guided tour of the Design app, bundled with it: each step says what to do, points at a tool, ' +
+    'tab, field or object by name, waits until it is done and lists the Automation API calls Show me makes. Only ' +
+    'methods that edit the pattern are allowed, and text is plain text.';
+  rsFileTourUnits = 'The unit of the new pattern the tour starts with';
+  rsFileTourTitleMember = 'The tour''s name in the list of tours';
+  rsFileTourDescription = 'One sentence for the list of tours';
+  rsFileTourTutorial = 'The page of the user guide the tour follows, relative to the guide, as tutorials/tote-bag.md';
+  rsFileTourSteps = 'The steps, in order';
+  rsFileTourStepId = 'The step''s name, unique in the tour: letters, digits, - and _';
+  rsFileTourStepSay = 'What the bubble says, plain text; a blank line starts a paragraph';
+  rsFileTourStepPoint = 'What the bubble points at, by one member; the corner of the canvas when left out';
+  rsFileTourPointTool = 'A canvas tool, such as line';
+  rsFileTourPointCommand = 'A command, as the editor''s tables name it, such as roundCorner';
+  rsFileTourPointTab = 'A tab of the side panel, such as variables';
+  rsFileTourPointProperty = 'A row of the Properties tab, such as length';
+  rsFileTourPointDrawAs = 'The Draw as box; always true';
+  rsFileTourPointObject = 'An object of the pattern, by name';
+  rsFileTourStepWait = 'What ends the step, by one member, with match for a list; a Next button when left out';
+  rsFileTourWaitTool = 'That tool is chosen';
+  rsFileTourWaitTab = 'That tab is shown';
+  rsFileTourWaitSelect = 'Those objects, and no others, are selected';
+  rsFileTourWaitObjects = 'Those objects are in the pattern as the tour''s own calls make them';
+  rsFileTourWaitVariables = 'Those variables are in the pattern as the tour''s own calls make them';
+  rsFileTourWaitMaterials = 'Those materials are in the pattern as the tour''s own calls make them';
+  rsFileTourWaitMatch = 'all, the default, compares everything; kind only the type and what an object is placed from, ' +
+    'for objects made by clicking';
+  rsFileTourStepDo = 'The Automation API calls Show me makes, in order';
+  rsFileTourCallMethod = 'The method, such as add_point';
+  rsFileTourCallParams = 'Its parameters, as the Automation API page lists them';
+
 implementation
 
 uses
   SysUtils, Sloper.Core.Draft, Sloper.Core.Materials, Sloper.Core.Note, Sloper.Core.Units, Sloper.Core.TextFields,
-  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile;
+  Sloper.Core.PatternFile, Sloper.Core.Measurements, Sloper.Core.DrapeFile, Sloper.Core.Tour;
 
 const
   // As the apps name them; Sloper.Output.Layout is outside the core, so a test
@@ -453,6 +484,48 @@ const
     '  ]' + LineEnding +
     '}';
 
+  TOUR_EXAMPLE =
+    '{' + LineEnding +
+    '  "format": "tour",' + LineEnding +
+    '  "version": 1,' + LineEnding +
+    '  "units": "cm",' + LineEnding +
+    '  "title": "A tote bag",' + LineEnding +
+    '  "description": "Draft a lined tote bag.",' + LineEnding +
+    '  "tutorial": "tutorials/tote-bag.md",' + LineEnding +
+    '  "steps": [' + LineEnding +
+    '    {' + LineEnding +
+    '      "id": "line-tool",' + LineEnding +
+    '      "say": "Choose the Line tool.",' + LineEnding +
+    '      "point": {' + LineEnding +
+    '        "tool": "line"' + LineEnding +
+    '      },' + LineEnding +
+    '      "wait": {' + LineEnding +
+    '        "tool": "line"' + LineEnding +
+    '      }' + LineEnding +
+    '    },' + LineEnding +
+    '    {' + LineEnding +
+    '      "id": "first-point",' + LineEnding +
+    '      "say": "Click in open space for A.",' + LineEnding +
+    '      "wait": {' + LineEnding +
+    '        "objects": [' + LineEnding +
+    '          "A"' + LineEnding +
+    '        ],' + LineEnding +
+    '        "match": "kind"' + LineEnding +
+    '      },' + LineEnding +
+    '      "do": [' + LineEnding +
+    '        {' + LineEnding +
+    '          "method": "add_point",' + LineEnding +
+    '          "params": {' + LineEnding +
+    '            "type": "freePoint",' + LineEnding +
+    '            "x": "0",' + LineEnding +
+    '            "y": "0"' + LineEnding +
+    '          }' + LineEnding +
+    '        }' + LineEnding +
+    '      ]' + LineEnding +
+    '    }' + LineEnding +
+    '  ]' + LineEnding +
+    '}';
+
 var
   Table: TFileFormatInfoArray;
   Building: integer;
@@ -676,6 +749,34 @@ begin
   R('seams[].pairs[].firstVertex', mkWhole, rsFileBlenderFirstVertex);
   R('seams[].pairs[].second', mkWhole, rsFileBlenderSecond);
   R('seams[].pairs[].secondVertex', mkWhole, rsFileBlenderSecondVertex);
+  FileFormat(TOUR_FORMAT, TOUR_EXTENSION, TOUR_VERSION, rsFileTourTitle, rsFileTourSummary, TOUR_EXAMPLE);
+  R('format', mkChoice, rsFileFormat, TOUR_FORMAT);
+  R('version', mkWhole, rsFileVersion);
+  R('units', mkChoice, rsFileTourUnits, UnitChoices);
+  R('title', mkText, rsFileTourTitleMember);
+  M('description', mkText, rsFileTourDescription);
+  M('tutorial', mkText, rsFileTourTutorial);
+  R('steps', mkList, rsFileTourSteps);
+  R('steps[].id', mkText, rsFileTourStepId);
+  R('steps[].say', mkText, rsFileTourStepSay);
+  M('steps[].point', mkGroup, rsFileTourStepPoint);
+  M('steps[].point.tool', mkText, rsFileTourPointTool);
+  M('steps[].point.command', mkText, rsFileTourPointCommand);
+  M('steps[].point.tab', mkText, rsFileTourPointTab);
+  M('steps[].point.property', mkText, rsFileTourPointProperty);
+  M('steps[].point.drawAs', mkFlag, rsFileTourPointDrawAs);
+  M('steps[].point.object', mkText, rsFileTourPointObject);
+  M('steps[].wait', mkGroup, rsFileTourStepWait);
+  M('steps[].wait.tool', mkText, rsFileTourWaitTool);
+  M('steps[].wait.tab', mkText, rsFileTourWaitTab);
+  M('steps[].wait.select[]', mkText, rsFileTourWaitSelect);
+  M('steps[].wait.objects[]', mkText, rsFileTourWaitObjects);
+  M('steps[].wait.variables[]', mkText, rsFileTourWaitVariables);
+  M('steps[].wait.materials[]', mkText, rsFileTourWaitMaterials);
+  M('steps[].wait.match', mkChoice, rsFileTourWaitMatch, Joined(TOUR_MATCH_NAMES));
+  M('steps[].do', mkList, rsFileTourStepDo);
+  R('steps[].do[].method', mkText, rsFileTourCallMethod);
+  M('steps[].do[].params', mkAnyObject, rsFileTourCallParams);
 end;
 
 function FileFormatInfos: TFileFormatInfoArray;
