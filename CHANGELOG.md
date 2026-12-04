@@ -24,7 +24,7 @@ Changed, Fixed and Removed under each version.
 
 ### Fixed
 
-- Drape no longer crashes on Windows when pairing the pieces of a seam.
+- Drape no longer crashes on Windows when pairing the pieces of a seam (#299).
 
 ## 0.11.1 — 2026-12-04
 
