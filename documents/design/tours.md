@@ -1,6 +1,6 @@
 # Tours
 
-Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner and the engine's methods. The bubbles and the tours themselves are planned.
+Part of the [OpenSloper design](../opensloper-design-document.md). The guided tours of the Design app, desktop and web (#292), being built. So far: the tour file, the methods Show me may call, the runner and the engine's methods. UI actions in `do` (under Show me), the bubbles and the tours themselves are planned; until UI actions are built, `do` holds API calls only and the engine has `editor_tour_show_me`.
 
 A tour walks a new user through a tutorial inside the app. A bubble over the window says what to do next and points at the tool, tab or field to use. The user does each step, or clicks **Show me** and the app does it. This saves switching between the user guide and the app, which matters most on the web, where new users arrive with nothing installed.
 
@@ -26,7 +26,7 @@ Each step:
 | `say` | The bubble's text, plain text. A blank line starts a paragraph |
 | `point` | What the bubble points at (below); none puts it in the corner of the canvas |
 | `wait` | What ends the step (below); none gives a **Next** button |
-| `do` | The API calls **Show me** makes, in order |
+| `do` | What **Show me** does, in order: API calls and actions on named widgets and objects (below) |
 
 - It is in the file table (`Sloper.Core.FileInfo`), so the File formats page and `tour.schema.json` are written from it, and `check-schemas.py` checks the tours in `data/` against it.
 - `point` and `wait` take exactly one member each (`wait` also `match`), which the loader checks, as the schema cannot.
@@ -84,7 +84,44 @@ A step ends when the user has done what it asks, checked after each change and e
 
 ## Show me
 
-**Show me** runs the step's `do` calls on the user's pattern, through the Automation API.
+**Show me** does the step's `do` items on the user's pattern, one after another. An item is an API call or a UI action.
+
+**UI actions** do what the user would: choose the tool, click where the tutorial says, pick the command, type into the row. The window shows each one as it is done, so the user sees the gesture, not only its result. API calls are for what has no gesture worth showing, or where a gesture is fiddly: a seam's sides, a transform, a whole table of variables.
+
+| Item | Does |
+| --- | --- |
+| `{"method": "add_point", "params": {…}}` | An Automation API call |
+| `{"choose": "line"}` | Chooses a canvas tool |
+| `{"open": "variables"}` | Shows a side panel tab |
+| `{"select": ["Top", "L"]}` | Selects those objects, and no others |
+| `{"click": PLACE}` | Clicks with the chosen tool at a place; `"shift": true` for Shift+click |
+| `{"drag": "R", "to": PLACE}` | Drags from a point with the chosen tool and drops it at a place: the Point tool's re-pointing |
+| `{"command": "roundCorner"}` | Runs a command on the selection, named as `point.command` names it |
+| `{"set": "length", "value": "#width / 2"}` | Types into a row of the Properties tab for the one selected object, by the row's id |
+| `{"drawAs": "placement"}` | Chooses a role in the *Draw as* box |
+
+**Places** are worked out from names, never screen positions:
+
+| `PLACE` | Is |
+| --- | --- |
+| `{"on": "A"}` | On the point A |
+| `{"from": "A", "dx": 40, "dy": 0}` | Across and down from the point A, in the pattern's unit, y down: *level with A, 40 cm to its right* |
+| `{"along": "Top", "at": 0.3}` | On the edge Top, that far along it from its start (0 to 1) |
+
+- A click snaps as the user's would, with a fixed radius in mm (`TOUR_SNAP_RADIUS`), the same in the reference, on the desktop and on the web, whatever the zoom. So a click level with A makes an offset from A, as the tutorial says.
+- The Line and Curve tools carry on from click to click within a step, as they do for the user. Choosing a tool, or the step's end, stops them.
+- `select`, `choose`, `open` and `drawAs` change only the window, not the pattern. Without a window, as for the reference and the tests, the runner keeps them as its own state, so a `command` or `set` after a `select` works there too.
+- Each UI action that changes the pattern is one undo step, labelled `Tour: <description>`, as an API call is.
+
+**Who does what.** The runner does every item, so the reference, the desktop and the web give the same pattern.
+
+- The click's dispatch, from tool and snap to the edit (`ToolClick`), moves from the engine's `editor_tool_click` into `Sloper.Editor.ToolEdits`, which both use. Commands are `RunSelectionCommand`, and rows `PropertyRows`' commits, as the editors already use.
+- Show me goes item by item, so the window can show each one. `TTourRunner.Actions` lists the step's items with their places worked out in mm, and `DoAction` does one. The window moves a pointer to the place, or lights up the tool, tab, command or row, then asks the runner to do it. It then follows the tool, tab, selection and *Draw as* role the runner reports.
+- The engine offers the same as `editor_tour_actions` and `editor_tour_act`, which replace `editor_tour_show_me`.
+
+**Checks.** `CheckTourNames` also checks the actions' tools, tabs, commands, rows' kinds and roles, and that each place's names exist when the item runs. A click that makes nothing, or makes something other than what the step waits for, fails the tour's test, as a failing API call does.
+
+**The allowlist** still covers API calls only. UI actions can do no more than the user can with the mouse, and only through the same document edits.
 
 - Only document edits are allowed: the methods that go through undo commands. The allowlist is a flag in the methods table (`TourAllowed`, set by `ForTours` in `Sloper.API.Methods`), off by default, so a new method is never allowed by accident.
 - Never allowed: `open`, `save`, `export`, `use_measurements`, `set_measurement`, `import_variables`, `undo`, `redo`, anything with a file path, and the read-only methods, which a tour has no need of.
@@ -126,7 +163,7 @@ The web editor runs a tour through these, with the tour file's text; the desktop
 | `editor_tour_state` | The step and its check |
 | `editor_tour_next` | The next step. Refused until the step is done, unless it has no wait, and at the last step |
 | `editor_tour_goto` | A step by its id, making the pattern again: Back and Start from step |
-| `editor_tour_show_me` | Show me. Refused, with `MatchesBefore`'s reason, when the pattern lacks what the step needs |
+| `editor_tour_actions`, `editor_tour_act` | Show me, item by item: the step's items with their places in mm, then one done. The first is refused, with `MatchesBefore`'s reason, when the pattern lacks what the step needs |
 | `editor_tour_end` | Leaves the tour; the pattern stays |
 
 - Every method but list and end answers the step: `index`, `count`, `id`, `say`, `point` and `wait` as the file writes them (null for none), `showMe` when the step has calls, `last`, and `status` (`waiting`, `done`, `differs`) with `message`. Also the tour's `title` and `tutorial`.
