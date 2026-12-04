@@ -109,6 +109,10 @@ const
   TOUR_WAIT_NAMES: array[TTourWaitKind] of string = ('', 'tool', 'tab', 'select', 'objects', 'variables', 'materials');
   TOUR_MATCH_NAMES: array[TTourMatch] of string = ('all', 'kind');
 
+// A step's point and wait as the file writes them; nil for none
+function TourTargetToJSON(const Target: TTourTarget): TJSONObject;
+function TourWaitToJSON(const Wait: TTourWait): TJSONObject;
+
 // Whether Path is a page of the user guide a tour may link to: relative,
 // with / between folders, letters, digits, - and _ only, ending in .md
 function IsTourTutorialPath(const Path: string): boolean;
@@ -517,13 +521,42 @@ begin
   Result := ReadTextFile(FileName, Text, ErrorMessage) and LoadFromText(Text, ErrorMessage);
 end;
 
+function TourTargetToJSON(const Target: TTourTarget): TJSONObject;
+begin
+  case Target.Kind of
+    ttNone: Result := nil;
+    ttDrawAs: Result := TJSONObject.Create([TOUR_TARGET_NAMES[ttDrawAs], True]);
+    else
+      Result := TJSONObject.Create([TOUR_TARGET_NAMES[Target.Kind], Target.Name]);
+  end;
+end;
+
+function TourWaitToJSON(const Wait: TTourWait): TJSONObject;
+var
+  NameList: TJSONArray;
+  Name: string;
+begin
+  case Wait.Kind of
+    twNext: Result := nil;
+    twTool, twTab: Result := TJSONObject.Create([TOUR_WAIT_NAMES[Wait.Kind], Wait.Name]);
+    else
+    begin
+      NameList := TJSONArray.Create;
+      for Name in Wait.Names do
+        NameList.Add(Name);
+      Result := TJSONObject.Create([TOUR_WAIT_NAMES[Wait.Kind], NameList]);
+      if Wait.Match <> tmAll then
+        Result.Add('match', TOUR_MATCH_NAMES[Wait.Match]);
+    end;
+  end;
+end;
+
 function TTour.SaveToText: string;
 var
   Root, StepObj, Item: TJSONObject;
-  StepList, CallList, NameList: TJSONArray;
+  StepList, CallList: TJSONArray;
   Step: TTourStep;
   Call: TTourCall;
-  Name: string;
 begin
   Root := TJSONObject.Create;
   try
@@ -541,26 +574,10 @@ begin
     begin
       StepObj := TJSONObject.Create(['id', Step.Id, 'say', Step.Say]);
       StepList.Add(StepObj);
-      case Step.Point.Kind of
-        ttNone: ;
-        ttDrawAs: StepObj.Add('point', TJSONObject.Create([TOUR_TARGET_NAMES[ttDrawAs], True]));
-        else
-          StepObj.Add('point', TJSONObject.Create([TOUR_TARGET_NAMES[Step.Point.Kind], Step.Point.Name]));
-      end;
-      case Step.Wait.Kind of
-        twNext: ;
-        twTool, twTab: StepObj.Add('wait', TJSONObject.Create([TOUR_WAIT_NAMES[Step.Wait.Kind], Step.Wait.Name]));
-        else
-        begin
-          NameList := TJSONArray.Create;
-          for Name in Step.Wait.Names do
-            NameList.Add(Name);
-          Item := TJSONObject.Create([TOUR_WAIT_NAMES[Step.Wait.Kind], NameList]);
-          if Step.Wait.Match <> tmAll then
-            Item.Add('match', TOUR_MATCH_NAMES[Step.Wait.Match]);
-          StepObj.Add('wait', Item);
-        end;
-      end;
+      if Step.Point.Kind <> ttNone then
+        StepObj.Add('point', TourTargetToJSON(Step.Point));
+      if Step.Wait.Kind <> twNext then
+        StepObj.Add('wait', TourWaitToJSON(Step.Wait));
       if Length(Step.Calls) > 0 then
       begin
         CallList := TJSONArray.Create;

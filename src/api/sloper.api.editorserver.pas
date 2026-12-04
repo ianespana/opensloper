@@ -33,7 +33,7 @@ uses
   SysUtils, fpjson, Sloper.API.Methods, Sloper.API.Server, Sloper.Document.PatternDocument, Sloper.Core.TextFields,
   Sloper.Core.Geometry, Sloper.Core.Evaluator, Sloper.Editor.Snap, Sloper.Core.Drag, Sloper.Editor.SelectionDrag, Sloper.Editor.PanelEdits,
   Sloper.Editor.SuggestionGrade, Sloper.Core.Garment, Sloper.API.PublishServer, Sloper.API.MeasurementsServer,
-  Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest, Sloper.Core.UnitConvert;
+  Sloper.Editor.TransformPlace, Sloper.Core.SeamSuggest, Sloper.Core.UnitConvert, Sloper.API.TourSession;
 
 type
   TEditorApiServer = class(TApiServer)
@@ -78,6 +78,7 @@ type
     // Keeps the Garment tab's pieces, so only those that changed are built again
     FGarment: TGarmentBuilder;
     FPublish: TPublishApiServer;
+    FTour: TTourSession;
     FMeasurements: TMeasurementsApiServer;
     // The Garment tab's scene: as the canvas shows the pieces, of the call's material
     function GarmentScene(Params: TJSONObject): TGarmentScene;
@@ -877,6 +878,7 @@ begin
     AddApiParam(Built, 'seams', apList, True, rsEditorAddSeamsList);
     AddApiMethod(Built, 'editor_new', rsEditorNewPattern, rsEditorNewPatternReturns);
     AddApiParam(Built, 'units', apChoice, True, rsEditorNewPatternUnits, string.Join(', ', MEASURE_UNIT_NAMES));
+    AddTourMethods(Built);
     AddApiMethod(Built, 'editor_convert_plan', rsEditorConvertPlan, rsEditorConvertPlanReturns, True);
     AddApiParam(Built, 'marks', apList, False, rsEditorConvertMarks);
     AddApiMethod(Built, 'editor_convert_units', rsEditorConvertUnits, rsEditorConvertUnitsReturns);
@@ -2775,6 +2777,7 @@ begin
   FreeAndNil(FGarment);
   FreeAndNil(FMeasurements);
   FreeAndNil(FPublish);
+  FreeAndNil(FTour);
   inherited Destroy;
 end;
 
@@ -3919,7 +3922,13 @@ begin
         rsIconSuggestSeamsText, 'icon', APP_ICON_NAMES[aiSuggestSeams]]), 'convertUnits', TJSONObject.Create(['caption',
         rsConvertMenu, 'hint', rsConvertHint]), 'newPattern', NewPatternToJSON]);
     else
-      if StartsStr(PUBLISH_PREFIX, Method) then
+      if StartsStr(TOUR_METHOD_PREFIX, Method) then
+      begin
+        if not Assigned(FTour) then
+          FTour := TTourSession.Create(Document);
+        Result := FTour.Handle(Method, Params);
+      end
+      else if StartsStr(PUBLISH_PREFIX, Method) then
       begin
         if not Assigned(FPublish) then
           FPublish := TPublishApiServer.Create;

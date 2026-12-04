@@ -269,6 +269,8 @@ begin
           end;
           mkSize, mkSizeOrNull, mkWhole, mkText:
             Line.Structural := False;
+          // Choices and flags say how the object is made, so are compared as they are
+          mkChoice, mkFlag, mkPatternObject, mkList, mkGroup, mkAnyObject: ;
         end;
       Insert(Line, Lines, Length(Lines));
     end;
@@ -684,6 +686,8 @@ begin
       ttCommand:
         if not IsCommandName(Step.Point.Name) then
           ErrorMessage := Format(rsTourUnknownCommand, [Step.Id, Step.Point.Name]);
+      // A row depends on the object, and an object on the pattern
+      ttNone, ttDrawAs, ttProperty, ttObject: ;
     end;
     case Step.Wait.Kind of
       twTool:
@@ -695,6 +699,8 @@ begin
       twNext:
         if Length(Step.Calls) > 0 then
           ErrorMessage := Format(rsTourWaitsForNext, [Step.Id]);
+      // Checked below, against what the tour's calls make
+      twSelect, twObjects, twVariables, twMaterials: ;
     end;
     if ErrorMessage <> '' then
       Exit(False);
